@@ -44,7 +44,7 @@
 
 ## 明确记录为「未知、不猜」的项
 
-下列行为尚未观测原版，R2 期间保持现状并在文档标注：
+下列条目记录决策时尚待核对的行为。后续对照及产品支持范围以[当前能力矩阵](../FEATURES.md)和各责任 issue 为准。
 
 - Qt 入口的 `Ctrl+字母`（现契约只允许 Ctrl+C）；
 - `DECSTBM` 光标归位方式（现按参考实现归位屏幕原点）；
@@ -67,6 +67,12 @@
 - 仅覆盖该固定场景与主屏 margin 的可见性；不外推为所有 margin/SSH/其他平台行为；
 - 原生 `CHAR_INFO` 的可见性差异仍按 ADR-0007「已知差异」单独保留，不因本决策而视为修复；
 - 若后续发现原版行为与该观察不一致，本决策需重新提交确认。
+
+## 决策 7：三项历史可靠性事件的结项条件（2026-12-01）
+
+用户在了解三项原始失败缺少关键现场记录后确认：「只要现在没有问题，那就可以关闭对应issues了」。适用范围为 [#44](https://github.com/JavaZeroo/termforge/issues/44) 的 cmd 自然退出、[#80](https://github.com/JavaZeroo/termforge/issues/80) 的四 shell 退出及 [#99](https://github.com/JavaZeroo/termforge/issues/99) 的剪贴板占用重试。按各自保留的输入、期限、退出和回收判据，在当前提交核对实际运行结果。通过的项可关闭，在 [#38](https://github.com/JavaZeroo/termforge/issues/38) 汇总原失败、未知原因和重开条件。相同失败再次出现时，保留新增端点并重开对应项。
+
+最终开发包仍由 [#35](https://github.com/JavaZeroo/termforge/issues/35) 在声明配置复验。Vim 原 DLL 缩放与 Unicode／IME 的验收要求继续有效。
 
 ## 实施边界
 
