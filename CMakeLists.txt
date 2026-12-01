@@ -609,6 +609,11 @@ if(TERMFORGE_BUILD_QT_SHELL)
     termforge_qt_smoke(qt_unicode_input qt_unicode_input_test 35 ARTIFACTS ARGS --cursor-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-11-27-cursor-keys.json")
 
+    # External fixed-Pinyin driver runs this entry only inside the isolated Windows VM.
+    termforge_qt_test_target(qt_native_ime_single_test ime_native_single_test.cpp qt-native-ime-bin
+      CHILD shell_input_client)
+    target_link_libraries(qt_native_ime_single_test PRIVATE imm32 ole32 uuid)
+
     termforge_qt_test_target(qt_unicode_render_test unicode_render_test.cpp qt-unicode-render-bin
       CHILD shell_unicode_echo_client)
     termforge_qt_smoke(qt_unicode_render qt_unicode_render_test 35 ARTIFACTS)
