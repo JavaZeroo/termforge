@@ -8,6 +8,7 @@
 
 | 配置 | 证据定位 | 覆盖边界 |
 |---|---|---|
+| Win32 / system ConPTY 的占用后显式重试（#99） | [受控重试读失败与 launcher 超时](research/clipboard-stage-observation.md#显式重试读失败的受控对照) | 原失败谱系的两次负对照，核对第二个读取进程已退出、产品错误反馈和接收端的 256 B 基线。原 45 秒事件中第二次读取的状态仍未知。 |
 | 括号粘贴（#28） | [WindTerm 系统剪贴板对端样本](../research/ui/fixtures/2026-11-27-bracketed-paste.json) · [正式 Qt 读写对照](../src/qt/clipboard_system_test.cpp) | 同一会话默认、启用、关闭三个阶段，分别用 Ctrl+Shift+V 粘贴单行及混合换行的 Unicode 正文。独立对照传输写入与子进程接收字节，并检查启用时的分块边界。 |
 | Ctrl 字母与应用光标模式（#28/#30） | [WindTerm 两轮对端样本](../research/ui/fixtures/2026-12-01-control-letters.json) · [正式 Qt 子进程对照](../src/qt/unicode_input_test.cpp) | 23 个实测字母逐键插入可见分隔符，在默认、开启和复位三个阶段比较 141 字节。Ctrl+L/T/V 的界面动作另验。 |
 | OSC 10/11 默认色（#28） | [WindTerm 2.7.0 两轮五阶段对端字节](../research/ui/fixtures/2026-12-01-osc-default-colors.json) · [Qt 真实子进程对照](../src/qt/query_reply_test.cpp) | 对照默认前景与背景、BEL/ST 终止和 SGR 红字／蓝底／反显后的连续查询；每个阶段追加不同已知坐标的 CPR，独立检查请求、传输实写和子进程读回。 |

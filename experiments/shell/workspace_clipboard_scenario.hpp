@@ -129,10 +129,21 @@ inline void Workspace::scenario_clipboard() {
             require(!first->paste_busy(),"late clipboard result restarted input after cancellation/error");
             select(0); const auto retry=evidence.retry();
             tf_shell::write_unicode_clipboard(window_,std::u16string(retry.begin(),retry.end()));
-            SendMessageW(window_,WM_COMMAND,12,0); stage_=8;
+            SendMessageW(window_,WM_COMMAND,12,0);
+            const auto progress=first->observed_clipboard_read();
+            require(progress && progress->state==tf_shell::ClipboardReadState::running &&
+                    progress->process_id!=evidence.pending.helper_pid,
+                    "explicit retry did not start a new clipboard reader");
+            stage_=8;
         }
-    } else if(stage_==8 && !first->paste_busy() && captured()==evidence.baseline()+evidence.retry()) {
-        require(!first->paste_prompt_handle(),"single-line retry unexpectedly confirmed");
+    } else if(stage_==8) {
+        require(!first->paste_prompt_handle(),"single-line retry unexpectedly requested confirmation");
+        if(first->paste_busy()) return;
+        // A terminal read error cannot deliver the retry payload. After a
+        // successful send the receiver may still be flushing its capture.
+        require(first->status_text()!=L"system clipboard read failed",
+                "explicit clipboard retry ended with a clipboard read failure");
+        if(captured()!=evidence.baseline()+evidence.retry()) return;
         evidence.pending.retry_verified=true; first->command(std::wstring(1,4)); stage_=9;
     } else if(stage_==9 && first->observed_output().find("TF_KEY_DONE")!=std::string::npos) {
         require(captured()==evidence.baseline()+evidence.retry(),"retry contains late data, Escape or missing bytes");

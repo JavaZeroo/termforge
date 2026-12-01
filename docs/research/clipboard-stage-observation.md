@@ -43,3 +43,16 @@ PR 实际 checkout 为 `b58c029fc0f861c2e7d251d125b18ec70e80dda9`。四个 defau
 push Windows 另有 `test_mouse_selection_to_real_system_clipboard` 的 `ui-copy-system` 第二轮 `OpenClipboard: 5`。第一轮原 validator 离线通过；第二轮已有 12 条基础记录、22 条交互记录，最后为实际 Copy popup 成功读回。之后、构造自有占用 owner 之前有三个夹具剪贴板调用，具体哪个失败及原因未知。此入口补入 [#85](https://github.com/JavaZeroo/termforge/issues/85)，与旧入口及 #99 分列，不由同一 API 错误推断同因。
 
 本批已按预定停止条件结束，没有追加重试或改变超时、字节门槛。#99 继续开放；本报告不声称原因修复、完整产品验收或 WindTerm 等价。后续执行状态由 issue 维护。
+
+## 显式重试读失败的受控对照
+
+在原失败源码 `678804f` 的阶段观测分支上，Windows Server 2025 hosted runner 先跑默认 Win32／system ConPTY 的完整回归（52/52，含原方法两轮四个 case）。随后在两个全新桌面中验证一个假设：首次粘贴因占用而失败、占用解除后，若显式重试的读取也失败，旧夹具还能否报告这次失败。写入重试数据后由第二个测试窗口取得剪贴板，再从原产品入口发起粘贴。两个实验均核对新的读取进程、占用窗口、读取进程退出、产品错误反馈和接收端精确的 256 个 `B`。[固定诊断源码](https://github.com/JavaZeroo/termforge/commit/fb6f22ec18bfb596ae0e170a00136677d89aa680) · [完整验证日志](https://github.com/JavaZeroo/termforge/actions/runs/46652488275/job/142660078945)
+
+| 受控用例 | 首次观测重试读失败 | 最后记录的回调 | launcher 退出码 |
+|---|---:|---:|---:|
+| 旧阶段 8 继续等待重试字节 | 502 ms | 44,414 ms | 124（原 45 秒期限） |
+| 在阶段 8 报告终止错误 | 458 ms | 458 ms | 2（显式重试读取失败） |
+
+两次都留下首次占用反馈帧，接收文件均为 256 B，最终工作流文件都未生成。监督 Job 的 active/total/terminated 均为 0/14/0，桌面均已回收。毫秒数用于定位各自运行中的事件，首错之后夹具能否报告失败才是本对照的判据。
+
+原始 45 秒失败中，生成反馈帧之前的源码守卫已核实首次读取进程退出、busy 清除和占用窗口仍持有剪贴板。该轮没有记录第二个读取进程的状态和产品反馈。受控的第二次读取失败可以产生与原记录相符的外部结果，原事件的具体触发原因仍未知。[原失败与证据摘要](https://github.com/JavaZeroo/termforge/issues/99)
