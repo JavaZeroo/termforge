@@ -181,7 +181,9 @@ class TerminalWidget final : public QWidget {
             QColor(100, 108, 117), QColor(239, 112, 112), QColor(179, 220, 122), QColor(246, 218, 121),
             QColor(128, 188, 240), QColor(217, 158, 234), QColor(124, 214, 220), QColor(247, 249, 250)
         };
-        return palette[index >= 0 && index < 16 ? static_cast<size_t>(index) : foreground ? 7 : 0];
+        if (index >= 0 && index < 16) return palette[static_cast<size_t>(index)];
+        const auto rgb = foreground ? default_foreground : default_background;
+        return QColor(rgb.red, rgb.green, rgb.blue);
     }
     static std::pair<QColor, QColor> cell_colours(const Style& style) {
         int index = style.fg;

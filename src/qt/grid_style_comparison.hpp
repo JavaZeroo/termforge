@@ -53,7 +53,7 @@ struct GridStyleComparison {
                 terminal.display_caret_column() == col) {
                 // Check the caret and its backing cell separately.
                 for (int y = h - 2; y < h; ++y) for (int x = 0; x < w; ++x) {
-                    require(tile.pixelColor(x,y) == QColor(216,222,228), "unexpected cursor ink");
+                    require(tile.pixelColor(x,y) == QColor(248,248,242), "unexpected cursor ink");
                     tile.setPixelColor(x,y,templates[id].pixelColor(x,y));
                 }
             }
@@ -77,8 +77,8 @@ struct GridStyleComparison {
             }
             // Spaces anchor the directions of the decorations, including reverse and palette fills.
             const auto paper = templates[0].pixelColor(0,0);
-            const bool styled_spaces = templates[11].pixelColor(w/2,h-1) != paper && templates[17].pixelColor(w/2,0) != paper &&
-                    templates[15].pixelColor(w/2,h/2) != paper && templates[13].pixelColor(0,0) == QColor(216,222,228) &&
+            const bool styled_spaces = paper == QColor(28,28,28) && templates[11].pixelColor(w/2,h-1) != paper && templates[17].pixelColor(w/2,0) != paper &&
+                    templates[15].pixelColor(w/2,h/2) != paper && templates[13].pixelColor(0,0) == QColor(248,248,242) &&
                     templates[19].pixelColor(0,0) == QColor(89,155,218);
             if (!styled_spaces) { std::cerr << "incorrect styled spaces\n"; ++pixels; }
         }

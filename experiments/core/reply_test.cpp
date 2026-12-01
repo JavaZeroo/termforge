@@ -51,6 +51,28 @@ int main() {
     }
     parser.feed("\x1b[>1c\x1b[>0;0c\x1b[>6n\x1b[>?25l\x1b[>\x18" "c");
     require(parser.take_replies().empty() && parser.cursor_visible(), "unsupported or cancelled CSI took effect");
+    for (const auto mode : {ParseMode::strict, ParseMode::recovery}) {
+        Parser colors(5, 10, 0, mode);
+        colors.feed("\x1b[31;44;7m");
+        for (const std::string_view query : {"\x1b]10;?\a", "\x1b]11;?\a", "\x1b]10;?\x1b\\", "\x1b]11;?\x1b\\"}) {
+            for (const char byte : query) {
+                require(colors.take_replies().empty(), "color reply before terminator");
+                colors.feed(std::string_view(&byte, 1));
+            }
+            const auto reply = colors.take_replies();
+            require(reply.size() == 1 && reply[0] == (query[3] == '0' ?
+                    "\x1b]10;rgb:f8/f8/f2\x1b\\" : "\x1b]11;rgb:1c/1c/1c\x1b\\"), "wrong default color");
+        }
+        require(colors.diagnostics().ignored_sequences == 0, "color query counted as ignored");
+    }
+    parser.feed("\x1b]10;?;?\a\x1b]11;?\x1b\a\x1b]10;rgb:00/00/00\a\x1b]12;?\a");
+    parser.feed("\x1b]0;\x1b]10;?\a\x1bP11;?\x1b\\\x1b]10;?\x18\x1b]11;?\x1b");
+    parser.finish();
+    require(parser.take_replies().empty(), "malformed, nested, or incomplete color query produced a reply");
+    parser.feed("\x1b]10;?\a");
+    require(parser.take_replies() == std::vector<std::string>{"\x1b]10;rgb:f8/f8/f2\x1b\\"},
+            "default color changed after an unsupported setter or truncated query");
+
     // DA1 answers only on the strict path. The product recovery path must stay
     // silent because the fixed ConPTY emits DA1 in its startup packet and a
     // reply sent back through the bounded input path at startup races with the

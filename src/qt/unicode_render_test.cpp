@@ -395,7 +395,7 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
                 } else {
                     // Same text/font, unclipped: proves the fallback glyph itself fits
                     // the declared span instead of being cut by the per-cell clip.
-                    reference = reference_ink(glyph_text, terminal.font(), background, QColor(216, 222, 228),
+                    reference = reference_ink(glyph_text, terminal.font(), background, QColor(248, 248, 242),
                                               span_px * 3 + 64, cell_height);
                     require(reference.count > 0, std::string(sample.id) + ": reference glyph has no ink");
                     require(reference.left >= 0 && reference.right < span_px,

@@ -1,6 +1,6 @@
 # 有界输入恢复策略
 
-核心在默认严格解析之外提供显式 `ParseMode::recovery`，[本地 shell 工作区](../shell/README.md)使用此模式消费真实输出。它让未实现或损坏的输入不再终止消费；支持范围仍是有限 VT 子集，不实现 OSC 副作用、剪贴板、查询回复、备用屏幕或滚动区域。以下是当前核心的输入处理契约。
+核心在默认严格解析之外提供显式 `ParseMode::recovery`，[本地 shell 工作区](../shell/README.md)使用此模式消费真实输出。它让未实现或损坏的输入不再终止消费；支持范围仍是有限 VT 子集，本页描述输入恢复，已支持命令见[核心支持表](README.md)。以下是当前核心的输入处理契约。
 
 ```cpp
 termforge::Parser parser(24, 80, 100, termforge::ParseMode::recovery);
@@ -19,7 +19,7 @@ const auto& diagnostics = parser.diagnostics();
 | 未支持的 ESC | 消费所有 intermediate 字节，到 `0x30..0x7e` final；不显示序列正文。识别 `ESC [` 和下述字符串引导符 |
 | 未支持/非法 CSI | 消费到 `0x40..0x7e` final。私有参数、colon/intermediate、过大数值、过多参数和超长序列进入丢弃状态，后续参数不作为普通文本 |
 | 非法 SGR 或擦除模式 | 整个命令不生效；SGR 先在临时 Style 验证，再一次性提交，避免部分参数泄漏样式 |
-| OSC (`ESC ]`) | 从引导符后直接丢弃，BEL 或 `ESC \\` 结束 |
+| OSC (`ESC ]`) | 逐字节匹配 `10;?`、`11;?` 两种默认色查询，其余正文丢弃。BEL 或 `ESC \\` 结束 |
 | DCS/SOS/PM/APC (`ESC P/X/^/_`) | 从引导符后直接丢弃，只以 `ESC \\` 结束，BEL 也是正文 |
 | 字符串中的 ESC | 除 `ESC \\` 外一直留在字符串模式；不会把内嵌 CSI/OSC 当命令，也不输出字符串正文。重复 ESC 以最后一个 ESC 配对 ST |
 | CAN/SUB (`0x18/0x1a`) | 在任何控制序列/字符串内取消该序列并恢复 ground；ground 中忽略 |
@@ -41,7 +41,7 @@ Recovery 不保存字符串正文；ESC/CSI 只保存状态、计数和最多 16
 
 `ignored_sequences` 计开始丢弃的控制序列，`ignored_controls` 计 ground/ESC/CSI 中忽略的单字节控制；`malformed_utf8` 计 U+FFFD 替换的非法 UTF-8 子段；`replaced_scalars` 计有效但无法布局的标量。取消、重同步、截断和超长分别计数，可能与已开始丢弃的序列重叠，不能把所有计数相加当作错误数量。
 
-可恢复错误使用专门 `InputError`；解析器只捕获此类型。`std::bad_alloc`、输入输出错误和其他程序错误仍会传播，不当作正常输入恢复。解析器没有发送回复的接口，也没有执行外部命令、访问剪贴板或设置窗口标题的路径。
+可恢复错误使用专门 `InputError`；解析器只捕获此类型。`std::bad_alloc`、输入输出错误和其他程序错误仍会传播，不当作正常输入恢复。调用方通过 `take_replies()` 取得已实现查询的回复。
 
 ## 自动验证
 

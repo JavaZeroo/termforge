@@ -1,6 +1,8 @@
 // Bounded UTF-8 terminal parser. See README for its contract.
 #pragma once
+#include "default_colors.hpp"
 #include "screen.hpp"
+#include <cstdio>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -22,6 +24,7 @@ class Parser {
     const ParseMode mode;
     RecoveryDiagnostics stats;
     bool osc = false;
+    std::string_view color_query; // Candidate literal; never stores incoming string data.
     unsigned char csi_prefix = 0;
     std::vector<int> params;
     size_t sequence_bytes = 0;
@@ -153,7 +156,12 @@ class Parser {
                 }
                 continue;
             }
+            if (state == State::string_body || state == State::string_escape) {
+                feed_string(c);
+                continue;
+            }
             if (state == State::escape) {
+                if (c == ']') { start_string(true); continue; }
                 // RIS resets the parser-owned modes too, so it is handled here
                 // rather than inside Screen.
                 if (c == 'c') {
@@ -225,6 +233,36 @@ class Parser {
             if (sequence_bytes > limit) count(stats.oversized_sequences);
         }
     }
+    void start_string(bool is_osc) {
+        state = State::string_body;
+        sequence_bytes = 0;
+        osc = is_osc;
+        color_query = osc ? "10;?" : "";
+        if (!osc) count(stats.ignored_sequences);
+    }
+    void feed_string(unsigned char c) {
+        const bool st = state == State::string_escape && c == '\\';
+        const bool bel = osc && c == 7;
+        if (!color_query.empty()) {
+            if (sequence_bytes == 1 && c == '1') color_query = "11;?";
+            const auto length = color_query.size();
+            if ((bel && sequence_bytes == length) || (st && sequence_bytes == length + 1)) {
+                const auto color = color_query == "10;?" ? default_foreground : default_background;
+                char rgb[16];
+                std::snprintf(rgb, sizeof(rgb), "rgb:%02x/%02x/%02x", unsigned(color.red),
+                              unsigned(color.green), unsigned(color.blue));
+                pending_replies.emplace_back("\x1b]" + std::string(color_query.substr(0, 3)) + rgb + "\x1b\\");
+            } else if (!(sequence_bytes < length && c == color_query[sequence_bytes]) &&
+                       !(sequence_bytes == length && c == 27)) {
+                if (mode == ParseMode::strict) throw InputError("unsupported OSC command");
+                color_query = {};
+                count(stats.ignored_sequences);
+            }
+        }
+        note_sequence_byte(4096);
+        if (st || bel) reset_sequence();
+        else state = c == 27 ? State::string_escape : State::string_body;
+    }
     void ignore_sequence(State ignored) {
         if (state != State::escape_ignore && state != State::csi_ignore) count(stats.ignored_sequences);
         state = ignored; params.clear(); csi_prefix = 0;
@@ -244,9 +282,7 @@ class Parser {
             count(stats.cancelled_sequences); reset_sequence(); return;
         }
         if (in_string) {
-            note_sequence_byte(4096);
-            if ((osc && c == 7) || (state == State::string_escape && c == '\\')) reset_sequence();
-            else state = c == 27 ? State::string_escape : State::string_body;
+            feed_string(c);
             return; // Never interpret a string body, even ESC followed by CSI.
         }
         if (c == 27) {
@@ -270,8 +306,8 @@ class Parser {
                 }
                 if (state == State::escape &&
                     (c == ']' || c == 'P' || c == 'X' || c == '^' || c == '_')) {
-                    count(stats.ignored_sequences); osc = c == ']';
-                    state = State::string_body; sequence_bytes = 0; return;
+                    start_string(c == ']');
+                    return;
                 }
                 ignore_sequence(State::escape_ignore);
                 if (c >= 0x30 && c <= 0x7E) reset_sequence();

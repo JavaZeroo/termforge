@@ -690,7 +690,7 @@ int compare_cursor_trace(const std::filesystem::path& exe, const std::filesystem
 }
 
 int compare_device_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
-                           const std::filesystem::path& reference, bool secondary) {
+                           const std::filesystem::path& reference, std::string_view scenario) {
     const auto record = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
     const auto queries = record.value("queries").toObject();
     std::string sources, expected_lines, expected_input;
@@ -705,7 +705,15 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
         expected_lines += hex(reply) + "\n";
         expected_input += reply;
     };
-    if (secondary) {
+    if (scenario == "default-colors") {
+        const std::string fg = "\x1b]10;rgb:f8/f8/f2\x1b\\";
+        const std::string bg = "\x1b]11;rgb:1c/1c/1c\x1b\\";
+        add("foreground-ST", "\x1b[3;7H\x1b]10;?\x1b\\", fg + "\x1b[3;7R");
+        add("background-ST", "\x1b[4;8H\x1b]11;?\x1b\\", bg + "\x1b[4;8R");
+        add("foreground-BEL", "\x1b[5;9H\x1b]10;?\a", fg + "\x1b[5;9R");
+        add("background-BEL", "\x1b[6;10H\x1b]11;?\a", bg + "\x1b[6;10R");
+        add("styled", "\x1b[7;11H\x1b[31;44;7m\x1b]10;?\x1b\\\x1b]11;?\x1b\\", fg + bg + "\x1b[7;11R");
+    } else if (scenario == "secondary-device-attributes") {
         add("DA2", "\x1b[3;7H\x1b[>c", "\x1b[>65;330;0c\x1b[3;7R");
         add("DA2-zero", "\x1b[4;8H\x1b[>0c", "\x1b[>65;330;0c\x1b[4;8R");
     } else {
@@ -733,7 +741,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     require(received == expected_lines, "child received unexpected device replies");
     const auto device_input = termforge::qt::tui_test::input_bytes();
     require(device_input == expected_input, "transport wrote unexpected device replies");
-    std::cout << "{\"scenario\":\"" << (secondary ? "secondary-device-attributes" : "device-status")
+    std::cout << "{\"scenario\":\"" << scenario
               << "\",\"written_hex\":\"" << hex(device_input) << "\",\"received_hex\":\""
               << QString::fromStdString(received).remove('\n').toStdString() << "\",\"cleanup_verified\":true}\n";
     return 0;
@@ -768,8 +776,9 @@ int main(int argc, char** argv) {
     const bool content = argc == 3 && std::string_view(argv[1]) == "--ris-content-reference";
     const bool status = argc == 3 && std::string_view(argv[1]) == "--device-status-reference";
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
-    if (argc != 1 && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
+    if (argc != 1 && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -790,7 +799,9 @@ int main(int argc, char** argv) {
         const std::filesystem::path exe(executable);
         const std::filesystem::path directory(workspace.path().toStdWString());
 
-        if (secondary || status) return compare_device_queries(exe, directory, argv[2], secondary);
+        if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
+        if (secondary) return compare_device_queries(exe, directory, argv[2], "secondary-device-attributes");
+        if (status) return compare_device_queries(exe, directory, argv[2], "device-status");
         if (ris || margin || saved || content || style_grid) return compare_cursor_trace(exe, directory, argv[2], argv[1]);
 
         const auto silent = run_raw(exe, directory, directory / "raw-silent.bin", std::nullopt);
