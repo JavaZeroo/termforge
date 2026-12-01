@@ -36,6 +36,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
+        id: build
         run: cmake --build build --config Release --parallel 2
       - name: Verify shell preparation guards and oracles
         run: python -m unittest tools.test_prepare_hosted_shells tools.test_owned_job_cleanup -v
@@ -57,6 +58,11 @@ jobs:
           # consumed only by the ui-clipboard-system scenario debug logger.
           TERMFORGE_DEBUG_R99: '1'
         run: ctest --test-dir build -C Release --output-on-failure --output-junit test-results.xml
+      - name: Contrast stalled and reported retry failures in fresh owned desktops
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.build.outcome == 'success' && github.ref == 'refs/heads/codex/r99-explicit-retry-diagnostic' && github.event_name == 'push' }}
+        env:
+          TERMFORGE_DEBUG_R99: '1'
+        run: python -m experiments.shell.r99_retry_control
       - name: Preserve clipboard and window integration evidence
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

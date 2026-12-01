@@ -43,6 +43,15 @@ inline void Workspace::scenario_clipboard() {
         wchar_t flag[8]{}; const auto count=GetEnvironmentVariableW(L"TERMFORGE_DEBUG_R99",flag,8);
         return count==1 && flag[0]==L'1';
     }();
+    // On this diagnostic branch an explicit opt-in reoccupies CF only after the
+    // retry payload has been published. The ordinary two-run method is untouched.
+    static const std::wstring retry_control=[] {
+        wchar_t value[16]{};
+        const auto count=GetEnvironmentVariableW(L"TERMFORGE_R99_RETRY_CONTROL",value,16);
+        return count && count<16 ? std::wstring(value,count) : std::wstring();
+    }();
+    const bool control=debug_r99 && evidence.index==0 &&
+                       (retry_control==L"legacy" || retry_control==L"early");
     static unsigned r99_callbacks=0;
     static unsigned r99_lines=0;
     static std::string r99_last_sig;
@@ -163,8 +172,30 @@ inline void Workspace::scenario_clipboard() {
             require(!first->paste_busy(),"late clipboard result restarted input after cancellation/error");
             select(0); const auto retry=evidence.retry();
             tf_shell::write_unicode_clipboard(window_,std::u16string(retry.begin(),retry.end()));
-            SendMessageW(window_,WM_COMMAND,12,0); debug_log("retry-call"); stage_=8;
+            if(control) {
+                evidence.owner=std::make_unique<tf_shell_test::ClipboardScenarioOwner>(false);
+                require(evidence.owner->occupied(),"retry control did not acquire clipboard");
+                debug_log("retry-owner-acquired");
+            }
+            SendMessageW(window_,WM_COMMAND,12,0);
+            if(control) {
+                const auto progress=first->observed_clipboard_read();
+                require(progress && progress->state==tf_shell::ClipboardReadState::running &&
+                        progress->process_id!=evidence.pending.helper_pid && first->paste_busy(),
+                        "retry did not start a new helper");
+                evidence.helper.reset(OpenProcess(SYNCHRONIZE,FALSE,progress->process_id));
+                require(evidence.helper.get()!=nullptr,"retry helper observation failed");
+            }
+            debug_log("retry-call"); stage_=8;
         }
+    } else if(stage_==8 && control && evidence.owner && !first->paste_busy() && evidence.helper_exited()) {
+        require(evidence.owner->occupied() && first->status_text()==L"system clipboard read failed" &&
+                captured()==evidence.baseline(),"retry contention did not cause the expected read failure");
+        debug_log("retry-read-failed");
+        evidence.owner->release();
+        evidence.pending.owner_release=evidence.owner->finish();
+        evidence.owner.reset();
+        if(retry_control==L"early") throw std::runtime_error("occupied retry helper exited with a clipboard read failure");
     } else if(stage_==8 && !first->paste_busy() && captured()==evidence.baseline()+evidence.retry()) {
         require(!first->paste_prompt_handle(),"single-line retry unexpectedly confirmed");
         evidence.pending.retry_verified=true; first->command(std::wstring(1,4)); stage_=9;
