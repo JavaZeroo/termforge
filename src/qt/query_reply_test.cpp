@@ -21,6 +21,7 @@
 #include "tui_test_support.hpp"
 #include "../../experiments/conpty/session.hpp"
 #include "../../experiments/core/text_projection.hpp"
+#include "../../experiments/core/text_selection.hpp"
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -144,13 +145,16 @@ ChildObservation read_child(const std::filesystem::path& result) {
     return observation;
 }
 
-std::string exchange(HANDLE input, HANDLE output, std::string_view source, bool& timed_out, bool& complete) {
+void write_source(HANDLE output, std::string_view source) {
     DWORD written = 0;
     require(WriteFile(output, source.data(), static_cast<DWORD>(source.size()), &written,
                       nullptr) &&
                 written == source.size(),
             "query child source write failed");
+}
 
+std::string exchange(HANDLE input, HANDLE output, std::string_view source, bool& timed_out, bool& complete) {
+    write_source(output, source);
     std::string received;
     timed_out = false;
     complete = false;
@@ -230,7 +234,7 @@ std::string native_style_grid(HANDLE output) {
     return result;
 }
 
-enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid };
+enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, unicode_writes };
 
 int query_child(const std::filesystem::path& result, CursorTrace trace = CursorTrace::single_query) {
     try {
@@ -263,7 +267,14 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                     while (!std::filesystem::exists("release-" + phase) && GetTickCount64() < deadline) Sleep(2);
                     require(std::filesystem::exists("release-" + phase), "cursor trace resize gate timed out");
                 }
-                const auto source = QByteArray::fromHex(QByteArray::fromStdString(line)).toStdString() + "\x1b[6n";
+                const auto bytes = QByteArray::fromHex(QByteArray::fromStdString(line));
+                if (trace == CursorTrace::unicode_writes && !bytes.endsWith("\x1b[6n")) {
+                    write_source(output, bytes.toStdString());
+                    ++count;
+                    continue;
+                }
+                const auto source = trace == CursorTrace::unicode_writes ? bytes.toStdString() :
+                                    bytes.toStdString() + "\x1b[6n";
                 bool timed_out, complete;
                 const auto received = exchange(input, output, source, timed_out, complete);
                 replies << hex(received) << std::endl;
@@ -705,7 +716,31 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
         expected_lines += hex(reply) + "\n";
         expected_input += reply;
     };
-    if (scenario == "default-colors") {
+    const bool unicode = scenario == "unicode-cells";
+    const auto samples = record.value("samples").toArray();
+    if (unicode) {
+        require(samples.size() == 12, "incomplete Unicode reference");
+        for (const auto entry : samples) {
+            const auto row = entry.toObject();
+            std::string request;
+            for (const auto item : row.value("writes_hex").toArray()) {
+                const auto literal = item.toString().toLatin1();
+                const auto bytes = QByteArray::fromHex(literal);
+                require(!bytes.isEmpty() && bytes.toHex() == literal, "invalid reference write");
+                sources += literal.toStdString() + "\n";
+                request += bytes.toStdString();
+            }
+            requests.push_back(request);
+            for (const auto item : row.value("replies_hex").toArray()) {
+                const auto literal = item.toString().toLatin1();
+                const auto bytes = QByteArray::fromHex(literal);
+                require(bytes.startsWith("\x1b[") && bytes.endsWith('R') && bytes.toHex() == literal,
+                        "invalid reference cursor reply");
+                expected_lines += literal.toStdString() + "\n";
+                expected_input += bytes.toStdString();
+            }
+        }
+    } else if (scenario == "default-colors") {
         const std::string fg = "\x1b]10;rgb:f8/f8/f2\x1b\\";
         const std::string bg = "\x1b]11;rgb:1c/1c/1c\x1b\\";
         add("foreground-ST", "\x1b[3;7H\x1b]10;?\x1b\\", fg + "\x1b[3;7R");
@@ -722,7 +757,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     write_binary(directory / "sources.hex", sources);
     SessionModel model;
     model.enable_transport_capture();
-    require(model.resize(91,25) && model.start(exe.wstring(), L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
+    require(model.resize(91,25) && model.start(exe.wstring(), unicode ? L"--unicode-child" : L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
             "device-query child did not start");
     QElapsedTimer timer;
     timer.start();
@@ -736,6 +771,24 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
         const auto position = output.find(request, offset);
         require(position != std::string::npos, "device query missing from transport");
         offset = position + request.size();
+    }
+    for (const auto entry : samples) {
+        const auto sample = entry.toObject();
+        const int row = sample.value("row").toInt() - 1;
+        const auto expected = sample.value("line_text").toString().toUtf8().toStdString();
+        const int end = sample.value("cursor_column").toInt() - 1;
+        const termforge::TextDocument document(model.screen());
+        require(row >= 0 && row < 25 && expected.size() >= 7 && end >= 5 && end < 91,
+                "bad reference selection bounds");
+        require(termforge::project_line(model.screen().visible_lines().at(row)).text == expected,
+                "row text differs from WindTerm lineText");
+        const auto begin = document.position(row, 5), limit = document.position(row, end);
+        termforge::TextSelection selection;
+        require(begin && limit && selection.set(document, {*begin, *limit}), "sample selection failed");
+        const auto copy = selection.copy(document, 128);
+        // Each line contains a five-byte ASCII label, the sample, then "|Z".
+        require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == expected.substr(5, expected.size() - 7),
+                "selection at the reference cursor boundaries changed the sample text");
     }
     const auto received = read_binary(directory / "replies.hex");
     require(received == expected_lines, "child received unexpected device replies");
@@ -766,6 +819,7 @@ int main(int argc, char** argv) {
         return query_child(std::filesystem::path(argv[2]));
     }
     if (argc == 2 && (std::string_view(argv[1]) == "--cursor-child" || std::string_view(argv[1]) == "--ris-child")) return query_child("replies.hex", CursorTrace::fixed_grid);
+    if (argc == 2 && std::string_view(argv[1]) == "--unicode-child") return query_child("replies.hex", CursorTrace::unicode_writes);
     if (argc == 2 && std::string_view(argv[1]) == "--saved-cursor-child") return query_child("replies.hex", CursorTrace::saved_resize);
     if (argc == 2 && std::string_view(argv[1]) == "--content-child") return query_child("replies.hex", CursorTrace::content);
     if (argc == 2 && std::string_view(argv[1]) == "--style-grid-child") return query_child("replies.hex", CursorTrace::style_grid);
@@ -776,9 +830,10 @@ int main(int argc, char** argv) {
     const bool content = argc == 3 && std::string_view(argv[1]) == "--ris-content-reference";
     const bool status = argc == 3 && std::string_view(argv[1]) == "--device-status-reference";
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
+    const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !unicode && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--unicode-cell-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -799,6 +854,7 @@ int main(int argc, char** argv) {
         const std::filesystem::path exe(executable);
         const std::filesystem::path directory(workspace.path().toStdWString());
 
+        if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
         if (secondary) return compare_device_queries(exe, directory, argv[2], "secondary-device-attributes");
         if (status) return compare_device_queries(exe, directory, argv[2], "device-status");

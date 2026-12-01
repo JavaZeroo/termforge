@@ -659,6 +659,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
     termforge_qt_smoke(qt_query_reply qt_query_reply_test 45)
     termforge_qt_smoke(qt_device_status qt_query_reply_test 35 ARGS --device-status-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-11-27-device-queries.json")
+    termforge_qt_smoke(qt_unicode_cells qt_query_reply_test 35 ARGS --unicode-cell-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-unicode-cells.json")
     termforge_qt_smoke(qt_default_colors qt_query_reply_test 35 ARGS --default-colors-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-osc-default-colors.json")
     termforge_qt_smoke(qt_secondary_device_attributes qt_query_reply_test 35 ARGS --secondary-device-reference
