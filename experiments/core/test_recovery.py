@@ -250,7 +250,25 @@ class RecoveryTests(unittest.TestCase):
                     stats={"malformed_utf8": 1, "replaced_scalars": 1})
 
     def test_unsupported_valid_scalar_replacement(self):
-        self.expect("A\u200d\ufe0f\ue000Z".encode(), "A\ufffd\ufffd\ufffdZ", stats={"replaced_scalars": 3})
+        self.expect("A\u200c\ufe0e\ue000Z".encode(), "A\ufffd\ufffd\ufffdZ", stats={"replaced_scalars": 3})
+
+    def test_observed_windterm_unicode_rows(self):
+        fixture = json.loads((ROOT / "research/ui/fixtures/2026-12-01-unicode-cells.json").read_text(encoding="utf-8"))
+        for group in ("samples", "controls"):
+            rows = fixture[group]
+            writes = [bytes.fromhex(part) for row in rows for part in row["writes_hex"]]
+            stream = b"".join(writes)
+            for mode in ("strict", "recovery"):
+                for chunks in ([len(stream)], [len(part) for part in writes], [1]):
+                    with self.subTest(group=group, mode=mode, chunks=chunks):
+                        result = self.run_input(stream, chunks, mode=mode, rows=25, cols=91)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        value = json.loads(result.stdout)
+                        screen = value["screen"]
+                        for row in rows:
+                            self.assertEqual(screen["lines"][row["row"] - 1].rstrip(" "), row["line_text"])
+                        self.assertEqual(screen["column"], rows[-1]["cursor_column"] - 1 + len("|Z"))
+                        self.assertEqual(value["diagnostics"]["replaced_scalars"], 0)
 
     def test_combining_without_base_replacement(self):
         self.expect("\u0301Z".encode(), "\ufffdZ", stats={"replaced_scalars": 1})

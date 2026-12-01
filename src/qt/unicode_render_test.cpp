@@ -46,7 +46,7 @@ struct ExpectedCell {
 struct Sample {
     const char* id;
     std::string utf8;
-    bool asserted;      // false: record observed cells/glyphs but approve no width policy
+    bool verify_ink;    // Per-glyph raster assertions for samples with a fixed ink contract.
     bool host_fallback; // true: requires a host (non-bundled) font for this script
     std::vector<ExpectedCell> cells;
 };
@@ -194,7 +194,7 @@ InkBox measure_ink(const QImage& image, int x_begin, int x_end, int y_begin, int
 // Unclipped reference rendering of the same cell text with the same font. The
 // widget clips each cell to its grid span, so comparing the reference ink extent
 // with that span shows whether a fallback glyph would visibly spill. The pen colour
-// is the widget's documented default foreground (palette index 7); the test fails
+// is the widget's documented default foreground; the test fails
 // if the actual paint chain stops matching it.
 InkBox reference_ink(const QString& text, const QFont& font, const QColor& background,
                      const QColor& foreground, int width, int height) {
@@ -228,9 +228,9 @@ std::vector<Sample> sample_set() {
         {"supplementary", "\xf0\x9f\x99\x82\xf0\x9f\x98\x80", true, true,
          expect_wide({"\xf0\x9f\x99\x82", "\xf0\x9f\x98\x80"})},
         {"combining", "e\xcc\x81", true, false, {{"e\xcc\x81", 1, 1}}},
-        // Record-only: scalar preservation is existing coverage, but ZWJ/keycap
-        // clustering and width are unresolved (#39). Observe, do not approve.
-        {"zwj-keycap", "\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb" "1\xef\xb8\x8f\xe2\x83\xa3", false, true, {}},
+        {"zwj-keycap", "\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb" "1\xef\xb8\x8f\xe2\x83\xa3", false, true,
+         {{"\xf0\x9f\x91\xa9", 2, 0}, {"", 0, 0}, {"\xe2\x80\x8d", 1, 0},
+          {"\xf0\x9f\x92\xbb", 2, 0}, {"", 0, 0}, {"1\xef\xb8\x8f\xe2\x83\xa3", 1, 2}}},
     };
 }
 void check_cells(const termforge::Screen& screen, size_t row, const Sample& sample) {
@@ -322,24 +322,8 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
         const size_t row = begin_row + 1 + index;
         require(row < model.screen().visible_lines().size(), std::string(sample.id) + ": screen ended before its row");
         const std::string parsed = screen_line(model.screen(), row);
-        // The record-only sample must stay byte-exact until the parser sees it. The
-        // current Unicode-15 width table does not cover U+200D/U+FE0F, so the
-        // recovery parser replaces those scalars with U+FFFD. Accept either the
-        // current documented recovery result or future full support; do not decide
-        // a new clustering/width policy here.
-        const std::string zwj_recovery =
-            "\xf0\x9f\x91\xa9" "\xef\xbf\xbd" "\xf0\x9f\x92\xbb" "1" "\xef\xbf\xbd\xe2\x83\xa3";
-        if (sample.asserted) {
-            if (parsed != sample.utf8) {
-                std::cerr << sample.id << ": row=" << row << " expected=" << hex(sample.utf8)
-                          << " actual=" << hex(parsed) << '\n';
-            }
-            require(parsed == sample.utf8, std::string(sample.id) + ": parsed row text changed");
-        } else {
-            require(parsed == sample.utf8 || parsed == zwj_recovery,
-                    std::string(sample.id) + ": parsed row is neither exact nor the documented recovery result");
-        }
-        if (sample.asserted) check_cells(model.screen(), row, sample);
+        require(parsed == sample.utf8, std::string(sample.id) + ": parsed row text changed");
+        check_cells(model.screen(), row, sample);
         const size_t display_row = display_begin + 1 + index;
         const int band_top = margin + static_cast<int>(display_row) * cell_height;
         const auto& line = model.screen().visible_lines().at(row);
@@ -352,16 +336,7 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
         while (!page_text.empty() && page_text.back() == ' ') page_text.pop_back();
         require(page_text == parsed, std::string(sample.id) + ": painted page row differs from the core row");
 
-        // The display span of this row, taken from the literal cells for asserted
-        // samples and from the written/observed cells for the record-only sample.
-        int span_columns = 0;
-        if (sample.asserted) span_columns = static_cast<int>(sample.cells.size());
-        else {
-            for (size_t column = 0; column < line.size(); ++column) {
-                if (!line[column].written && line[column].marks == 0 && line[column].text == " ") continue;
-                span_columns = (std::max)(span_columns, static_cast<int>(column) + (std::max)(1, line[column].width));
-            }
-        }
+        const int span_columns = static_cast<int>(sample.cells.size());
         require(span_columns > 0, std::string(sample.id) + ": row has no display span");
         const int x_begin = margin;
         const int x_end = margin + span_columns * cell_width;
@@ -387,7 +362,7 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
             const bool bundled_face = std::find(glyphs.families.begin(), glyphs.families.end(),
                                                 terminal.font().family()) != glyphs.families.end();
             InkBox reference;
-            if (sample.asserted) {
+            if (sample.verify_ink) {
                 if (missing) {
                     require(sample.host_fallback,
                             std::string(sample.id) + ": the bundled font is missing a required glyph");
@@ -406,7 +381,9 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
                 }
             } else if (missing) row_missing_glyphs = true;
             if (!missing) {
-                require(ink.count > 0, std::string(sample.id) + ": an available glyph has no painted ink");
+                // U+200D occupies a column in the reference but need not draw any ink.
+                if (cell.text != "\xe2\x80\x8d")
+                    require(ink.count > 0, std::string(sample.id) + ": an available glyph has no painted ink");
                 if (!bundled_face) ++fallback_cells;
             }
             QJsonArray families;
@@ -424,7 +401,7 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
                                   {"cell_span_px", span_px},
                                   {"ink_pixels", ink.count},
                                   {"ink_span", QJsonArray{ink.left - cell_x_begin, ink.right - cell_x_begin}}};
-            if (sample.asserted) {
+            if (sample.verify_ink) {
                 cell_json["bundled_face"] = bundled_face;
                 if (!missing) cell_json["reference_ink_span"] = QJsonArray{reference.left, reference.right};
             }
@@ -432,9 +409,9 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
         }
         if (!row_missing_glyphs) require(line_ink.count > 0, std::string(sample.id) + ": sample row has no painted ink");
         require(line_ink.right < x_end, std::string(sample.id) + ": painted ink left its display span");
-        if (sample.asserted && sample.host_fallback && row_missing_glyphs) host_fallback_verified = false;
+        if (sample.verify_ink && sample.host_fallback && row_missing_glyphs) host_fallback_verified = false;
         cases.append(QJsonObject{{"id", sample.id},
-                                 {"asserted", sample.asserted},
+                                 {"asserted", sample.verify_ink},
                                  {"source_hex", QString::fromStdString(hex(sample.utf8))},
                                  {"parsed_hex", QString::fromStdString(hex(parsed))},
                                  {"recovery_replaced_scalars", parsed != sample.utf8},

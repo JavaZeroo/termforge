@@ -7,7 +7,12 @@ if ud.unidata_version != "15.0.0":
 
 
 def width(cp):
-    # Reject sequences whose display width needs grapheme/emoji presentation handling.
+    # WindTerm 2.7.0 advances one column for ZWJ and attaches VS16 to the preceding cell.
+    if cp == 0x200D:
+        return 1
+    if cp == 0xFE0F:
+        return 0
+    # Other presentation sequences still need a width contract.
     if 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF or 0x1F3FB <= cp <= 0x1F3FF or 0x1F1E6 <= cp <= 0x1F1FF:
         return -1
     category = ud.category(chr(cp))

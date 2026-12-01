@@ -91,7 +91,7 @@ class UnicodeTests(unittest.TestCase):
         cases = [b"\x80", b"\xc0\xaf", b"\xe0\x80\xaf", b"\xed\xa0\x80", b"\xf4\x90\x80\x80",
                  b"\xf5\x80\x80\x80", b"\xe4A", b"\xe4\xb8", b"\xe4\x1b[0m",
                  "\u0301".encode(), "A\r\u0301".encode(), ("A" + "\u0301" * 17).encode(),
-                 "👩\u200d💻".encode(), "❤️".encode(), "🇨🇳".encode(), "👍🏻".encode(),
+                 "A\u200c".encode(), "A\ufe0e".encode(), "🇨🇳".encode(), "👍🏻".encode(),
                  b"\x1b[38;2;1;2;3m", b"\x1b[58;5;1m"]  # underline colour is still unimplemented
         for data in cases:
             for chunk in (1, 2, 3, 65536):
