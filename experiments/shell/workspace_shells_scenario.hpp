@@ -4,7 +4,13 @@
 
 inline void Workspace::scenario_shells() {
     if (image_.empty() || closing_) return;
-    if (ms(started_) >= 30000) {
+    const auto elapsed_ms = static_cast<int64_t>(ms(started_));
+    if (elapsed_ms >= 30000) {
+        if (stage_ == 6) {
+            std::cerr << "WSL exit wait: posted_ms=" << wsl_exit_posted_ms_
+                      << " deadline_observed_ms=" << elapsed_ms
+                      << " collected=" << collected_ << " sessions=" << session_count() << '\n';
+        }
         Bitmap frame(physical_width_, physical_height_);
         paint(frame.dc);
         const RECT main = physical(main_terminal_), bottom = physical(terminal_);
@@ -135,8 +141,10 @@ inline void Workspace::scenario_shells() {
         selected(Group::bottom)->render_to(frame.dc, bottom.left, bottom.top);
         frame.save(image_);
         active()->command(L"exit\r");
+        wsl_exit_posted_ms_ = static_cast<int64_t>(ms(started_));
         stage_ = 6;
     } else if (stage_ == 6 && collected_ == 1 && session_count() == 3) {
+        wsl_collection_observed_ms_ = elapsed_ms;
         select(1, Group::bottom);
         active()->command(L"exit\r");
         stage_ = 7;
@@ -155,7 +163,9 @@ inline void Workspace::scenario_shells() {
         out << "{\"schema\":\"termforge-local-shells-v1\",\"shells\":[\"cmd\",\"powershell\",\"pwsh\",\"wsl-Ubuntu\"],"
             << "\"working_directory\":";
         termforge::Screen::quoted(out, utf8(expected_directory.c_str()));
-        out << ",\"main_sessions\":2,\"bottom_sessions\":2,\"normal_exit\":true,\"presented_done\":null}\n";
+        out << ",\"wsl_exit_posted_ms\":" << wsl_exit_posted_ms_
+            << ",\"wsl_collection_observed_ms\":" << wsl_collection_observed_ms_
+            << ",\"main_sessions\":2,\"bottom_sessions\":2,\"normal_exit\":true,\"presented_done\":null}\n";
         out.close(); require(bool(out), "local shell evidence write failed");
         stage_ = 100;
         close_all();

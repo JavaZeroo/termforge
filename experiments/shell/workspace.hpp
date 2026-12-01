@@ -52,6 +52,8 @@ class Workspace {
     tf_conpty::Handle shell_size_release_;
     std::wstring shell_size_event_;
     bool shell_size_fence_observed_ = false;
+    // Elapsed milliseconds from workspace startup, for the four-shell scenario.
+    int64_t wsl_exit_posted_ms_ = 0, wsl_collection_observed_ms_ = 0;
     int width_ = 1360, height_ = 860, dpi_ = 96;
     int physical_width_ = 1360, physical_height_ = 860;
     int left_ = 226, right_ = 226, left_middle_ = 289, right_middle_ = 289;

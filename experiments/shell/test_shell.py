@@ -838,6 +838,8 @@ class ShellTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(broken, "ui-shells")
             evidence = json.loads((out / "shells.json").read_text(encoding="utf-8"))
+            self.assertGreaterEqual(evidence["wsl_exit_posted_ms"], 0)
+            self.assertGreaterEqual(evidence["wsl_collection_observed_ms"], evidence["wsl_exit_posted_ms"])
             for field, wrong in (("shells", ["cmd"]), ("main_sessions", 1), ("working_directory", ""),
                                  ("normal_exit", False)):
                 broken = copy.deepcopy(evidence)
