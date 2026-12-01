@@ -147,7 +147,7 @@ jobs:
             build/qt-cpp/qt-more-bin/Release/runtime-manifest.json
             build/qt-cpp/qt-paste-bin/Release/runtime-manifest.json
       - name: Run Qt offscreen smoke in its owned Job
-        run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_cpp_(shell|resize)|qt_win32_resize_compat|qt_native_resize_map|qt_bcd_local_reference|qt_unicode_input|qt_unicode_render|qt_eight_session|qt_terminal_modes(_retained|_resize_repro)?|qt_hidden_retention|qt_history_navigation|qt_selection_migration|qt_find|qt_scrollbar_size|qt_autoscroll|qt_query_reply|qt_device_status|qt_secondary_device_attributes|qt_default_colors|qt_paste|qt_more|qt_vim_fixed_grid)$' --no-tests=error --verbose
+        run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_cpp_(shell|resize)|qt_win32_resize_compat|qt_native_resize_map|qt_bcd_local_reference|qt_unicode_input|qt_control_letters|qt_unicode_render|qt_eight_session|qt_terminal_modes(_retained|_resize_repro)?|qt_hidden_retention|qt_history_navigation|qt_selection_migration|qt_find|qt_scrollbar_size|qt_autoscroll|qt_query_reply|qt_device_status|qt_secondary_device_attributes|qt_default_colors|qt_paste|qt_more|qt_vim_fixed_grid)$' --no-tests=error --verbose
       - name: Repeat the fixed-grid Vim edit in fresh shells
         run: ctest --test-dir build/qt-cpp -C Release -R '^qt_vim_fixed_grid$' --no-tests=error --repeat until-fail:3 --verbose
       - name: Run hosted-only Qt system clipboard copy

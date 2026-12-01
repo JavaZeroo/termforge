@@ -585,8 +585,12 @@ class TerminalWidget final : public QWidget {
         std::string bytes;
         auto next = keyboard_;
         bool character_text = false;
-        if (event->modifiers() == Qt::ControlModifier && event->key() == Qt::Key_C) bytes = std::string(1, '\x03');
-        else if (event->modifiers().testFlag(Qt::ControlModifier) || event->modifiers().testFlag(Qt::AltModifier)) {
+        const int key = event->key();
+        // These Ctrl-only letters reach the connected terminal in the default WindTerm profile.
+        if (event->modifiers() == Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z &&
+            key != Qt::Key_L && key != Qt::Key_T && key != Qt::Key_V) {
+            bytes.assign(1, static_cast<char>(key - Qt::Key_A + 1));
+        } else if (event->modifiers().testFlag(Qt::ControlModifier) || event->modifiers().testFlag(Qt::AltModifier)) {
             QWidget::keyPressEvent(event); return;
         } else {
             if (const auto virtual_key = navigation_virtual_key(event->key())) {

@@ -1,0 +1,23 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "columns": 91,
+  "rows": 25,
+  "stages": [
+    "default",
+    "CSI ?1h",
+    "CSI ?1l"
+  ],
+  "ctrl_letters": "ABCDEFGHIJKMNOPQRSUWXYZ",
+  "after_each_letter": ".",
+  "after_each_stage": "|",
+  "event_text": [
+    "control character",
+    "empty",
+    "control character"
+  ],
+  "matching_sessions": 2,
+  "received_hex": "012e022e032e042e052e062e072e082e092e0a2e0b2e0d2e0e2e0f2e102e112e122e132e152e172e182e192e1a2e7c012e022e032e042e052e062e072e082e092e0a2e0b2e0d2e0e2e0f2e102e112e122e132e152e172e182e192e1a2e7c012e022e032e042e052e062e072e082e092e0a2e0b2e0d2e0e2e0f2e102e112e122e132e152e172e182e192e1a2e7c"
+}

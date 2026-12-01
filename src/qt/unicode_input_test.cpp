@@ -53,7 +53,7 @@ static QByteArray received(const QString& path) {
     return file.readAll();
 }
 static void finish(SessionModel& model) {
-    // EOT belongs only to this receiver protocol, not a Qt Ctrl-D contract.
+    // End the receiver protocol once all expected test actions have been sent.
     require(model.send(std::string(1, '\x04')), "receiver EOT was rejected");
     await([&] { return model.finished(); }, "receiver did not finish");
     require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
@@ -157,9 +157,9 @@ static QJsonObject normal_keys(const QString& receiver, const QString& directory
     QTest::keyClick(&terminal, Qt::Key_C, Qt::ControlModifier);
     for (int key : {Qt::Key_Up, Qt::Key_Down, Qt::Key_Right, Qt::Key_Left})
         QTest::keyClick(&terminal, static_cast<Qt::Key>(key));
-    QKeyEvent unsupported(QEvent::KeyPress, Qt::Key_D, Qt::ControlModifier, QString(QChar(4)));
+    QKeyEvent unsupported(QEvent::KeyPress, Qt::Key_D, Qt::ControlModifier | Qt::AltModifier, QString(QChar(4)));
     unsupported.setAccepted(false); QApplication::sendEvent(&terminal, &unsupported);
-    require(!unsupported.isAccepted(), "Qt Ctrl-D became a supported product action");
+    require(!unsupported.isAccepted(), "Ctrl+Alt+D produced a Ctrl-only action");
     finish(model);
     const auto actual = received(path);
     require(actual == QByteArray::fromHex("4162390d097f031b5b411b5b421b5b431b5b44"),
@@ -176,12 +176,13 @@ static void trace_cursor_write(const void*, bool written, std::string_view bytes
     }
 }
 
-static QJsonObject cursor_modes(const QString& receiver, const QString& directory, const QString& reference) {
+static QJsonObject cursor_modes(const QString& receiver, const QString& directory, const QString& reference, bool control_letters = false) {
     const QString path = directory + QStringLiteral("/cursor-modes.bin");
     SessionModel model;
     TerminalWidget terminal(model);
     focus(terminal);
-    const auto args = QStringLiteral("--cursor-modes \"") + path + QLatin1Char('"');
+    const auto option = control_letters ? QStringLiteral("--control-letters") : QStringLiteral("--cursor-modes");
+    const auto args = option + QStringLiteral(" \"") + path + QLatin1Char('"');
     require(model.start(receiver.toStdWString(), args.toStdWString(), directory.toStdWString(), trace_cursor_write),
             "cursor-mode receiver could not start");
     const struct { const char* marker; bool application; } stages[]{
@@ -190,14 +191,25 @@ static QJsonObject cursor_modes(const QString& receiver, const QString& director
     for (const auto& stage : stages) {
         await([&] { return has_text(model.screen(), stage.marker); }, "missing cursor-mode stage");
         require(model.application_cursor_keys() == stage.application, "cursor mode at child marker differs");
-        for (auto key : {Qt::Key_Up, Qt::Key_Down, Qt::Key_Right, Qt::Key_Left, Qt::Key_Home, Qt::Key_End})
-            QTest::keyClick(&terminal, key);
+        if (control_letters) {
+            for (const char key : std::string_view("ABCDEFGHIJKMNOPQRSUWXYZ")) {
+                const QString text = stage.application ? QString() : QString(QChar(key - 'A' + 1));
+                QKeyEvent press(QEvent::KeyPress, key, Qt::ControlModifier, text);
+                QApplication::sendEvent(&terminal, &press);
+                QTest::keyClicks(&terminal, QStringLiteral("."));
+            }
+        } else {
+            for (auto key : {Qt::Key_Up, Qt::Key_Down, Qt::Key_Right, Qt::Key_Left, Qt::Key_Home, Qt::Key_End})
+                QTest::keyClick(&terminal, key);
+        }
         QTest::keyClicks(&terminal, QStringLiteral("|"));
     }
     finish(model);
     const QByteArray normal = QByteArray::fromHex("1b5b411b5b421b5b431b5b441b5b481b5b467c");
     const QByteArray application = QByteArray::fromHex("1b4f411b4f421b4f431b4f441b4f481b4f467c");
-    const auto expected = normal + application + normal;
+    const auto controls = QByteArray::fromHex(
+        "012e022e032e042e052e062e072e082e092e0a2e0b2e0d2e0e2e0f2e102e112e122e132e152e172e182e192e1a2e7c");
+    const auto expected = control_letters ? controls.repeated(3) : normal + application + normal;
     const auto actual = received(path);
     std::lock_guard lock(cursor_trace_mutex);
     const auto written = QByteArray::fromStdString(cursor_writes);
@@ -210,7 +222,7 @@ static QJsonObject cursor_modes(const QString& receiver, const QString& director
         require(original.value("received_hex").toString() == QString::fromLatin1(actual.toHex()),
                 "cursor-mode child bytes differ from the recorded WindTerm peer");
     }
-    return {{"case", "application-cursor-keys"}, {"received_hex", QString::fromLatin1(actual.toHex())},
+    return {{"case", control_letters ? "control-letters" : "application-cursor-keys"}, {"received_hex", QString::fromLatin1(actual.toHex())},
             {"windterm_reference_checked", !reference.isEmpty()}, {"exit_code", 0}, {"job_active", 0}};
 }
 
@@ -342,8 +354,8 @@ int main(int argc, char** argv) {
         const auto args = app.arguments();
         QString reference;
         if (args.size() != 1) {
-            require(args.size() == 3 && args[1] == "--cursor-reference" && !args[2].isEmpty(),
-                    "usage: qt_unicode_input_test [--cursor-reference FILE]");
+            require(args.size() == 3 && (args[1] == "--cursor-reference" || args[1] == "--control-reference") && !args[2].isEmpty(),
+                    "usage: qt_unicode_input_test [--cursor-reference FILE|--control-reference FILE]");
             reference = args[2];
         }
         const auto artifacts = qEnvironmentVariable("TERMFORGE_TEST_ARTIFACTS");
@@ -353,6 +365,11 @@ int main(int argc, char** argv) {
         if (!artifacts.isEmpty()) workspace.setAutoRemove(false);
         const auto receiver = QCoreApplication::applicationDirPath() + QStringLiteral("/shell_input_client.exe");
         require(QFile::exists(receiver), "independent receiver is missing");
+        if (args.value(1) == "--control-reference") {
+            const auto result = cursor_modes(receiver, workspace.path(), reference, true);
+            std::cout << QJsonDocument(result).toJson(QJsonDocument::Compact).constData() << '\n';
+            return 0;
+        }
         QJsonArray cases{unicode_text(receiver, workspace.path()), focus_and_packet_rejection(receiver, workspace.path()),
                          normal_keys(receiver, workspace.path()), navigation_keys(receiver, workspace.path()),
                          cursor_modes(receiver, workspace.path(), reference),
