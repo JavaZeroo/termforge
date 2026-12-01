@@ -1,0 +1,66 @@
+--- a/experiments/conpty/session.hpp
++++ b/experiments/conpty/session.hpp
+@@ -50,0 +51 @@
++    Handle primary;
+@@ -120 +121 @@
+-        process_.reset(info.hProcess); Handle thread(info.hThread); pid = info.dwProcessId;
++        process_.reset(info.hProcess); primary.reset(info.hThread); pid = info.dwProcessId;
+@@ -125 +126 @@
+-        if (ResumeThread(thread.get()) == static_cast<DWORD>(-1)) fail("ResumeThread");
++        if (ResumeThread(primary.get()) == static_cast<DWORD>(-1)) fail("ResumeThread");
+@@ -190 +191 @@
+-                CancelSynchronousIo(reader_.native_handle());
++                CancelSynchronousIo(pthread_gethandle(reader_.native_handle()));
+--- a/experiments/shell/raw_console_receiver.hpp
++++ b/experiments/shell/raw_console_receiver.hpp
+@@ -144 +144 @@
+-                    ++cancel_calls_; const BOOL cancelled=CancelSynchronousIo(thread_.native_handle());
++                    ++cancel_calls_; const BOOL cancelled=CancelSynchronousIo(pthread_gethandle(thread_.native_handle()));
+@@ -147 +147 @@
+-                    const auto state=WaitForSingleObject(thread_.native_handle(),10);
++                    const auto state=WaitForSingleObject(pthread_gethandle(thread_.native_handle()),10);
+--- a/experiments/shell/workflow_fixture.hpp
++++ b/experiments/shell/workflow_fixture.hpp
+@@ -166,2 +166,2 @@
+-        while(WaitForSingleObject(thread_.native_handle(),10)!=WAIT_OBJECT_0) {
+-            if(cancel) CancelSynchronousIo(thread_.native_handle());
++        while(WaitForSingleObject(pthread_gethandle(thread_.native_handle()),10)!=WAIT_OBJECT_0) {
++            if(cancel) CancelSynchronousIo(pthread_gethandle(thread_.native_handle()));
+--- a/experiments/shell/text_client.cpp
++++ b/experiments/shell/text_client.cpp
+@@ -49,2 +49,2 @@
+-        while (WaitForSingleObject(thread_.native_handle(), 5) != WAIT_OBJECT_0) {
+-            CancelSynchronousIo(thread_.native_handle());
++        while (WaitForSingleObject(pthread_gethandle(thread_.native_handle()), 5) != WAIT_OBJECT_0) {
++            CancelSynchronousIo(pthread_gethandle(thread_.native_handle()));
+--- a/experiments/shell/workflow_fixture_test.cpp
++++ b/experiments/shell/workflow_fixture_test.cpp
+@@ -167,0 +168,11 @@
++
++    const bool gated=(role=="B" && !close_target && !!getenv("R44_INTERLOCK"));
++    tf_conpty::Handle console_input;
++    const auto observer=[&](const std::string& detail){ std::ofstream file(directory/L"queue.log", std::ios::app);file<<detail<<"\n";};
++    if(gated) {
++        check(SuspendThread(session.primary.get())==0,"owned main thread was already suspended");
++        check(AttachConsole(session.pid),"could not join the test console");
++        console_input.reset(CreateFileW(L"CONIN$",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr));
++        check(console_input.get()!=INVALID_HANDLE_VALUE,"could not open the test input queue");
++        DWORD mode=0; check(GetConsoleMode(console_input.get(),&mode),"mode read failed");observer("mode_before="+std::to_string(mode));
++    }
+@@ -185,0 +197,13 @@
++
++    if(gated) {
++        INPUT_RECORD records[64]; DWORD n=0; std::string keys;
++        do {
++            check(PeekConsoleInputW(console_input.get(),records,64,&n),"queue peek failed");keys.clear();
++            for(DWORD i=0;i<n;++i) if(records[i].EventType==KEY_EVENT && records[i].Event.KeyEvent.bKeyDown) keys+=(char)records[i].Event.KeyEvent.uChar.UnicodeChar;
++            if(keys=="exit\r")break;
++            SwitchToThread();
++        }while(GetTickCount64()-wait_begun<500);
++        observer("exit_queued="+std::to_string(keys=="exit\r")+" count="+std::to_string(n));
++        check(ResumeThread(session.primary.get())==1,"owned main thread was not released");
++        console_input.reset();FreeConsole();
++    }
+@@ -187 +211 @@
+-    const bool cmd_exited=session.wait_exit(5000,&cmd_wait_result,&cmd_wait_error);
++    const bool cmd_exited=session.wait_exit(static_cast<unsigned>(5000-(std::min)(5000ull,GetTickCount64()-wait_begun)),&cmd_wait_result,&cmd_wait_error);
