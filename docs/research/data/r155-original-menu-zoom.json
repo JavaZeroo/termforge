@@ -1,0 +1,386 @@
+{
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "menu_config": "3d73970309df346d620cc6f811133b5952f765937cce4c607d7664c73b42c147",
+  "actions_config": "b04eb0101e6d652a1ea777eabee88318625dbd267d7938b7f0238aa5a0a2c89d",
+  "reader_sha256": "0b0b2bda596e88940c4fdea3cf6b554aa1f9b724b75f1ddfd26303b514e95d38",
+  "runtime_start": "2026-12-02T09:03:13.5101712Z",
+  "runtime_end": "2026-12-02T09:03:27.0690975Z",
+  "status": "measured",
+  "actions": [
+    {
+      "label": "View",
+      "xy": [
+        315,
+        116
+      ],
+      "name": "查看",
+      "rect": [
+        299,
+        103,
+        331,
+        129
+      ]
+    },
+    {
+      "label": "Zoom",
+      "xy": [
+        410,
+        543
+      ],
+      "name": "缩放",
+      "rect": [
+        300,
+        529,
+        521,
+        557
+      ]
+    },
+    {
+      "label": "Zoom In",
+      "xy": [
+        600,
+        543
+      ],
+      "name": "放大",
+      "rect": [
+        521,
+        529,
+        678,
+        557
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "phase": "baseline",
+      "child_grid": [
+        42,
+        13
+      ],
+      "grid_api_succeeded": true,
+      "child_utf16le": "",
+      "system_ime_hits": [],
+      "foreground_is_main": true,
+      "focus_class": "Qt5152QWindowIcon",
+      "focus_owned": true,
+      "focus_same_as_composing": true,
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "ScintillaEditBase"
+      },
+      "bands": [
+        [
+          102,
+          72,
+          457,
+          102
+        ]
+      ],
+      "screen_png_sha256": "f3c0d594553a95988fb27076cf0be11dc9b3389ddf63615539e5d9547f353f20"
+    },
+    {
+      "phase": "composition",
+      "child_grid": [
+        42,
+        13
+      ],
+      "grid_api_succeeded": true,
+      "child_utf16le": "",
+      "system_ime_hits": [
+        {
+          "class": "Windows.UI.Core.CoreWindow",
+          "rect": [
+            362,
+            303,
+            1023,
+            375
+          ],
+          "frame": "ApplicationFrameWindow",
+          "first_hit": [
+            372,
+            312
+          ]
+        }
+      ],
+      "foreground_is_main": true,
+      "focus_class": "Qt5152QWindowIcon",
+      "focus_owned": true,
+      "focus_same_as_composing": true,
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "ScintillaEditBase"
+      },
+      "bands": [
+        [
+          102,
+          72,
+          457,
+          102
+        ],
+        [
+          373,
+          322,
+          1011,
+          336
+        ],
+        [
+          373,
+          339,
+          1011,
+          356
+        ]
+      ],
+      "screen_png_sha256": "ccaeddc756900081f476de4b3cf9d89731e67535e32b3cf305cc6bed423db582",
+      "marker_first_four_ink_top_y": [
+        201,
+        219,
+        237,
+        255
+      ],
+      "measured_marker_pitch": 18
+    },
+    {
+      "phase": "view-open",
+      "child_grid": [
+        42,
+        13
+      ],
+      "grid_api_succeeded": true,
+      "child_utf16le": "",
+      "system_ime_hits": [
+        {
+          "class": "Windows.UI.Core.CoreWindow",
+          "rect": [
+            362,
+            303,
+            1023,
+            375
+          ],
+          "frame": "ApplicationFrameWindow",
+          "first_hit": [
+            372,
+            312
+          ]
+        }
+      ],
+      "foreground_is_main": true,
+      "focus_class": "Qt5152QWindowIcon",
+      "focus_owned": true,
+      "focus_same_as_composing": true,
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "ScintillaEditBase"
+      },
+      "bands": [
+        [
+          102,
+          72,
+          457,
+          102
+        ],
+        [
+          373,
+          322,
+          1011,
+          336
+        ],
+        [
+          373,
+          339,
+          1011,
+          356
+        ]
+      ],
+      "screen_png_sha256": "c634b498c259898dd1c5375f33b58636acc8394b925579109746b7977720cfeb"
+    },
+    {
+      "phase": "zoom-open",
+      "child_grid": [
+        42,
+        13
+      ],
+      "grid_api_succeeded": true,
+      "child_utf16le": "",
+      "system_ime_hits": [
+        {
+          "class": "Windows.UI.Core.CoreWindow",
+          "rect": [
+            362,
+            303,
+            1023,
+            375
+          ],
+          "frame": "ApplicationFrameWindow",
+          "first_hit": [
+            372,
+            312
+          ]
+        }
+      ],
+      "foreground_is_main": true,
+      "focus_class": "Qt5152QWindowIcon",
+      "focus_owned": true,
+      "focus_same_as_composing": true,
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "ScintillaEditBase"
+      },
+      "bands": [
+        [
+          102,
+          72,
+          457,
+          102
+        ],
+        [
+          373,
+          322,
+          1011,
+          336
+        ],
+        [
+          373,
+          339,
+          1011,
+          356
+        ]
+      ],
+      "screen_png_sha256": "a7e3f076026d018aede4cff8f3c25b36fa66384ceb7e91d893f4fabd1029231c"
+    },
+    {
+      "phase": "after-zoom-in",
+      "child_grid": [
+        36,
+        11
+      ],
+      "grid_api_succeeded": true,
+      "child_utf16le": "",
+      "system_ime_hits": [
+        {
+          "class": "Windows.UI.Core.CoreWindow",
+          "rect": [
+            362,
+            303,
+            1023,
+            375
+          ],
+          "frame": "ApplicationFrameWindow",
+          "first_hit": [
+            372,
+            312
+          ]
+        }
+      ],
+      "foreground_is_main": true,
+      "focus_class": "Qt5152QWindowIcon",
+      "focus_owned": true,
+      "focus_same_as_composing": true,
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "ScintillaEditBase"
+      },
+      "bands": [
+        [
+          102,
+          72,
+          457,
+          102
+        ],
+        [
+          373,
+          322,
+          1011,
+          336
+        ],
+        [
+          373,
+          339,
+          1011,
+          356
+        ]
+      ],
+      "screen_png_sha256": "d3c035de5f0228a429d79cdc84109b7b0304627bb1362d14fd36d0477eace420",
+      "marker_first_four_ink_top_y": [
+        201,
+        221,
+        241,
+        261
+      ],
+      "measured_marker_pitch": 20
+    },
+    {
+      "phase": "space-after-menu",
+      "child_grid": [
+        36,
+        11
+      ],
+      "grid_api_succeeded": true,
+      "child_utf16le": "604f7d59",
+      "system_ime_hits": [],
+      "foreground_is_main": true,
+      "focus_class": "Qt5152QWindowIcon",
+      "focus_owned": true,
+      "focus_same_as_composing": true,
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "ScintillaEditBase"
+      },
+      "bands": [
+        [
+          102,
+          72,
+          457,
+          102
+        ]
+      ],
+      "screen_png_sha256": "1b0b358083f1b345791b499659dab8e0c1352db1eae7add83f6af654068dafb2"
+    }
+  ],
+  "confirmed_file_hex": "604f7d59",
+  "confirmed_file_sha256": "ce1c98cf9051e2fa438dbba0b2544cb1869c0f4ea1e027adf8184e48d63e9008",
+  "inner": {
+    "forced": true,
+    "active": 0,
+    "verified": true,
+    "exit": 124
+  },
+  "outer": {
+    "forced": false,
+    "active": 0,
+    "verified": true,
+    "exit": 0
+  },
+  "initial_attempt": {
+    "status": "failed",
+    "error": "phase reader did not share write access with the live receiver file; no baseline or menu action",
+    "outer_verified": true,
+    "inner_verified": true,
+    "driver_sha256": "fba9e448475049cf9d4d21d9d1807175b2bfd57bab85836659dcfb7f4272173f"
+  },
+  "schema": "termforge-r155-windterm-native-menu-zoom-v1",
+  "host": {
+    "os": "Windows 11 x64 build 26300",
+    "primary_pixels": [
+      1024,
+      768
+    ],
+    "dpi": 96,
+    "windterm_version": "2.7.0"
+  },
+  "capture_cs_sha256": "c68197cefd21809f8a8e1e888beab4072f554d66650ace1f423e3ae4c8c2ccf8",
+  "driver_sha256": "384e22d788de26e138b8825e8546d054fad0ff8e1dda6abdd1647c54d8258e7d",
+  "reader_cs_sha256": "36a584cc59ec680dbcf67363e5923ab8e4b631715d372c3655cfbd348f0c3b93",
+  "physical_hit_cs_sha256": "f14f3d5c3d9586bbeb9062a3931e470bc09877c85c3aaa417b1127b86f2aeff0",
+  "marker_rect_xyxy": [
+    395,
+    197,
+    615,
+    279
+  ]
+}
