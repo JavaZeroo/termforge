@@ -57,6 +57,14 @@ def loaded_files(kernel, process):
             if filename(process, module, name, len(name))}
 
 
+def missing_files(expected, observed):
+    # Windows can report the same image using long, 8.3 or extended paths.
+    # Match the file and its parent directory, so an SDK copy cannot satisfy a bundle check.
+    return {path for path in expected if not any(
+        path.name.casefold() == sample.name.casefold() and path.samefile(sample)
+        and path.parent.samefile(sample.parent) for sample in observed)}
+
+
 def entry_window(user, desktop, pid):
     callback_type = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     windows = []
@@ -102,9 +110,10 @@ def launch(product, home):
     close = win32(kernel, "CloseHandle", w.BOOL, w.HANDLE)
     with ExitStack() as stack:
         desktop = OwnedTestDesktop()
+        cleanup = {}
         def release_desktop():
-            if not desktop.close():
-                raise RuntimeError("owned desktop was not reclaimed")
+            if not desktop.close(cleanup):
+                raise RuntimeError(f"owned desktop was not reclaimed: {cleanup}")
         stack.callback(release_desktop)
         job = OwnedJob()
         stack.callback(job.close)
@@ -132,13 +141,19 @@ def launch(product, home):
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline and wait(info.process, 0) == 258:
             window = entry_window(user, desktop, info.pid)
-            if window and expected_images <= job_images(job, kernel) and required <= loaded_files(kernel, info.process):
+            if window and not missing_files(expected_images, job_images(job, kernel)) and not missing_files(
+                    required, loaded_files(kernel, info.process)):
                 break
             time.sleep(0.05)
         else:
-            missing_images = sorted(p.name for p in expected_images - job_images(job, kernel))
-            missing_modules = sorted(p.name for p in required - loaded_files(kernel, info.process))
-            raise RuntimeError(f"archive startup failed: missing images {missing_images}, modules {missing_modules}")
+            images = job_images(job, kernel)
+            modules = loaded_files(kernel, info.process)
+            missing_images = sorted(p.name for p in missing_files(expected_images, images))
+            missing_modules = sorted(p.name for p in missing_files(required, modules))
+            console_names = {"conpty.dll", "openconsole.exe", "conhost.exe"}
+            console = sorted(str(p) for p in images | modules if p.name.casefold() in console_names)
+            raise RuntimeError(f"archive startup failed: window={bool(entry_window(user, desktop, info.pid))}, "
+                               f"missing images {missing_images}, modules {missing_modules}, observed {console}")
         post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
         scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
         for key in b"EXIT 37\r":
@@ -152,7 +167,8 @@ def launch(product, home):
         end = job.drain()
         if code.value != 37 or end["active"] or end["terminated"]:
             raise RuntimeError(f"unexpected product exit {code.value} or job state {end}")
-        return {"exit_code": code.value, "job_after": end, "modules": sorted(p.name for p in required)}
+        return {"exit_code": code.value, "job_after": end, "modules": sorted(p.name for p in required),
+                "desktop_cleanup": cleanup}
 
 
 def main():
