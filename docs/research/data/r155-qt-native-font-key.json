@@ -1,0 +1,222 @@
+{
+  "schema": "termforge-r155-qt-native-font-key-v1",
+  "start_utc": "2026-12-02T08:03:24.4011407Z",
+  "end_utc": "2026-12-02T08:03:30.7002639Z",
+  "source": "a0331d491d3ec143e51459681a45007ba927c319",
+  "tree": "e1ae8e0a09947cfc6dc2e9a949700ea8adc60037",
+  "workflow_run": 46653921139,
+  "workflow_job": 142665134929,
+  "observer_sha256": "586cbe5f056a4cf24a8e51a95fcb612821dbb514109bb88fd715f2bb2dc12555",
+  "receiver_sha256": "0394a35ec1671be1b7652f20ab6782f6ca7d99c47ba9ef26b4494bd429d2ad87",
+  "verified_runtime_files": 30,
+  "driver_sha256": "0446f1919bf3fd31cc3af34771e61f040446a453e5a9769f6808592e4fa82557",
+  "os": "Windows 11 x64 10.0.26300",
+  "qt": "6.10.3",
+  "dpi": 96,
+  "primary_physical_pixels": [
+    1024,
+    768
+  ],
+  "profile_guid": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}",
+  "profile_clsid": "{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}",
+  "hkl": "8040804",
+  "actions": [
+    {
+      "stage": "zoom-during",
+      "returned": 4,
+      "foreground_verified": true,
+      "action": "Ctrl+=",
+      "requested": 4
+    },
+    {
+      "stage": "zoom-after-cancel",
+      "returned": 4,
+      "foreground_verified": true,
+      "action": "Ctrl+=",
+      "requested": 4
+    }
+  ],
+  "actual_wait_ms_minimum": 600,
+  "snapshots": [
+    {
+      "foreground": true,
+      "cursor": {
+        "height": 22,
+        "width": 9,
+        "x": 10,
+        "y": 55
+      },
+      "columns": 84,
+      "image_sha256": "8c9d82508abb98251056e8f919511192bfc2c10c8d7ea4e43c34f48fdb42dbc7",
+      "terminal_focus": true,
+      "phase": "composing-before",
+      "dpr": 1,
+      "rows": 21,
+      "app_rect": [
+        114,
+        59,
+        910,
+        638
+      ],
+      "bands": [
+        [
+          122,
+          60,
+          532,
+          113
+        ],
+        [
+          133,
+          168,
+          771,
+          182
+        ],
+        [
+          133,
+          185,
+          771,
+          202
+        ]
+      ]
+    },
+    {
+      "foreground": true,
+      "cursor": {
+        "height": 22,
+        "width": 9,
+        "x": 10,
+        "y": 55
+      },
+      "columns": 84,
+      "image_sha256": "8c9d82508abb98251056e8f919511192bfc2c10c8d7ea4e43c34f48fdb42dbc7",
+      "terminal_focus": true,
+      "phase": "composing-after",
+      "dpr": 1,
+      "rows": 21,
+      "app_rect": [
+        114,
+        59,
+        910,
+        638
+      ],
+      "bands": [
+        [
+          122,
+          60,
+          532,
+          113
+        ],
+        [
+          133,
+          168,
+          771,
+          182
+        ],
+        [
+          133,
+          185,
+          771,
+          202
+        ]
+      ]
+    },
+    {
+      "foreground": true,
+      "cursor": {
+        "height": 22,
+        "width": 9,
+        "x": 10,
+        "y": 55
+      },
+      "columns": 84,
+      "image_sha256": "11182c0f0c57b96ab535f0808d13395177e097ba4a55957a9aefa6be5d24e7d2",
+      "terminal_focus": true,
+      "phase": "cancelled-before",
+      "dpr": 1,
+      "rows": 21,
+      "app_rect": [
+        114,
+        59,
+        910,
+        638
+      ],
+      "bands": [
+        [
+          122,
+          60,
+          532,
+          113
+        ]
+      ]
+    },
+    {
+      "foreground": true,
+      "cursor": {
+        "height": 22,
+        "width": 9,
+        "x": 10,
+        "y": 55
+      },
+      "columns": 84,
+      "image_sha256": "11182c0f0c57b96ab535f0808d13395177e097ba4a55957a9aefa6be5d24e7d2",
+      "terminal_focus": true,
+      "phase": "cancelled-after",
+      "dpr": 1,
+      "rows": 21,
+      "app_rect": [
+        114,
+        59,
+        910,
+        638
+      ],
+      "bands": [
+        [
+          122,
+          60,
+          532,
+          113
+        ]
+      ]
+    }
+  ],
+  "ime_events_through_composing_after": [
+    {
+      "kind": "preedit",
+      "utf8": "6e"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e69"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e692768"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e69276861"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e692768616f"
+    }
+  ],
+  "child_hex": "03e4bda0e5a5bd03",
+  "independent_file_sha256": "c5ae7e4f797ac1b573076ce43500b5733ae9b8a78ff24854b416ef81e33b6e94",
+  "qt_commits": [
+    "e4bda0e5a5bd"
+  ],
+  "inner_job": {
+    "exit": 0,
+    "active": 0,
+    "reaped": true,
+    "forced": false
+  },
+  "outer_job": {
+    "exit": 0,
+    "active": 0,
+    "reaped": true,
+    "forced": false
+  },
+  "presented_done": null
+}
