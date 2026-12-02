@@ -202,7 +202,7 @@ int observe(QApplication& app, const QString& directory) {
             require(sequence <= 70 && request.open(QIODevice::ReadOnly) && request.size() < 24, "Invalid request");
             const auto action = request.readAll().trimmed();
             if (action == "output") {
-                require(targets[1].page && targets[1].page->model().send("*BG*"), "Output fixture gate failed");
+                require(targets[1].page && targets[1].page->model().send(std::string("*BG*")), "Output fixture gate failed");
             } else if (action == "error") {
                 require(targets[error_target].page && targets[error_target].page->model().send(std::string(1,'\x04')),
                         "Error fixture gate failed");
