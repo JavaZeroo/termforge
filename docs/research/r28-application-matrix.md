@@ -23,11 +23,11 @@
 | DECCKM 与 Ctrl | 核心保存应用光标模式。 | 上、下、右、左、Home、End 随模式在 CSI/SS3 间切换。23 个 Ctrl 字母在三阶段发送同一控制码，另有 Ctrl+L/T/V 界面快捷键。真实子进程逐字节读回。[光标键](../../research/ui/fixtures/2026-11-27-cursor-keys.json) · [Ctrl 字母](../../research/ui/fixtures/2026-12-01-control-letters.json) |
 | 括号粘贴 `?2004h/l` | 核心保存会话粘贴模式。 | Windows 系统剪贴板包含单行或多行文字时，Qt 在开启状态为一次粘贴加一对边界标记。真实子进程核对 UTF-8、换行、取消及长文本分块。[子进程和原版](https://github.com/JavaZeroo/termforge/actions/runs/45953212452/job/140353620980) |
 | 焦点事件及 `?1004$p` | 固定 ConPTY 在查询时采样应用状态，并按输出顺序送至 Qt。 | 真实窗口切出再切回在三阶段分别仅收到分隔键。真实子进程读回 2、1、2 及两组混合回复；显式原生控制仍产生两个 Win32 FOCUS_EVENT。[固定来源与对照](r28-focus-mode-query.md) |
-| 鼠标 `?1000`、`?1002`、`?1003`、`?1006` | 正式核心尚无对应的输入模式实现。 | 受控取证在两次从空配置启动的原版会话中，按下、拖动和松开同一位置，七阶段对端字节相同。启用时原版可发按下和松开，部分模式还报告拖动。[原版逐阶段字节](../../research/ui/fixtures/2026-12-02-mouse-reporting.json) |
+| SGR 鼠标 `?1000`、`?1002`、`?1003` 与 `?1006` | 核心记录四个独立模式，Qt 仅在 1006 与跟踪同时开启时发送报告。 | 默认与关闭时保留本地选择。真实 VT 子进程按模式得到按下、带按钮移动、松开与无按钮移动。实际系统手势经固定 ConPTY 交给传统 Win32 程序时，按钮状态依次为 1、1、0。旧格式跨越第 95 列或行的手势仍待验。[原版、差异与产品输入](r28-mouse-reporting.md) |
 
-正式固定源码 ConPTY 的同输入诊断核对了实际 Qt 写入与真实子进程读回。第 3 行由第 7 列向第 10 列拖动，终端光标保持在第 12 行。原版两轮都在四个开启阶段发出鼠标报告，Qt 路径在七阶段都只发送随后的分隔键。原版在 SGR 拖动中返回 `CSI <32;10;3m`，松开时返回 `CSI <3;10;3m`。将原样字节送给固定 ConPTY 的原生 Win32 子进程，三个 MOUSE_EVENT 的按钮状态为 1、0、0。改用按住的 `M` 和左键松开 `<0;10;3m` 对照，则为 1、1、0。两组位置和移动标记相同。此对照的 Qt 手势通过窗口事件投递，Win32 两组为传输输入控制。[逐组读回与原生事件](https://github.com/JavaZeroo/termforge/actions/runs/46853571769/job/143364220214) · [xterm SGR 编码](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Extended-coordinates)
+原版两次实际前台窗口采样确认，左键从 (7,3) 移动到 (10,3) 时仍处于按住状态，WindTerm 发送 `CSI <32;10;3m`。用户选择让 TermForge 发送标准 SGR 的 `CSI <32;10;3M`，传统 Win32 程序据此在该格读到左键按住。正式 VT 子进程和 Win32 接收端分别由该窗口的真实系统手势驱动。带 1006 的十进制坐标覆盖到 (500,200)；未开 1006 时，固定窄网格、宽网格或拖动中扩宽均留在本地，保留旧格式调查。[原版前台采样](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [正式产品、真实接收端与边界](https://github.com/JavaZeroo/termforge/actions/runs/46866387622/job/143408780703)
 
-另在一次性 Windows runner 的实际前台窗口用系统鼠标完成同样的左键拖动。两次新的 WindTerm 会话均为 63×20，系统在按下后及跨格移动后都报告左键仍被按住，松开后清零。两次对端读回与 91×25 的窗口事件样本相同。此处只复核 1002 与 1006 同时开启的路径。[原版系统指针、前台与对端读回](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532)
+对旧格式另以官方固定包 1.25.260930003、`ENABLE_VIRTUAL_TERMINAL_INPUT` 和 `SetConsoleCP(CP_UTF8)` 启动真实控制台子进程。通过宿主管道发送含单字节 `84` 的 (100,3) 按下序列时，子进程 `ReadFile` 实际得到 `1b5b4d20efbfbd237c`。把该位置改发 `c284` 时，读到 `1b5b4d20c284237c`。两种输入均未在 UTF-8 应用端还原原版 Telnet 记录的单字节位置。正式 SGR 使用十进制 ASCII 坐标。[官方二进制与对应源码](../../third_party/conpty/manifest.json)
 
 ## 原 DLL 缩放的责任边界
 
