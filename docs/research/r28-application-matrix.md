@@ -29,6 +29,8 @@
 
 在明确读回 US 布局 `00000409` 的默认远端终端中，又将每个左 Alt 字母或顶排数字放入两个独立的新会话。15 个字母 A、C、E、F、H、I、J、K、L、Q、U、V、X、Y、Z 与数字 8、9 都只发送相应的小写字母或数字。其余 19 个组合在两个对端 CPR 之间均为零字节，延迟至少 1.8 秒复核也一致。B、G、O、S 的焦点进入 `CommandPalette`，D 进入地址栏，N 打开 `SessionDialog`。其他零字节结果保留逐键焦点与原版默认绑定的记录。该全量表覆盖初始 DECCKM。[36 个组合的原版事件、焦点和原始回复](../../research/ui/fixtures/2026-12-02-us-alt-alphanumeric.json)
 
+TermForge 修复前的 Windows 11 工程包在两个独立私有桌面收到相同结果。通过默认 cmd 启动的子进程收到普通 `a` 和方向上。Alt+A、Ctrl+上和 Alt+上均无输入，Shift+上收到普通方向上的 `1b5b41`。Qt 向固定 ConPTY 写入的字节与子进程逐字节相同，每个静默按键之后的分隔键均送达。正式 Qt 回归核对方向键、Alt 文本和子进程收到的字节，Ctrl+Shift+F 另核对查找框获得与归还焦点。命令面板、地址栏、会话对话框及其他窗口绑定的本地功能仍待各自验收。[工程包来源及两端完整记录](data/r30-modified-keys-before.json) · [修改前的 Windows 回归](https://github.com/JavaZeroo/termforge/actions/runs/46889731387/job/143490235381)
+
 原版两次实际前台窗口采样确认，左键从 (7,3) 移动到 (10,3) 时仍处于按住状态，WindTerm 发送 `CSI <32;10;3m`。用户选择让 TermForge 发送标准 SGR 的 `CSI <32;10;3M`，传统 Win32 程序据此在该格读到左键按住。正式 VT 子进程和 Win32 接收端分别由该窗口的真实系统手势驱动。带 1006 的十进制坐标覆盖到 (500,200)；未开 1006 时，固定窄网格、宽网格或拖动中扩宽均留在本地，保留旧格式调查。[原版前台采样](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [正式产品、真实接收端与边界](https://github.com/JavaZeroo/termforge/actions/runs/46866387622/job/143408780703)
 
 对旧格式另以官方固定包 1.25.260930003、`ENABLE_VIRTUAL_TERMINAL_INPUT` 和 `SetConsoleCP(CP_UTF8)` 启动真实控制台子进程。通过宿主管道发送含单字节 `84` 的 (100,3) 按下序列时，子进程 `ReadFile` 实际得到 `1b5b4d20efbfbd237c`。把该位置改发 `c284` 时，读到 `1b5b4d20c284237c`。两种输入均未在 UTF-8 应用端还原原版 Telnet 记录的单字节位置。正式 SGR 使用十进制 ASCII 坐标。[官方二进制与对应源码](../../third_party/conpty/manifest.json)

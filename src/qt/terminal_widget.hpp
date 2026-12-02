@@ -25,7 +25,8 @@
 #include <QVBoxLayout>
 #include <QTimer>
 #include <QFontMetricsF>
-#include <QApplication>\n#include <QGuiApplication>
+#include <QApplication>
+#include <QGuiApplication>
 #include <QInputMethodEvent>
 #include <QKeyEvent>
 #include <QDialog>
@@ -667,11 +668,15 @@ class TerminalWidget final : public QWidget {
     static bool terminal_alt_text(const QKeyEvent& event) {
         // Only forward text from observed unbound Alt keys in the default profile.
         // Keys bound to window actions also carry printable QKeyEvent text.
-        if (event.modifiers() != Qt::AltModifier || event.text().size() != 1 ||
-            event.text().front().unicode() > 0x7e || event.text().front().toUpper().unicode() != event.key())
+        if (event.modifiers() != Qt::AltModifier) return false;
+        const auto text = event.text();
+        if (text.size() != 1 || text.front().unicode() > 0x7e || text.front().toUpper().unicode() != event.key())
             return false;
         switch (event.key()) {
-        case Qt::Key_A: case Qt::Key_Y: case Qt::Key_8: case Qt::Key_QuoteLeft: return true;
+        case Qt::Key_A: case Qt::Key_C: case Qt::Key_E: case Qt::Key_F: case Qt::Key_H:
+        case Qt::Key_I: case Qt::Key_J: case Qt::Key_K: case Qt::Key_L: case Qt::Key_Q:
+        case Qt::Key_U: case Qt::Key_V: case Qt::Key_X: case Qt::Key_Y: case Qt::Key_Z:
+        case Qt::Key_8: case Qt::Key_9: case Qt::Key_QuoteLeft: return true;
         default: return false;
         }
     }

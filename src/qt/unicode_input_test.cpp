@@ -333,7 +333,9 @@ static void native_key(TerminalWidget& terminal, const QJsonObject& sample) {
         throw std::runtime_error("physical chord was not fully submitted");
     }
     await([&] { return witness.released; }, "native key release did not reach a widget");
-    if (witness.key != sample.value("qt_key").toInt() || witness.scan != static_cast<quint32>(scan) ||
+    // Qt 5 records E0 Up as 0x148; Qt 6 Windows QPA reports the same Set 1 key as 0xe048.
+    const quint32 expected_scan = (scan & 0x100) ? 0xe000u | (scan & 0xff) : static_cast<quint32>(scan);
+    if (witness.key != sample.value("qt_key").toInt() || witness.scan != expected_scan ||
         witness.modifiers != modifiers || witness.text != sample.value("text").toString()) {
         std::cerr << "native " << sample.value("id").toString().toStdString() << " key=" << witness.key
                   << " scan=" << witness.scan << " mods=" << witness.modifiers.toInt()
@@ -345,7 +347,9 @@ static void native_key(TerminalWidget& terminal, const QJsonObject& sample) {
 static QJsonObject modified_keys(const QString& receiver, const QString& directory, const QJsonObject& record,
                                  const QString& filename, bool physical) {
     const auto cases = record.value("cases").toArray(), stages = record.value("stages").toArray();
-    require(!cases.isEmpty() && stages.size() == 3, "invalid modified-key reference");
+    const bool default_only = stages.size() == 1;
+    require(!cases.isEmpty() && (default_only || stages.size() == 3) &&
+            stages.at(0).toObject().value("id").toString() == QStringLiteral("default"), "invalid modified-key reference");
     const QString path = directory + QLatin1Char('/') + filename;
     size_t trace_start;
     { std::lock_guard lock(cursor_trace_mutex); trace_start = cursor_writes.size(); }
@@ -362,7 +366,8 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
         await([&] { return GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(); },
               "hosted Windows terminal did not acquire foreground keyboard focus");
     }
-    const auto args = QStringLiteral("--modified-keys \"") + path + QLatin1Char('"');
+    const auto command = default_only ? QStringLiteral("--alt-profile") : QStringLiteral("--modified-keys");
+    const auto args = command + QStringLiteral(" \"") + path + QLatin1Char('"');
     require(model.start(receiver.toStdWString(), args.toStdWString(), directory.toStdWString(), trace_cursor_write),
             "modified-key receiver could not start");
     constexpr const char* markers[]{"TF_CURSOR_DEFAULT", "TF_CURSOR_APP", "TF_CURSOR_RESET"};
@@ -406,7 +411,7 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
               << " written=" << written.toHex().constData() << " child=" << child.toHex().constData() << '\n';
     require(written == expected + '\x04' && child == expected,
             "modified-key bytes differ between the WindTerm peer, Qt writes and ReadConsoleW");
-    return {{"case", "modified-keys"}, {"physical_windows_keys", physical}, {"stages", 3}, {"keys_per_stage", cases.size()},
+    return {{"case", "modified-keys"}, {"physical_windows_keys", physical}, {"stages", stages.size()}, {"keys_per_stage", cases.size()},
             {"received_hex", QString::fromLatin1(child.toHex())}, {"exit_code", 0}, {"job_active", 0}};
 }
 static QJsonObject tab_and_close_isolation(const QString& receiver, const QString& directory) {
@@ -518,10 +523,19 @@ int main(int argc, char** argv) {
         if (args.value(1) == "--modified-key-reference" || physical_keys) {
             const auto record = QJsonDocument::fromJson(received(reference)).object();
             const auto extension = record.value("ascii_extension").toObject();
-            require(record.value("cases").toArray().size() == 22 && extension.value("cases").toArray().size() == 6,
-                    "incomplete modified-key observation set");
-            const QJsonArray runs{modified_keys(receiver, workspace.path(), record, QStringLiteral("modified-keys.bin"), physical_keys),
-                                  modified_keys(receiver, workspace.path(), extension, QStringLiteral("alt-text.bin"), physical_keys)};
+            const auto cases = record.value("cases").toArray();
+            QJsonArray runs;
+            if (extension.isEmpty()) {
+                require(cases.size() == 36 && record.value("stages").toArray().size() == 1,
+                        "incomplete default Alt profile");
+                runs.append(modified_keys(receiver, workspace.path(), record, QStringLiteral("alt-profile.bin"), physical_keys));
+            } else {
+                require(cases.size() == 22 && extension.value("cases").toArray().size() == 6 &&
+                        record.value("stages").toArray().size() == 3 && extension.value("stages").toArray().size() == 3,
+                        "incomplete three-mode modified-key observation set");
+                runs.append(modified_keys(receiver, workspace.path(), record, QStringLiteral("modified-keys.bin"), physical_keys));
+                runs.append(modified_keys(receiver, workspace.path(), extension, QStringLiteral("alt-text.bin"), physical_keys));
+            }
             std::cout << QJsonDocument(runs).toJson(QJsonDocument::Compact).constData() << '\n';
             return 0;
         }
