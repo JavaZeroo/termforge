@@ -1,0 +1,214 @@
+{
+  "schema": "termforge-r155-ctrl-c-fixed-pinyin-v1",
+  "run_date": "2026-12-01",
+  "windows_x64": "10.0.26300",
+  "device_pixel_ratio": 1,
+  "source": "a0331d491d3ec143e51459681a45007ba927c319",
+  "tree": "e1ae8e0a09947cfc6dc2e9a949700ea8adc60037",
+  "build_run": 46653921139,
+  "build_job": 142665134929,
+  "runtime_files_checked": 30,
+  "runtime_sha256": {
+    "qt_native_ime_single_test.exe": "586cbe5f056a4cf24a8e51a95fcb612821dbb514109bb88fd715f2bb2dc12555",
+    "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+    "shell_input_client.exe": "0394a35ec1671be1b7652f20ab6782f6ca7d99c47ba9ef26b4494bd429d2ad87",
+    "conpty-backend/conpty.dll": "02d90ff32c0bfd2b19484ba5317d6578a2d67a999ad3aaafb1ca33cc92d8e0d3",
+    "conpty-backend/OpenConsole.exe": "e578aa597a1f1f5336c4ed60a253ae9428e36818673e942830e13e8c8cac0358"
+  },
+  "qt_version": "6.10.3",
+  "driver_script_sha256": "7fef167feab317570ca390ed551af58cd9edcc5ba8425b8b630376ba94721a4c",
+  "keyboard_profile": {
+    "language_id": 2052,
+    "clsid": "{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}",
+    "guid": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}"
+  },
+  "keyboard_layout": "8040804",
+  "conversion_mode": 1025,
+  "os_actions": [
+    {
+      "stage": "ctrl-before",
+      "returned": 4,
+      "foreground_verified": true,
+      "action": "Ctrl+C",
+      "requested": 4
+    },
+    {
+      "stage": "ctrl-during",
+      "returned": 4,
+      "foreground_verified": true,
+      "action": "Ctrl+C",
+      "requested": 4
+    },
+    {
+      "stage": "ctrl-after",
+      "returned": 4,
+      "foreground_verified": true,
+      "action": "Ctrl+C",
+      "requested": 4
+    }
+  ],
+  "focused_terminal_foreground_all_six_checkpoints": true,
+  "control_key_snapshots": [
+    {
+      "stage": "ctrl_before",
+      "native": [
+        {
+          "ctrl_down": true,
+          "message": 256,
+          "scan": 46,
+          "vk": 67
+        },
+        {
+          "ctrl_down": true,
+          "message": 257,
+          "scan": 46,
+          "vk": 67
+        }
+      ],
+      "widget": [
+        {
+          "ctrl": true,
+          "spontaneous": true,
+          "type": 51
+        },
+        {
+          "ctrl": true,
+          "spontaneous": true,
+          "type": 6
+        },
+        {
+          "ctrl": true,
+          "spontaneous": true,
+          "type": 7
+        }
+      ]
+    },
+    {
+      "stage": "ctrl_during",
+      "native": [
+        {
+          "ctrl_down": true,
+          "ime_original_vk": 67,
+          "message": 256,
+          "scan": 46,
+          "vk": 229
+        },
+        {
+          "ctrl_down": true,
+          "message": 257,
+          "scan": 46,
+          "vk": 67
+        }
+      ],
+      "widget": []
+    },
+    {
+      "stage": "ctrl_after",
+      "native": [
+        {
+          "ctrl_down": true,
+          "message": 256,
+          "scan": 46,
+          "vk": 67
+        },
+        {
+          "ctrl_down": true,
+          "message": 257,
+          "scan": 46,
+          "vk": 67
+        }
+      ],
+      "widget": [
+        {
+          "ctrl": true,
+          "spontaneous": true,
+          "type": 51
+        },
+        {
+          "ctrl": true,
+          "spontaneous": true,
+          "type": 6
+        },
+        {
+          "ctrl": true,
+          "spontaneous": true,
+          "type": 7
+        }
+      ]
+    }
+  ],
+  "preedit_before_and_after_composing_chord": "6e692768616f",
+  "ime_events": [
+    {
+      "kind": "preedit",
+      "utf8": "6e"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e69"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e692768"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e69276861"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e692768616f"
+    },
+    {
+      "kind": "cancel",
+      "utf8": ""
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e69"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e692768"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e69276861"
+    },
+    {
+      "kind": "preedit",
+      "utf8": "6e692768616f"
+    },
+    {
+      "kind": "cancel",
+      "utf8": ""
+    },
+    {
+      "kind": "commit",
+      "utf8": "e4bda0e5a5bd"
+    }
+  ],
+  "received_hex": "03e4bda0e5a5bd03",
+  "received_sha256": "c5ae7e4f797ac1b573076ce43500b5733ae9b8a78ff24854b416ef81e33b6e94",
+  "raw_sha256": {
+    "supervisor_sha": "1430ae5565e5e1803b09722566e107bf3ec08886b84a72c4f60e7ab28a9ff162",
+    "controller_sha": "0679226adfcc0bc673bfd778ba979dcc8d8ca68d086bd11d819787ed3b8f991f",
+    "observer_sha": "2c553286210d95a647c61c96f56d6f2e14b3a08025834a610d4a692b8a30fba7"
+  },
+  "observer_job": {
+    "RootExitCode": 0,
+    "JobAfterActive": 0,
+    "CleanupVerified": true,
+    "TerminationRequested": false
+  },
+  "supervisor_job": {
+    "RootExitCode": 0,
+    "JobAfterActive": 0,
+    "CleanupVerified": true,
+    "TerminationRequested": false
+  }
+}
