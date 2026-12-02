@@ -73,23 +73,42 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
                 "invalid native reference cell bounds");
         const int y = px(margin + row * height) - top;
         const int bottom = px(margin + (row + 1) * height) - top;
-        const QRgb background = image.pixel(px(margin + 21 * width) - left, y);
-        QByteArray rgb;
+        const QRgb padding = image.pixel(px(margin + 21 * width) - left, y);
+        const QRgb paper = image.pixel(px(margin + 5 * width) - left, y);
+        QRgb strongest = paper;
+        int max_contrast = 0;
+        QByteArray rgb, interior;
         QJsonArray measured, shaped, delimiters;
         const auto& line = model.screen().visible_lines().at(row);
         for (int column = 4; column < 22; ++column) {
             const int x = px(margin + column * width) - left;
             const int right = px(margin + (column + 1) * width) - left;
+            const QRgb background = column <= end + 1 ? paper : padding;
             int ink = 0;
             QByteArray tile;
             for (int yy = y; yy < bottom; ++yy) {
                 for (int xx = x; xx < right; ++xx) {
                     const auto pixel = image.pixel(xx, yy);
                     if ((pixel & 0xffffff) != (background & 0xffffff)) ++ink;
+                    if (column >= 5 && column < end) {
+                        const int contrast = std::abs(qRed(pixel) - qRed(paper)) +
+                                             std::abs(qGreen(pixel) - qGreen(paper)) +
+                                             std::abs(qBlue(pixel) - qBlue(paper));
+                        if (contrast > max_contrast) { strongest = pixel; max_contrast = contrast; }
+                    }
                     if (column <= end + 1) {
                         tile.append(static_cast<char>(qRed(pixel)));
                         tile.append(static_cast<char>(qGreen(pixel)));
                         tile.append(static_cast<char>(qBlue(pixel)));
+                        // This middle region contains the terminal's native key
+                        // strokes and excludes the one-pixel enclosure.
+                        if (column >= 5 && column < end && xx >= x + (right - x + 4) / 5 &&
+                            xx < right - (right - x + 4) / 5 && yy >= y + (bottom - y) / 4 + 1 &&
+                            yy < bottom - (bottom - y) / 4 - 1) {
+                            interior.append(static_cast<char>(qRed(pixel)));
+                            interior.append(static_cast<char>(qGreen(pixel)));
+                            interior.append(static_cast<char>(qBlue(pixel)));
+                        }
                     }
                 }
             }
@@ -132,6 +151,8 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
                 "the displayed selection changed the source bytes");
         const QJsonObject observation{{"row", row + 1}, {"client_ink", measured}, {"parallel_layout", shaped},
             {"delimiters", delimiters}, {"selected_hex", QString::fromStdString(hex(copied.text))},
+            {"background", QColor::fromRgb(paper).name()}, {"strongest_ink", QColor::fromRgb(strongest).name()},
+            {"interior_sha256", QString::fromLatin1(QCryptographicHash::hash(interior, QCryptographicHash::Sha256).toHex())},
             {"rgb_sha256", QString::fromLatin1(fingerprints.back())}, {"dpi", static_cast<int>(GetDpiForWindow(window))},
             {"cell_dip", QJsonArray{width, height}}, {"dpr", dpr}};
         std::cerr << "native glyph " << QJsonDocument(observation).toJson(QJsonDocument::Compact).toStdString() << '\n';

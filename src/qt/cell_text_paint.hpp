@@ -1,7 +1,5 @@
 #pragma once
-#include <QGlyphRun>
 #include <QPainter>
-#include <QTextLayout>
 #include <algorithm>
 #include <string_view>
 
@@ -20,25 +18,22 @@ inline void paint_cell_text(QPainter& painter, const QRectF& area, std::string_v
             }
         }
         if (marks == enclosing_keycap) {
-            // Shape the complete qualified keycap for either input spelling.
-            // Fit its horizontal extent to the cell before the widget clip applies.
-            const auto text = QString(QLatin1Char(key)) + QStringLiteral("\ufe0f\u20e3");
-            QTextLayout layout(text, painter.font(), painter.device());
-            layout.beginLayout();
-            auto line = layout.createLine();
-            line.setNumColumns(static_cast<int>(text.size()));
-            layout.endLayout();
-            auto bounds = line.naturalTextRect();
-            for (const auto& run : layout.glyphRuns()) bounds = bounds.united(run.boundingRect());
-            if (bounds.width() > 0 && bounds.height() > 0) {
+            // Keep the native strokes of the terminal's digit or symbol. A
+            // one-cell enclosure leaves more detail than shrinking a color emoji.
+            const qreal height = (std::min)(area.height(), qreal(painter.fontMetrics().capHeight() + 6));
+            QRectF frame(area.left(), area.center().y() - height / 2, area.width(), height);
+            frame.adjust(0.5, 0.5, -0.5, -0.5);
+            if (frame.width() >= 2 && frame.height() >= 2) {
+                auto outline = painter.pen().color();
+                outline.setAlphaF(outline.alphaF() * 0.55);
                 painter.save();
-                painter.translate(area.center());
-                painter.scale((std::min)(qreal(1), area.width() / bounds.width()),
-                              (std::min)(qreal(1), area.height() / bounds.height()));
-                layout.draw(&painter, -bounds.center());
+                painter.setBrush(Qt::NoBrush);
+                painter.setPen(QPen(outline, 1));
+                painter.drawRoundedRect(frame, 2, 2);
                 painter.restore();
-                return;
             }
+            painter.drawText(area, align, QString(QLatin1Char(key)));
+            return;
         }
     }
     painter.drawText(area, align, QString::fromUtf8(bytes.data(), static_cast<qsizetype>(bytes.size())));
