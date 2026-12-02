@@ -700,6 +700,66 @@ int compare_cursor_trace(const std::filesystem::path& exe, const std::filesystem
     return differences ? 1 : 0;
 }
 
+void compare_unicode_drags(SessionModel& model, const QJsonObject& reference) {
+    using termforge::qt::TerminalWidget;
+    TerminalWidget terminal(model);
+    const int margin = terminal.content_margin();
+    const int width = terminal.cell_width(), height = terminal.cell_height();
+    terminal.resize(2 * margin + 91 * width, 3 * margin + 26 * height);
+    terminal.show();
+    terminal.refresh_session();
+    terminal.grab();
+    require(terminal.painted_page() && terminal.painted_row_offset() == 0 &&
+            terminal.painted_page()->mapping.columns() == 91, "Unicode drag reference grid unavailable");
+    const auto cases = reference.value("cases").toArray();
+    require(cases.size() == 38, "Unicode mouse selection reference incomplete");
+    for (const auto entry : cases) {
+        const auto drag = entry.toObject();
+        const int row = drag.value("row").toInt() - 1;
+        const int y = margin + row * height + height / 2;
+        const auto point = [&](const char* column, const char* offset) {
+            return QPointF(margin + drag.value(column).toInt() * width +
+                drag.value(offset).toInt(reference.value("default_x_offset_px").toInt()), y);
+        };
+        const auto from = point("from_column", "from_offset"), to = point("to_column", "to_offset");
+        QMouseEvent press(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent move(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&terminal, &press);
+        QApplication::sendEvent(&terminal, &move);
+        QApplication::sendEvent(&terminal, &release);
+
+        const auto expected = drag.value("selected").toString().toUtf8().toStdString();
+        const int anchor = drag.value("anchor_byte").toInt(-1), caret = drag.value("caret_byte").toInt(-1);
+        require(anchor >= 0 && caret >= 0, "reference drag lacks a byte position");
+        const auto copied = terminal.copy_selection();
+        const auto spans = terminal.selection_spans();
+        bool matches = copied.text == expected;
+        if (anchor == caret) {
+            matches = matches && copied.status == termforge::SelectionCopyStatus::empty && spans.empty();
+        } else {
+            const auto line = termforge::project_line(model.screen().visible_lines().at(row));
+            matches = matches && copied.status == termforge::SelectionCopyStatus::ok && spans.size() == 1 &&
+                spans.front().row == static_cast<size_t>(row);
+            if (matches) {
+                const auto& highlight = spans.front();
+                const auto begin = static_cast<size_t>((std::min)(anchor, caret));
+                const auto end = static_cast<size_t>((std::max)(anchor, caret));
+                matches = std::any_of(line.spans.begin(), line.spans.end(), [&](const auto& glyph) {
+                    return glyph.column_begin == highlight.column_begin && glyph.byte_begin == begin;
+                }) && std::any_of(line.spans.begin(), line.spans.end(), [&](const auto& glyph) {
+                    return glyph.column_end == highlight.column_end && glyph.byte_end == end;
+                });
+            }
+        }
+        if (!matches) {
+            std::cerr << "Unicode drag row=" << row + 1 << " x=" << from.x() << "->" << to.x()
+                      << " expected=" << hex(expected) << " copied=" << hex(copied.text) << '\n';
+            throw std::runtime_error("Qt mouse selection differs from WindTerm");
+        }
+    }
+}
+
 int compare_device_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
                            const std::filesystem::path& reference, std::string_view scenario) {
     const auto record = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
@@ -790,6 +850,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
         require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == expected.substr(5, expected.size() - 7),
                 "selection at the reference cursor boundaries changed the sample text");
     }
+    if (unicode) compare_unicode_drags(model, record.value("mouse_selection").toObject());
     const auto received = read_binary(directory / "replies.hex");
     require(received == expected_lines, "child received unexpected device replies");
     const auto device_input = termforge::qt::tui_test::input_bytes();
