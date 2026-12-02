@@ -1,0 +1,216 @@
+{
+  "schema": "termforge-r155-single-monitor-menu-zoom-v1",
+  "date": "2026-12-02",
+  "windows_build": 26300,
+  "source": "764d083fe77908c46041b7818fb94c20be34d1cc",
+  "runtime_identity": "r155-qt-menu-zoom.json",
+  "runtime_files_verified": 30,
+  "topology_method": "QueryDisplayConfig snapshot; primary path only, SetDisplayConfig without SDC_SAVE_TO_DATABASE; EnumDisplayMonitors, GetDpiForMonitor, GetSystemMetrics(SM_CMONITORS) before launch and after restoration.",
+  "original": [
+    {
+      "primary": true,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "dpi": [
+        96,
+        96
+      ]
+    },
+    {
+      "primary": false,
+      "rect": [
+        1024,
+        0,
+        2048,
+        768
+      ],
+      "dpi": [
+        120,
+        120
+      ]
+    }
+  ],
+  "during": {
+    "active_outputs": 1,
+    "physical_rect": [
+      0,
+      0,
+      1024,
+      768
+    ],
+    "dpi": [
+      96,
+      96
+    ]
+  },
+  "supervisor_return": {
+    "apply": 0,
+    "single_1024x768_96": true,
+    "workload": 0,
+    "restore": 0,
+    "restored_96_120": true
+  },
+  "after_independent_request": {
+    "active_paths": 2,
+    "width": 1024,
+    "height": 768,
+    "original_validation": 0,
+    "single_validation": 0,
+    "driver_1600x1200": true,
+    "single_1600x1200_validation": 0,
+    "applied": false
+  },
+  "controller_script": "same menu actions as r155-qt-menu-zoom, fresh result directory",
+  "topology_probe_sha256": "53ce760554986df96ad2fe83a58f91f6029e542811633b48858b2eda66bae3db",
+  "phases": [
+    {
+      "phase": "baseline",
+      "font_points": 11,
+      "grid": [
+        84,
+        21
+      ],
+      "window_size": [
+        780,
+        540
+      ],
+      "dpr": 1,
+      "resize_pending": false,
+      "terminal_focus": true,
+      "native_focus_owned": true,
+      "candidate_rects": [],
+      "commits": [],
+      "frame_sha256": "1b14864bd1a569b3af72937c2837573cfed834a6a95083634905a37e85204152"
+    },
+    {
+      "phase": "composing",
+      "font_points": 11,
+      "grid": [
+        84,
+        21
+      ],
+      "window_size": [
+        780,
+        540
+      ],
+      "dpr": 1,
+      "resize_pending": false,
+      "terminal_focus": true,
+      "native_focus_owned": true,
+      "candidate_rects": [
+        [
+          122,
+          149,
+          783,
+          221
+        ]
+      ],
+      "commits": [],
+      "frame_sha256": "2bea7021501d31e4a647fc7b76eae085d74ac185b3060d3e3017ab69df273058"
+    },
+    {
+      "phase": "popup-open",
+      "font_points": 11,
+      "grid": [
+        84,
+        21
+      ],
+      "window_size": [
+        780,
+        540
+      ],
+      "dpr": 1,
+      "resize_pending": false,
+      "terminal_focus": true,
+      "native_focus_owned": true,
+      "candidate_rects": [
+        [
+          122,
+          149,
+          783,
+          221
+        ]
+      ],
+      "commits": [],
+      "frame_sha256": "61034aeebeb0b884084f41620bec396e98c9420c35f73cb5629694994fba81df"
+    },
+    {
+      "phase": "zoom-selected",
+      "font_points": 12,
+      "grid": [
+        75,
+        20
+      ],
+      "window_size": [
+        780,
+        540
+      ],
+      "dpr": 1,
+      "resize_pending": false,
+      "terminal_focus": true,
+      "native_focus_owned": true,
+      "candidate_rects": [
+        [
+          122,
+          149,
+          783,
+          221
+        ]
+      ],
+      "commits": [],
+      "frame_sha256": "eb6a4ab992a5aa4cda91a134011b8d1ffb346eee5e97abdc8ef16d91aabff115"
+    },
+    {
+      "phase": "after-space",
+      "font_points": 12,
+      "grid": [
+        75,
+        20
+      ],
+      "window_size": [
+        780,
+        540
+      ],
+      "dpr": 1,
+      "resize_pending": false,
+      "terminal_focus": true,
+      "native_focus_owned": true,
+      "candidate_rects": [],
+      "commits": [
+        "e4bda0e5a5bd"
+      ],
+      "frame_sha256": "9f02bb34699ced1b3aef8f46809acaf2d8be5d11e4dcba529d7c376c7f3ccb97"
+    },
+    {
+      "phase": "ctrl-after",
+      "font_points": 12,
+      "grid": [
+        75,
+        20
+      ],
+      "window_size": [
+        780,
+        540
+      ],
+      "dpr": 1,
+      "resize_pending": false,
+      "terminal_focus": true,
+      "native_focus_owned": true,
+      "candidate_rects": [],
+      "commits": [
+        "e4bda0e5a5bd"
+      ],
+      "frame_sha256": "9f02bb34699ced1b3aef8f46809acaf2d8be5d11e4dcba529d7c376c7f3ccb97"
+    }
+  ],
+  "received_hex": "03e4bda0e5a5bd03",
+  "receiver_job_after": 0,
+  "product_job_after": 0,
+  "root_exit": 0,
+  "supervisor_cleanup_verified": true,
+  "presented_done": null
+}
