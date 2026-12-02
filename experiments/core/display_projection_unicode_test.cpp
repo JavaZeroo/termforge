@@ -523,12 +523,34 @@ static void imported_marks_share_future_capacity() {
           "imported row lost stored bytes or ignored the exhausted shared budget for future input");
 }
 
+static void erasing_shared_marks_releases_their_storage() {
+    Parser parser(2, 40, 0);
+    const auto marks = repeated("\xcc\x81", Line::reserved_marks_per_cell + Line::shared_mark_limit);
+    const auto ordinary_capacity = Cell{}.text.capacity();
+    const auto& row = parser.screen.visible_lines()[0];
+    for (int column = 1; column <= 40; ++column) {
+        const auto cup = "\x1b[1;" + std::to_string(column) + "H";
+        parser.feed(cup + "A" + marks + cup + "B");
+    }
+    for (const auto& cell : row)
+        check(cell.text == "B" && cell.text.capacity() <= 2 * ordinary_capacity + 32,
+              "erased cells retained heap storage for a whole shared mark budget");
+
+    parser.feed("\x1b[1;1HA" + marks + "\x1b[1;1H\x1b[8@");
+    check(row[8].text == "A" + marks, "ICH lost the long cell");
+    parser.feed("\x1b[8P");
+    check(row[0].text == "A" + marks, "DCH lost the long cell");
+    for (size_t index = 1; index < row.size(); ++index)
+        check(row[index].text.capacity() <= 2 * ordinary_capacity + 32, "cell shift stranded a shared allocation");
+}
+
 int main() {
     size_t passed = 0, failed = 0;
     const auto run = [&](const std::string& name, const auto& operation) {
         try { operation(); ++passed; }
         catch (const std::exception& error) { ++failed; std::cerr << name << ": " << error.what() << '\n'; }
     };
+    run("discarded-shared-storage", erasing_shared_marks_releases_their_storage);
     for (const auto mode : {ParseMode::strict, ParseMode::recovery})
         for (const bool bytewise : {false, true})
             run(std::string(mode == ParseMode::strict ? "strict/" : "recovery/") +

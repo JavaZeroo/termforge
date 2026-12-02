@@ -176,6 +176,13 @@ class Screen {
             throw std::overflow_error("line version exhausted");
         ++line.version;
     }
+    static void replace_cell(Cell& target, Cell value) {
+        // Assigning a short string can keep the old heap allocation. Release
+        // storage charged to the row's shared pool when its owning cell goes.
+        if (target.marks > Line::reserved_marks_per_cell)
+            std::string{}.swap(target.text);
+        target = std::move(value);
+    }
     void require_content_revision() const {
         if (content_revision_ == (std::numeric_limits<uint64_t>::max)())
             throw std::overflow_error("screen content revision exhausted");
@@ -263,7 +270,7 @@ class Screen {
             line.invalidate_mark_usage();
             line.resize(columns);
             line.content_columns = (std::min)(line.content_columns, static_cast<size_t>(columns));
-            if (line.back().width == 2) line.back() = Cell{};
+            if (line.back().width == 2) replace_cell(line.back(), Cell{});
         };
         for (auto& line : state.lines) fit(line);
         for (auto& line : state.history) fit(line);
@@ -296,7 +303,7 @@ class Screen {
                 extent = (std::max)(extent, index + 1);
         line.resize(columns);
         line.content_columns = (std::min)(extent, line.size());
-        if (line.back().width == 2) line.back() = empty;
+        if (line.back().width == 2) replace_cell(line.back(), empty);
     }
     void materialize_columns(Line& line) { materialize_columns(line, width(), blank()); }
     static void crop_retained_line(Line& line, int columns) {
@@ -309,10 +316,10 @@ class Screen {
         if (line[col].marks > Line::reserved_marks_per_cell) line.invalidate_mark_usage();
         if (line[col].width == 0 && col > 0) {
             if (line[col - 1].marks > Line::reserved_marks_per_cell) line.invalidate_mark_usage();
-            line[col - 1] = blank();
+            replace_cell(line[col - 1], blank());
         }
-        else if (line[col].width == 2 && col + 1 < width()) line[col + 1] = blank();
-        line[col] = blank();
+        else if (line[col].width == 2 && col + 1 < width()) replace_cell(line[col + 1], blank());
+        replace_cell(line[col], blank());
     }
     void clear_range(Line& line, int first, int last) {
         for (int c = first; c < last; ++c) break_glyph(line, c);
@@ -795,7 +802,7 @@ public:
                 stamp_line(target);
             }
             for (int c = 0; c < columns; ++c) {
-                if (target[c].width == 0 && (c == 0 || target[c - 1].width != 2)) target[c] = blank();
+                if (target[c].width == 0 && (c == 0 || target[c - 1].width != 2)) replace_cell(target[c], blank());
                 if (target[c].width == 2 &&
                     (c + 1 == columns || target[c + 1].width != 0 ||
                      origins[r * columns + c + 1] != origins[r * columns + c] + 1)) {
@@ -827,7 +834,7 @@ public:
             auto retained = source;
             retained.invalidate_mark_usage();
             retained.resize(extent);
-            for (size_t c = 0; c < extent; ++c) if (!lost(c)) retained[c] = Cell{};
+            for (size_t c = 0; c < extent; ++c) if (!lost(c)) replace_cell(retained[c], Cell{});
             if (retained.back().width == 2) {
                 retained.back().width = 1;
                 retained.back().clipped = true;
@@ -1052,7 +1059,7 @@ public:
         if (column > 0 && line[column].width == 0) break_glyph(line, column - 1);
         if (line[width() - shift].width == 2) break_glyph(line, width() - shift);
         line.invalidate_mark_usage();
-        for (int c = width() - 1; c >= column + shift; --c) line[c] = std::move(line[c - shift]);
+        for (int c = width() - 1; c >= column + shift; --c) replace_cell(line[c], std::move(line[c - shift]));
         erase_range(line, column, column + shift);
         wrap_pending = false; invalidate_attachment();
     }
@@ -1066,7 +1073,7 @@ public:
         if (column > 0 && line[column].width == 0) break_glyph(line, column);
         if (line[width() - shift].width == 2) break_glyph(line, width() - shift);
         line.invalidate_mark_usage();
-        for (int c = column; c < width() - shift; ++c) line[c] = std::move(line[c + shift]);
+        for (int c = column; c < width() - shift; ++c) replace_cell(line[c], std::move(line[c + shift]));
         erase_range(line, width() - shift, width());
         wrap_pending = false; invalidate_attachment();
     }
