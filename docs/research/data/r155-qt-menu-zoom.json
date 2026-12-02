@@ -1,0 +1,496 @@
+{
+  "schema": "termforge-r155-qt-native-menu-zoom-v1",
+  "source": "764d083fe77908c46041b7818fb94c20be34d1cc",
+  "tree": "fde664117198d38942e17133859d9fb944bdce11",
+  "windows_build": 26300,
+  "display": {
+    "primary_physical": [
+      1024,
+      768
+    ],
+    "dpi": 96,
+    "dpr": 1
+  },
+  "qt_version": "6.10.3",
+  "fixed_pinyin": {
+    "language_id": 2052,
+    "clsid": "{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}",
+    "profile": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}"
+  },
+  "build": {
+    "run": 46848461216,
+    "job": 143346683428,
+    "artifact": 15588445635,
+    "artifact_sha256": "b65dc4f3195bc4de0cbb84acd3426d3217914a03237f843a233269fda8f8de61",
+    "runner_image": "20261123.321.1",
+    "verified_runtime_files": 30,
+    "runtime_sha256": {
+      "concrt140.dll": "54716f0738af891f283d213b5c8d11b25896bb8ee3097d301eae718560cf974e",
+      "icuuc.dll": "59d134ddc15ae0594f0a328979f8201662fc82634ddb7c537b156e7cf871f5eb",
+      "msvcp140_1.dll": "206c931bf90fdad8816de3b5e2ef80b2bcaa9406c89ecc05fe6fddffe251e982",
+      "msvcp140_2.dll": "d50d7883f20d1dc6191768d3746f52dd9cac89c346ffaed5be1f110c2f34a838",
+      "msvcp140_atomic_wait.dll": "3d0cbfaa1bf3eecf5a3f4491d2960ee803cb994f30292c6adc4a07c498f60e2b",
+      "msvcp140_codecvt_ids.dll": "8a65c7596ef2e6938731f5a1058e7e40145b6d97967cc649231a076b9a608d78",
+      "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+      "qt_native_ime_single_test.exe": "2ea7cdb5bc245a2f1f7509d6f1b5f3c8021c05a7d6dee68f21947229abed7339",
+      "Qt6Core.dll": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+      "Qt6Gui.dll": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+      "Qt6Network.dll": "203f8ddf83c015ce56752ebe7a1986472be7dbb95c20e13ac8e1d741d9ac93d1",
+      "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+      "shell_input_client.exe": "245658f2f23895cbeffa01f87fa1421a76ddcbf339364072c76ace6673561438",
+      "vccorlib140.dll": "09f93d5ff96ae09767f3e1af3cdd43a5a58f2598654fc63089429bb6f9f4737f",
+      "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+      "vcruntime140_threads.dll": "40f39e8cee5f5a531b4010e18b807e8fe265b908dc58f959ecb7ebc6ea6cb11a",
+      "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+      "assets/fonts/RobotoMono-Regular.ttf": "af0bff7599c3df3831755c16e39b3c496df74b8c8d8a1161b14dc8461be17cb4",
+      "conpty-backend/conpty.dll": "0a541a386879e8187ba0b575e90269d705eb921bb39a225a2279968c345925dc",
+      "conpty-backend/OpenConsole.exe": "996faf59802e021b929f9f3f957b5d6b5d63c5df932ffa1c7b4b9ecb0e50398b",
+      "generic/qtuiotouchplugin.dll": "69498d05870aa583c31159f9350e3d8a598b895f6525de7b6fa382395ad27b9d",
+      "imageformats/qgif.dll": "ded464ef782f41862f391bc5b21c54d58f6aee670fc9f10a2d909ae5b0ba09a7",
+      "imageformats/qico.dll": "0c2abdf95d778bfed9863b8be817dc6cffe2dacdd1a85b2117b4b4ccb1a08e66",
+      "imageformats/qjpeg.dll": "cd965015cce4638361d7bc01193d92a041a227d46d0759ec25d2a1a8608a6b40",
+      "networkinformation/qnetworklistmanager.dll": "4bc26d5b613c507634fd10f07fe031fcbd4f02157d23b9eb1407de4dd6da8278",
+      "platforms/qoffscreen.dll": "a35f87f597b91121cfc0ef39dcb0a5e7ad2876850fbfaf6377edf80eaa067bfd",
+      "platforms/qwindows.dll": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36",
+      "styles/qmodernwindowsstyle.dll": "c279e7a97b21fcd7acdfde88cacb8baa119f563282e09c241acb3edee2bc9bbf",
+      "tls/qcertonlybackend.dll": "99d00b37bb2835c539366e4018a58e0ddad21e1c648a3f44f56335a0c1d34765",
+      "tls/qschannelbackend.dll": "b7035c3689b93f55b48112c3e85cf4b8550fefde3f7a044df2784c29330e6940"
+    }
+  },
+  "driver_sha256": "2b09f533821c32f813f82243581c7c63611a4fd202c181cdc679ff1f83418ffc",
+  "actions": [
+    {
+      "xy": [
+        528,
+        421
+      ],
+      "label": "terminal-context"
+    },
+    {
+      "label": "Zoom In",
+      "xy": [
+        581,
+        484
+      ],
+      "name": "Zoom In",
+      "rect": [
+        531,
+        473,
+        631,
+        496
+      ]
+    }
+  ],
+  "zoom_item_visible_names": [
+    "Copy",
+    "Paste",
+    "Zoom In",
+    "绯荤粺"
+  ],
+  "marker_ink_method": {
+    "physical_xyxy": [
+      132,
+      126,
+      300,
+      146
+    ],
+    "pixels": "max(R,G,B)>135 && min(R,G,B)>100",
+    "bbox": "exclusive right/bottom"
+  },
+  "steps": [
+    {
+      "phase": "baseline",
+      "foreground_main": true,
+      "terminal_focus": true,
+      "native_focus_same_as_baseline": true,
+      "native_focus_class": "Qt6103QWindowIcon",
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "QWidget"
+      },
+      "font_points": 11,
+      "grid": [
+        84,
+        21
+      ],
+      "cursor": {
+        "height": 22,
+        "width": 9,
+        "x": 10,
+        "y": 55
+      },
+      "resize_pending": false,
+      "candidate_rects": [],
+      "candidate_bands": [],
+      "ime_events": [],
+      "screen_png_sha256": "24d0e297846b28b51b96d6ea8bbd00a71767a6500265460de821c0ff8e6f888f",
+      "marker_ink_bbox": [
+        133,
+        129,
+        239,
+        141
+      ]
+    },
+    {
+      "phase": "composing",
+      "foreground_main": true,
+      "terminal_focus": true,
+      "native_focus_same_as_baseline": true,
+      "native_focus_class": "Qt6103QWindowIcon",
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "QWidget"
+      },
+      "font_points": 11,
+      "grid": [
+        84,
+        21
+      ],
+      "cursor": {
+        "height": 22,
+        "width": 9,
+        "x": 10,
+        "y": 55
+      },
+      "resize_pending": false,
+      "candidate_rects": [
+        [
+          122,
+          149,
+          783,
+          221
+        ]
+      ],
+      "candidate_bands": [
+        [
+          133,
+          168,
+          771,
+          182
+        ],
+        [
+          133,
+          185,
+          771,
+          202
+        ]
+      ],
+      "ime_events": [
+        {
+          "kind": "preedit",
+          "utf8": "6e"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69276861"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768616f"
+        }
+      ],
+      "screen_png_sha256": "fac2d93b6c0bfc30b740f7a14a91d77bad6bb6d33b9f74b169d80cfe704ba706",
+      "marker_ink_bbox": [
+        133,
+        129,
+        239,
+        141
+      ],
+      "candidate_inner_rgb_sha256": "a2861d130e5f255d27aff1df0e0b9e55d79cd541993e7a81b9fdd3916f36b225"
+    },
+    {
+      "phase": "popup-open",
+      "foreground_main": true,
+      "terminal_focus": true,
+      "native_focus_same_as_baseline": true,
+      "native_focus_class": "Qt6103QWindowIcon",
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "QWidget"
+      },
+      "font_points": 11,
+      "grid": [
+        84,
+        21
+      ],
+      "cursor": {
+        "height": 22,
+        "width": 9,
+        "x": 10,
+        "y": 55
+      },
+      "resize_pending": false,
+      "candidate_rects": [
+        [
+          122,
+          149,
+          783,
+          221
+        ]
+      ],
+      "candidate_bands": [
+        [
+          133,
+          168,
+          771,
+          182
+        ],
+        [
+          133,
+          185,
+          771,
+          202
+        ]
+      ],
+      "ime_events": [
+        {
+          "kind": "preedit",
+          "utf8": "6e"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69276861"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768616f"
+        }
+      ],
+      "screen_png_sha256": "0031654d9b71a76c5ed1c9877d0e7a37d2a77ba0d8b8114261d5b7364c9802fe",
+      "marker_ink_bbox": [
+        133,
+        129,
+        239,
+        141
+      ],
+      "candidate_inner_rgb_sha256": "407c460f8137df0a9089755ed3e3b34f54e40f0c5dfe93c3e66afb214d3caae1"
+    },
+    {
+      "phase": "zoom-selected",
+      "foreground_main": true,
+      "terminal_focus": true,
+      "native_focus_same_as_baseline": true,
+      "native_focus_class": "Qt6103QWindowIcon",
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "QWidget"
+      },
+      "font_points": 12,
+      "grid": [
+        75,
+        19
+      ],
+      "cursor": {
+        "height": 24,
+        "width": 10,
+        "x": 10,
+        "y": 57
+      },
+      "resize_pending": false,
+      "candidate_rects": [
+        [
+          122,
+          149,
+          783,
+          221
+        ]
+      ],
+      "candidate_bands": [
+        [
+          133,
+          168,
+          771,
+          182
+        ],
+        [
+          133,
+          185,
+          771,
+          202
+        ]
+      ],
+      "ime_events": [
+        {
+          "kind": "preedit",
+          "utf8": "6e"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69276861"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768616f"
+        }
+      ],
+      "screen_png_sha256": "82b20d198fe2a0c74f286102a7243d00f151e62ab9b130bc74bb8c481f779e04",
+      "marker_ink_bbox": [
+        133,
+        129,
+        251,
+        142
+      ],
+      "candidate_inner_rgb_sha256": "1790293ae64717eecaac4f339c8c41e7e4cd5c3c5e14e3fdd4f46919e7b3e6ff"
+    },
+    {
+      "phase": "after-space",
+      "foreground_main": true,
+      "terminal_focus": true,
+      "native_focus_same_as_baseline": true,
+      "native_focus_class": "Qt6103QWindowIcon",
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "QWidget"
+      },
+      "font_points": 12,
+      "grid": [
+        75,
+        19
+      ],
+      "cursor": {
+        "height": 24,
+        "width": 10,
+        "x": 10,
+        "y": 57
+      },
+      "resize_pending": false,
+      "candidate_rects": [],
+      "candidate_bands": [],
+      "ime_events": [
+        {
+          "kind": "preedit",
+          "utf8": "6e"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69276861"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768616f"
+        },
+        {
+          "kind": "commit",
+          "utf8": "e4bda0e5a5bd"
+        }
+      ],
+      "screen_png_sha256": "2514af35a8de1617a78164771bc3842c428bb41d85effe165dd0c08937702a25",
+      "marker_ink_bbox": [
+        133,
+        129,
+        251,
+        142
+      ]
+    },
+    {
+      "phase": "ctrl-after",
+      "foreground_main": true,
+      "terminal_focus": true,
+      "native_focus_same_as_baseline": true,
+      "native_focus_class": "Qt6103QWindowIcon",
+      "uia_focus": {
+        "control": "ControlType.Group",
+        "owned": true,
+        "class": "QWidget"
+      },
+      "font_points": 12,
+      "grid": [
+        75,
+        19
+      ],
+      "cursor": {
+        "height": 24,
+        "width": 10,
+        "x": 10,
+        "y": 57
+      },
+      "resize_pending": false,
+      "candidate_rects": [],
+      "candidate_bands": [],
+      "ime_events": [
+        {
+          "kind": "preedit",
+          "utf8": "6e"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e69276861"
+        },
+        {
+          "kind": "preedit",
+          "utf8": "6e692768616f"
+        },
+        {
+          "kind": "commit",
+          "utf8": "e4bda0e5a5bd"
+        }
+      ],
+      "screen_png_sha256": "2514af35a8de1617a78164771bc3842c428bb41d85effe165dd0c08937702a25",
+      "marker_ink_bbox": [
+        133,
+        129,
+        251,
+        142
+      ]
+    }
+  ],
+  "receiver": {
+    "method": "ReadConsoleW; EOT converts accumulated UTF-16 to UTF-8 and closes the file",
+    "received_hex": "03e4bda0e5a5bd03",
+    "received_sha256": "c5ae7e4f797ac1b573076ce43500b5733ae9b8a78ff24854b416ef81e33b6e94",
+    "ctrl_down_up_pairs": 2,
+    "active_after_exit": 0
+  },
+  "cleanup": {
+    "root_exit": 0,
+    "root_job_active_after": 0,
+    "root_forced": false,
+    "outer_exit": 0,
+    "outer_verified": true
+  }
+}

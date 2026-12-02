@@ -706,9 +706,7 @@ int compare_cursor_trace(const std::filesystem::path& exe, const std::filesystem
     return differences ? 1 : 0;
 }
 
-void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
-    using termforge::qt::TerminalWidget;
-    TerminalWidget terminal(model);
+void prepare_mouse_grid(termforge::qt::TerminalWidget& terminal) {
     const int margin = terminal.content_margin();
     const int width = terminal.cell_width(), height = terminal.cell_height();
     terminal.resize(2 * margin + 91 * width, 3 * margin + 26 * height);
@@ -717,14 +715,22 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
     terminal.grab();
     require(terminal.painted_page() && terminal.painted_row_offset() == 0 &&
             terminal.painted_page()->mapping.columns() == 91, "Unicode drag reference grid unavailable");
-    const auto click = [&](QEvent::Type type, QPointF point, quint64 timestamp) {
-        QMouseEvent press(type, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-        QMouseEvent release(QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-        press.setTimestamp(timestamp);
-        release.setTimestamp(timestamp + 1);
-        QApplication::sendEvent(&terminal, &press);
-        QApplication::sendEvent(&terminal, &release);
-    };
+}
+
+void mouse_click(termforge::qt::TerminalWidget& terminal, QEvent::Type type, QPointF point, quint64 timestamp) {
+    QMouseEvent press(type, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QMouseEvent release(QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    press.setTimestamp(timestamp);
+    release.setTimestamp(timestamp + 1);
+    QApplication::sendEvent(&terminal, &press);
+    QApplication::sendEvent(&terminal, &release);
+}
+
+void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
+    termforge::qt::TerminalWidget terminal(model);
+    prepare_mouse_grid(terminal);
+    const int margin = terminal.content_margin();
+    const int width = terminal.cell_width(), height = terminal.cell_height();
     if (record.contains("emoji_cluster_cells")) {
         const auto groups = record.value("emoji_cluster_cells").toArray();
         require(groups.size() == 4, "incomplete flags and modifiers cell expectations");
@@ -737,8 +743,8 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
                 for (int i = 0; i < cells.size(); ++i) {
                     const QPointF point(margin + (5 + i) * width + 1, margin + row * height + height / 2);
                     time += static_cast<quint64>(QApplication::doubleClickInterval()) + 100;
-                    click(QEvent::MouseButtonPress, point, time);
-                    click(QEvent::MouseButtonDblClick, point, time + 5);
+                    mouse_click(terminal, QEvent::MouseButtonPress, point, time);
+                    mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 5);
                     const auto copy = terminal.copy_selection();
                     require(copy.status == termforge::SelectionCopyStatus::ok &&
                             copy.text == cells[i].toString().toUtf8().toStdString(),
@@ -805,8 +811,8 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
         const int row = result.value("row").toInt() - 1;
         const int column = result.value("column").toInt();
         const QPointF point(margin + column * width + 1, margin + row * height + height / 2);
-        click(QEvent::MouseButtonPress, point, time);
-        click(QEvent::MouseButtonDblClick, point, time + 5);
+        mouse_click(terminal, QEvent::MouseButtonPress, point, time);
+        mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 5);
         // The confirmed product choice selects the emoji under the pointer,
         // including all five source cells of the ZWJ sequence.
         const auto expected_emoji = row == 5 && column >= 5 && column < 7 ? "🙂" :
@@ -817,7 +823,7 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
             require(word.status == termforge::SelectionCopyStatus::ok && word.text == expected_emoji,
                     "double click did not select exactly the emoji under the pointer");
         }
-        click(QEvent::MouseButtonPress, point, time + 10);
+        mouse_click(terminal, QEvent::MouseButtonPress, point, time + 10);
         const auto copied = terminal.copy_selection();
         require(copied.status == termforge::SelectionCopyStatus::ok &&
                 copied.text == result.value("line").toString().toUtf8().toStdString(),
@@ -825,18 +831,18 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
         time += interval + 100;
     }
     const QPointF origin(margin + width, margin + 2 * height + height / 2);
-    click(QEvent::MouseButtonPress, origin, time);
-    click(QEvent::MouseButtonDblClick, origin, time + 5);
-    click(QEvent::MouseButtonPress, origin, time + interval + 10);
+    mouse_click(terminal, QEvent::MouseButtonPress, origin, time);
+    mouse_click(terminal, QEvent::MouseButtonDblClick, origin, time + 5);
+    mouse_click(terminal, QEvent::MouseButtonPress, origin, time + interval + 10);
     require(!terminal.has_selection(), "late third click selected a row");
     time += 2 * interval + 100;
-    click(QEvent::MouseButtonPress, origin, time);
-    click(QEvent::MouseButtonDblClick, origin, time + 5);
+    mouse_click(terminal, QEvent::MouseButtonPress, origin, time);
+    mouse_click(terminal, QEvent::MouseButtonDblClick, origin, time + 5);
     const int distant = QGuiApplication::styleHints()->mouseDoubleClickDistance() + 2 * width;
-    click(QEvent::MouseButtonPress, origin + QPointF(distant, 0), time + 10);
+    mouse_click(terminal, QEvent::MouseButtonPress, origin + QPointF(distant, 0), time + 10);
     require(!terminal.has_selection(), "distant third click selected a row");
     for (int offset = 0; offset < width; ++offset) {
-        click(QEvent::MouseButtonPress, origin + QPointF(offset, 0), time + interval + 20);
+        mouse_click(terminal, QEvent::MouseButtonPress, origin + QPointF(offset, 0), time + interval + 20);
         require(!terminal.has_selection(), "stationary click selected part of the text");
     }
     constexpr std::array<std::string_view, 12> adjacent{
@@ -847,8 +853,8 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
     for (size_t column = 0; column < adjacent.size(); ++column) {
         time += 2 * interval + 100;
         const QPointF point(margin + static_cast<int>(column) * width + 1, y);
-        click(QEvent::MouseButtonPress, point, time);
-        click(QEvent::MouseButtonDblClick, point, time + 5);
+        mouse_click(terminal, QEvent::MouseButtonPress, point, time);
+        mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 5);
         const auto copied = terminal.copy_selection();
         if (adjacent[column].empty()) {
             require(copied.text.empty() || copied.text == (column == 0 ? "L" : "R"),
@@ -864,8 +870,8 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
     const auto double_click_text = [&](int row, int column) {
         time += 2 * interval + 100;
         const QPointF point(margin + column * width + 1, margin + row * height + height / 2);
-        click(QEvent::MouseButtonPress, point, time);
-        click(QEvent::MouseButtonDblClick, point, time + 5);
+        mouse_click(terminal, QEvent::MouseButtonPress, point, time);
+        mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 5);
         return terminal.copy_selection().text;
     };
     for (int i = 0; i < 5; ++i)
@@ -874,6 +880,52 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
     require(double_click_text(21, 1) == "👩" && double_click_text(21, 2) == "👩" &&
             double_click_text(22, 0).empty() && double_click_text(22, 1) == "💻" &&
             double_click_text(22, 2) == "💻", "hard line joined independent emoji");
+}
+
+void compare_word_mouse(SessionModel& model, const QJsonObject& reference) {
+    termforge::qt::TerminalWidget terminal(model);
+    prepare_mouse_grid(terminal);
+    quint64 time = 100;
+    const auto check = [&](int row, int column, const std::string& expected) {
+        const QPointF point(terminal.content_margin() + column * terminal.cell_width() + 1,
+                            terminal.content_margin() + row * terminal.cell_height() + terminal.cell_height() / 2);
+        time += static_cast<quint64>(QApplication::doubleClickInterval()) + 100;
+        mouse_click(terminal, QEvent::MouseButtonPress, point, time);
+        mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 5);
+        const auto copied = terminal.copy_selection();
+        if (copied.text != expected) {
+            std::cerr << "word double click row=" << row + 1 << " column=" << column << " actual="
+                      << hex(copied.text) << " expected=" << hex(expected) << '\n';
+            throw std::runtime_error("word double click differs from WindTerm");
+        }
+    };
+    const auto rows = reference.value("api_rows").toArray();
+    int checked = 0;
+    for (int row = 0; row < rows.size(); ++row) {
+        const auto item = rows[row].toObject();
+        const auto source = item.value("line_text").toString().toUtf8().toStdString();
+        require(termforge::project_line(model.screen().visible_lines().at(row)).text == source,
+                "word mouse source differs from WindTerm");
+        for (const auto sample : item.value("positions").toArray()) {
+            const auto values = sample.toArray();
+            const int start = values[1].toInt(-1), end = values[2].toInt(-1);
+            require(values.size() == 3 && start >= 0 && end >= start && static_cast<size_t>(end) <= source.size(),
+                    "invalid word reference byte range");
+            check(row, values[0].toInt(), source.substr(start, end - start));
+            ++checked;
+        }
+    }
+    const auto mouse = reference.value("samples").toArray();
+    require(checked == 160 && mouse.size() == 36, "word mouse reference incomplete");
+    for (const auto sample : mouse) {
+        const auto hit = sample.toObject();
+        const int row = (hit.value("row").toInt() - 3) / 3;
+        check(row, hit.value("column").toInt(), hit.value("word_text").toString().toUtf8().toStdString());
+    }
+    const termforge::TextDocument document(model.screen());
+    require(document.meta(14).joins_next && !document.meta(17).joins_next, "word wrap controls missing");
+    check(14, 89, "continue"); check(15, 1, "continue");
+    check(17, 1, "con"); check(18, 1, "tinue");
 }
 
 int compare_device_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
@@ -892,9 +944,21 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
         expected_lines += hex(reply) + "\n";
         expected_input += reply;
     };
-    const bool unicode = scenario == "unicode-cells";
-    const auto samples = record.value("samples").toArray();
-    if (unicode) {
+    const bool unicode = scenario == "unicode-cells", words = scenario == "word-clicks";
+    const auto samples = words ? QJsonArray{} : record.value("samples").toArray();
+    if (words) {
+        const auto rows = record.value("api_rows").toArray();
+        require(rows.size() == 12, "word reference lines missing");
+        for (int row = 0; row < rows.size(); ++row) {
+            const auto text = rows[row].toObject().value("line_text").toString().toUtf8().toStdString();
+            sources += hex("\x1b[" + std::to_string(row + 1) + ";1H" + text) + "\n";
+        }
+        sources += hex("\x1b[15;1H" + std::string(88, ' ') + "continue") + "\n";
+        sources += hex("\x1b[18;1Hcon\r\ntinue") + "\n";
+        sources += hex("\x1b[25;1H\x1b[6n") + "\n";
+        expected_input = "\x1b[25;1R";
+        expected_lines = hex(expected_input) + "\n";
+    } else if (unicode) {
         require(samples.size() == 12, "incomplete Unicode reference");
         for (const auto entry : samples) {
             const auto row = entry.toObject();
@@ -939,7 +1003,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     write_binary(directory / "sources.hex", sources);
     SessionModel model;
     model.enable_transport_capture();
-    require(model.resize(91,25) && model.start(exe.wstring(), unicode ? L"--query-writes-child" : L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
+    require(model.resize(91,25) && model.start(exe.wstring(), (unicode || words) ? L"--query-writes-child" : L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
             "device-query child did not start");
     QElapsedTimer timer;
     timer.start();
@@ -973,6 +1037,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
                 "selection at the reference cursor boundaries changed the sample text");
     }
     if (unicode) compare_unicode_mouse(model, record);
+    if (words) compare_word_mouse(model, record);
     const auto received = read_binary(directory / "replies.hex");
     require(received == expected_lines, "child received unexpected device replies");
     const auto device_input = termforge::qt::tui_test::input_bytes();
@@ -1018,9 +1083,10 @@ int main(int argc, char** argv) {
     const bool status = argc == 3 && std::string_view(argv[1]) == "--device-status-reference";
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
+    const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !focus_query && !focus && !unicode && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !focus_query && !focus && !words && !unicode && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1044,6 +1110,7 @@ int main(int argc, char** argv) {
         if (focus_query) return compare_focus_queries(exe, directory, argv[2]);
         if (focus) return compare_focus(exe, directory, argv[2]);
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
+        if (words) return compare_device_queries(exe, directory, argv[2], "word-clicks");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
         if (secondary) return compare_device_queries(exe, directory, argv[2], "secondary-device-attributes");
         if (status) return compare_device_queries(exe, directory, argv[2], "device-status");

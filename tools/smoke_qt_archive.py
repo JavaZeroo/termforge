@@ -1,11 +1,13 @@
 """Relocate the reviewed product through ZIP, then exercise the unmodified entry on a private desktop."""
 import argparse
+import base64
 import ctypes as c
 from ctypes import wintypes as w
 import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import time
 from contextlib import ExitStack
@@ -65,7 +67,7 @@ def missing_files(expected, observed):
         and path.parent.samefile(sample.parent) for sample in observed)}
 
 
-def entry_window(user, desktop, pid):
+def entry_window(user, desktop, pid, title_text="TermForge — local shells"):
     callback_type = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     windows = []
     thread_pid = win32(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
@@ -78,7 +80,7 @@ def entry_window(user, desktop, pid):
         thread_pid(hwnd, c.byref(owner))
         if owner.value == pid and visible(hwnd):
             title = c.create_unicode_buffer(256)
-            if window_text(hwnd, title, len(title)) and title.value == "TermForge — local shells":
+            if window_text(hwnd, title, len(title)) and title.value == title_text:
                 windows.append(hwnd)
         return True
 
@@ -177,7 +179,69 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window):
             "environment_isolated_and_retained": True}
 
 
-def launch(product, home, *, close_window=False):
+def start_on_desktop(stack, kernel, desktop, executable, args, home, env, *, hide_console=False):
+    create = win32(kernel, "CreateProcessW", w.BOOL, w.LPCWSTR, w.LPWSTR, c.c_void_p, c.c_void_p, w.BOOL,
+                   w.DWORD, c.c_void_p, w.LPCWSTR, c.POINTER(StartupInfo), c.POINTER(ProcessInfo))
+    wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
+    close = win32(kernel, "CloseHandle", w.BOOL, w.HANDLE)
+    job = OwnedJob()
+    stack.callback(job.close)
+    info, startup = ProcessInfo(), StartupInfo()
+    startup.cb, startup.desktop = c.sizeof(startup), desktop.full_name
+    command = c.create_unicode_buffer(subprocess.list2cmdline([str(executable), *args]))
+    flags = 0x404 | (subprocess.CREATE_NO_WINDOW if hide_console else 0)
+    job.check(create(str(executable), command, None, None, False, flags, env, str(home), c.byref(startup), c.byref(info)))
+    stack.callback(close, info.process)
+    stack.callback(close, info.thread)
+    try:
+        job.assign(info.pid)
+    except BaseException:
+        win32(kernel, "TerminateProcess", w.BOOL, w.HANDLE, w.UINT)(info.process, 99)
+        wait(info.process, 3000)
+        raise
+    def clean_job():
+        if job.accounting()["active"]:
+            job.terminate()
+            if job.drain()["active"]:
+                raise RuntimeError("archive smoke left owned processes active")
+    stack.callback(clean_job)
+    if win32(kernel, "ResumeThread", w.DWORD, w.HANDLE)(info.thread) == 0xffffffff:
+        raise c.WinError(c.get_last_error())
+    return job, info
+
+
+def verify_failure_text(kernel, desktop, home, system, window, expected):
+    # Query the actual Qt accessibility provider from the same private desktop.
+    # A separate Job keeps the observation process out of the product accounting.
+    script = f"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]{int(window)})
+$match = [Windows.Automation.PropertyCondition]::new(
+    [Windows.Automation.AutomationElement]::NameProperty, '{expected}')
+$deadline = [DateTime]::UtcNow.AddSeconds(5)
+do {{
+    $element = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $match)
+    if ($element -and -not $element.Current.IsOffscreen) {{ exit 0 }}
+    Start-Sleep -Milliseconds 100
+}} while ([DateTime]::UtcNow -lt $deadline)
+exit 2
+"""
+    args = ["-NoProfile", "-NonInteractive", "-EncodedCommand",
+            base64.b64encode(script.encode("utf-16-le")).decode("ascii")]
+    powershell = system / "WindowsPowerShell/v1.0/powershell.exe"
+    with ExitStack() as stack:
+        job, info = start_on_desktop(stack, kernel, desktop, powershell, args, home, None, hide_console=True)
+        wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
+        if wait(info.process, 15000) != 0:
+            raise RuntimeError("startup accessibility observer timed out")
+        code = w.DWORD()
+        job.check(win32(kernel, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))(info.process, c.byref(code)))
+        if code.value or job.drain()["active"]:
+            raise RuntimeError(f"startup accessibility observer exit {code.value} for {expected!r}")
+
+
+def launch(product, home, *, close_window=False, failure=None):
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user = c.WinDLL("user32", use_last_error=True)
     root = Path(os.environ["SystemRoot"])
@@ -190,14 +254,11 @@ def launch(product, home, *, close_window=False):
                    "TEMP": str(home / "temp"), "TMP": str(home / "temp")}
     env = c.create_unicode_buffer("\0".join(f"{k}={v}" for k, v in sorted(environment.items())) + "\0")
     entry = product / ENTRY
-    host, = product.rglob("OpenConsole.exe")
-    conpty, = product.rglob("conpty.dll")
+    host = product / "conpty-backend/OpenConsole.exe"
+    conpty = product / "conpty-backend/conpty.dll"
     required = {conpty, product / "Qt6Core.dll", product / "Qt6Gui.dll", product / "Qt6Widgets.dll",
                 product / "platforms/qwindows.dll"}
-    create = win32(kernel, "CreateProcessW", w.BOOL, w.LPCWSTR, w.LPWSTR, c.c_void_p, c.c_void_p, w.BOOL,
-                   w.DWORD, c.c_void_p, w.LPCWSTR, c.POINTER(StartupInfo), c.POINTER(ProcessInfo))
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
-    close = win32(kernel, "CloseHandle", w.BOOL, w.HANDLE)
     with ExitStack() as stack:
         desktop = OwnedTestDesktop()
         cleanup = {}
@@ -205,28 +266,32 @@ def launch(product, home, *, close_window=False):
             if not desktop.close(cleanup):
                 raise RuntimeError(f"owned desktop was not reclaimed: {cleanup}")
         stack.callback(release_desktop)
-        job = OwnedJob()
-        stack.callback(job.close)
-        info, startup = ProcessInfo(), StartupInfo()
-        startup.cb, startup.desktop = c.sizeof(startup), desktop.full_name
-        job.check(create(str(entry), c.create_unicode_buffer(f'"{entry}"'), None, None, False, 0x404,
-                         env, str(home), c.byref(startup), c.byref(info)))
-        stack.callback(close, info.process)
-        stack.callback(close, info.thread)
-        try:
-            job.assign(info.pid)
-        except BaseException:
-            win32(kernel, "TerminateProcess", w.BOOL, w.HANDLE, w.UINT)(info.process, 99)
-            wait(info.process, 3000)
-            raise
-        def clean_job():
-            if job.accounting()["active"]:
-                job.terminate()
-                if job.drain()["active"]:
-                    raise RuntimeError("archive smoke left owned processes active")
-        stack.callback(clean_job)
-        if win32(kernel, "ResumeThread", w.DWORD, w.HANDLE)(info.thread) == 0xffffffff:
-            raise c.WinError(c.get_last_error())
+        job, info = start_on_desktop(stack, kernel, desktop, entry, [], home, env)
+        if failure:
+            font_failure = failure == "missing_font"
+            title = "TermForge startup failed" if font_failure else "TermForge — local shells"
+            expected = "The bundled Roboto Mono font could not be loaded" if font_failure else "cmd — startup failed"
+            deadline = time.monotonic() + 12
+            while time.monotonic() < deadline and wait(info.process, 0) == 258:
+                window = entry_window(user, desktop, info.pid, title)
+                if window:
+                    break
+                time.sleep(0.05)
+            else:
+                raise RuntimeError(f"{failure}: expected visible window {title!r}")
+            verify_failure_text(kernel, desktop, home, system, window, expected)
+            if job.accounting()["total"] != 1:
+                raise RuntimeError(f"{failure}: product created a descendant after startup failed")
+            job.check(win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)(window, 0x0010, 0, 0))
+            if wait(info.process, 6000) != 0:
+                raise RuntimeError(f"{failure}: failed product did not close")
+            code = w.DWORD()
+            job.check(win32(kernel, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))(info.process, c.byref(code)))
+            end = job.drain()
+            if code.value != int(font_failure) or end != {"total": 1, "active": 0, "terminated": 0}:
+                raise RuntimeError(f"{failure}: exit {code.value}, job {end}")
+            return {"visible_error": expected, "window": title, "exit_code": code.value,
+                    "job_after": end, "desktop_cleanup": cleanup}
         expected_images = {entry, host, system / "cmd.exe"}
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline and wait(info.process, 0) == 258:
@@ -275,8 +340,27 @@ def main():
         cancel_home = work / "cancel home"
         cancel_home.mkdir()
         closed = launch(product, cancel_home, close_window=True)
+        failures = {}
+        for scenario, relative in (("missing_font", "assets/fonts/RobotoMono-Regular.ttf"),
+                                   ("missing_host", "conpty-backend/OpenConsole.exe"),
+                                   ("changed_dll", "conpty-backend/conpty.dll")):
+            # Each damaged installation is an independent copy of the verified archive.
+            case = work / scenario
+            shutil.unpack_archive(archive, case)
+            dependency = case / relative
+            if scenario == "changed_dll":
+                with dependency.open("r+b") as dll:
+                    first = dll.read(1)
+                    dll.seek(0)
+                    dll.write(bytes([first[0] ^ 1]))
+            else:
+                dependency.unlink()
+            case_home = work / (scenario + " home")
+            case_home.mkdir()
+            failures[scenario] = launch(case, case_home, failure=scenario)
         print(json.dumps({"archive_sha256": sha256_path(archive), "manifest_sha256": sha256_path(product / MANIFEST_PATH),
-                          "files": verified["staging"]["files"], **natural, "user_closed_window": closed}))
+                          "files": verified["staging"]["files"], **natural, "user_closed_window": closed,
+                          "startup_failures": failures}))
 
 
 if __name__ == "__main__":
