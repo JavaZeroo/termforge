@@ -74,7 +74,9 @@ Windows Server 2025 上的 `df43690` 再次命中相同的 10 秒期限，58 项
 
 三份均读到预期的业务结果 `failed`，PowerShell 正常退出 0，流已排干，Job 活动进程为 0。本机同一提交、CPython 3.12.16、Windows PowerShell 可执行文件版本 10.0.26100.8972，三次总时长为 0.468、0.344、0.328 秒，均完成相同阶段和回收。main 的 Windows 普通回归中 `ime_inventory` 套件也通过，44.15 秒为整套用时。[main 普通回归](https://github.com/JavaZeroo/termforge/actions/runs/46873370989/job/143433116585)
 
-另一份普通回归的整套任务因图像参考和窗口 Find 用例失败，归档保留了此 IME 单例的完整输出。同一夹具 0.172 秒就绪，总用时 1.547 秒，写入函数在夹具时钟 1360 毫秒处返回，排干 302 B，退出码 0。[该次普通作业](https://github.com/JavaZeroo/termforge/actions/runs/46876667381/job/143444575255) · [含 LastTest.log 的归档](https://github.com/JavaZeroo/termforge/actions/runs/46876667381/artifacts/15601417217)
+在原失败后、2026-12-02 11:23:45–12:09 UTC 创建的 11 次普通 Windows 回归中，4 次沿用旧夹具，7 次使用新观测。逐份核对 CTest 输出，11 次的 `ime_inventory` 均通过。[首份 Windows 作业](https://github.com/JavaZeroo/termforge/actions/runs/46870954886/job/143424671553) · [窗口内最后创建的 Windows 作业](https://github.com/JavaZeroo/termforge/actions/runs/46877943233/job/143448983978)
+
+其中一份普通回归的整套任务因图像参考和窗口 Find 用例失败，归档保留了此 IME 单例的完整输出。同一夹具 0.172 秒就绪，总用时 1.547 秒，写入函数在夹具时钟 1360 毫秒处返回，排干 302 B，退出码 0。[该次普通作业](https://github.com/JavaZeroo/termforge/actions/runs/46876667381/job/143444575255) · [含 LastTest.log 的归档](https://github.com/JavaZeroo/termforge/actions/runs/46876667381/artifacts/15601417217)
 
 独立的管道持有控制在正式夹具写入结果后启动一个继承标准流的 PowerShell 后代，随后让原 PowerShell 正常退出。后代仍存活时，父进程在同一 10 秒期限等待 stdout 线程超时，`exit_at_timeout=0`，异常未提供部分 stdout。清理后实读 298 B，Job 活动数由 2 降至 0。前节的“写完但原进程仍在运行”控制则留下 `exit_at_timeout=null` 和 299 B。这两个受控样本验证了观察值能区分两类进程状态。触发重开的实际失败属于截止时原进程仍在运行的一类，旧夹具没有实际报告发出的记录。[重开样本](https://github.com/JavaZeroo/termforge/actions/runs/46869013201/job/143417906826)
 
