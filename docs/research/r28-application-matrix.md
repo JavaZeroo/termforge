@@ -27,6 +27,8 @@
 
 固定 WindTerm 的 Windows 按键消息和独立 Telnet 对端给出三阶段修饰键对照。四个方向的左 Shift、Alt、Ctrl 分别发送 `CSI 1;2`、`CSI 1;3`、`CSI 1;5` 加方向末字母，开启和复位 DECCKM 均保留该编码。Alt+A、Alt+Y、Alt+8 和 Alt+反引号只发送原字符。Alt+B 后焦点进入 `LineEdit`，Alt+7 时焦点留在终端，Ctrl+Shift+F 时进入查找 `ComboBox`；这三个本地操作均没有发送字节。主组和扩展组各在两个新会话中运行，逐键对照到达 Qt 的实际按键与对端分隔符之间的十六进制字节。[修饰键、普通键与本地快捷键的原版对照](../../research/ui/fixtures/2026-12-02-modified-keys.json)
 
+在明确读回 US 布局 `00000409` 的默认远端终端中，又将每个左 Alt 字母或顶排数字放入两个独立的新会话。15 个字母 A、C、E、F、H、I、J、K、L、Q、U、V、X、Y、Z 与数字 8、9 都只发送相应的小写字母或数字。其余 19 个组合在两个对端 CPR 之间均为零字节，延迟至少 1.8 秒复核也一致。B、G、O、S 的焦点进入 `CommandPalette`，D 进入地址栏，N 打开 `SessionDialog`。其他零字节结果保留逐键焦点与原版默认绑定的记录。该全量表覆盖初始 DECCKM。[36 个组合的原版事件、焦点和原始回复](../../research/ui/fixtures/2026-12-02-us-alt-alphanumeric.json)
+
 原版两次实际前台窗口采样确认，左键从 (7,3) 移动到 (10,3) 时仍处于按住状态，WindTerm 发送 `CSI <32;10;3m`。用户选择让 TermForge 发送标准 SGR 的 `CSI <32;10;3M`，传统 Win32 程序据此在该格读到左键按住。正式 VT 子进程和 Win32 接收端分别由该窗口的真实系统手势驱动。带 1006 的十进制坐标覆盖到 (500,200)；未开 1006 时，固定窄网格、宽网格或拖动中扩宽均留在本地，保留旧格式调查。[原版前台采样](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [正式产品、真实接收端与边界](https://github.com/JavaZeroo/termforge/actions/runs/46866387622/job/143408780703)
 
 对旧格式另以官方固定包 1.25.260930003、`ENABLE_VIRTUAL_TERMINAL_INPUT` 和 `SetConsoleCP(CP_UTF8)` 启动真实控制台子进程。通过宿主管道发送含单字节 `84` 的 (100,3) 按下序列时，子进程 `ReadFile` 实际得到 `1b5b4d20efbfbd237c`。把该位置改发 `c284` 时，读到 `1b5b4d20c284237c`。两种输入均未在 UTF-8 应用端还原原版 Telnet 记录的单字节位置。正式 SGR 使用十进制 ASCII 坐标。[官方二进制与对应源码](../../third_party/conpty/manifest.json)
