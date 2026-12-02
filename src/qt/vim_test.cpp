@@ -1,4 +1,5 @@
 #include "tui_test_support.hpp"
+#include "vim_capability_probe.hpp"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -60,11 +61,18 @@ void check_painted(SessionModel& model, TerminalWidget& window) {
         require(row_text(page->lines[offset + i]) == row_text(rows[i]), "painted Vim row differs");
 }
 
-// The glyph-width probe advances from 2;1 to 2;2. Subsequent CPRs
-// follow a move to 3;1 or home. DA2 triggers Vim's extra capability probes.
+// The first five replies have fixed request positions. For the final CPR the
+// host must return the position in the actual output from that Vim process.
 void check_edit_input(const std::string& bytes, const std::string& transport) {
+    std::string capability_reply;
+    try {
+        capability_reply = vim_capability_reply(transport);
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << " transport_hex=" << QByteArray::fromStdString(transport).toHex().constData() << '\n';
+        throw;
+    }
     const std::vector<std::string> expected{
-        "\x1b[2;2R", "\x1b[3;1R", "\x1b[1;1R", "\x1b[>65;330;0c", "\x1b[1;1R", "\x1b[1;1R"
+        "\x1b[2;2R", "\x1b[3;1R", "\x1b[1;1R", "\x1b[>65;330;0c", "\x1b[1;1R", capability_reply
     };
     std::string keys;
     size_t next = 0;
