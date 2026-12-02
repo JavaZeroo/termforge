@@ -1,0 +1,527 @@
+{
+  "schema": "termforge-r155-fixed-pinyin-candidate-native-v1",
+  "product_build": {
+    "source": "a0331d491d3ec143e51459681a45007ba927c319",
+    "tree": "e1ae8e0a09947cfc6dc2e9a949700ea8adc60037",
+    "workflow_run": 46653921139,
+    "workflow_job": 142665134929,
+    "runtime_files_verified": 30,
+    "observer_sha256": "586cbe5f056a4cf24a8e51a95fcb612821dbb514109bb88fd715f2bb2dc12555",
+    "child_sha256": "0394a35ec1671be1b7652f20ab6782f6ca7d99c47ba9ef26b4494bd429d2ad87"
+  },
+  "environment": {
+    "os": "Windows 11 x64 10.0.26300",
+    "qt": "6.10.3",
+    "primary_physical_pixels": [
+      1024,
+      768
+    ],
+    "dpi": 96,
+    "dpr": 1
+  },
+  "capture_cs_sha256": "c68197cefd21809f8a8e1e888beab4072f554d66650ace1f423e3ae4c8c2ccf8",
+  "runs": [
+    {
+      "kind": "optical-native-association",
+      "start_utc": "2026-12-02T07:06:19.5580210Z",
+      "end_utc": "2026-12-02T07:06:26.3669771Z",
+      "driver_sha256": "529f4831983184e213df193449297adb65bdb42e12eb3d3555874958c031d7ff",
+      "compiled_csharp_utf8_sha256": "1a69bdf1835b5fe857dbfb476f6ea1d0e03ffe672d9c6736ed93ce5d7bb2f300",
+      "samples": [
+        {
+          "phase": "before",
+          "screen_png_sha256": "808056a243c370a7000228eac3c68ef50cef2d3a3ac3b5d7220bc55b6c8121d3",
+          "bands": [],
+          "region": [
+            134,
+            185,
+            771,
+            200
+          ],
+          "screen_rgb": {
+            "rgb_sha256": "d9101e308d1011007a357ac2931af315006ad6f5b88d9bf862edf8c03d6f90b7",
+            "colors": 14,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "points": [
+            [
+              152,
+              192
+            ],
+            [
+              182,
+              192
+            ],
+            [
+              228,
+              192
+            ],
+            [
+              452,
+              192
+            ]
+          ],
+          "hit_source": "test-product",
+          "hit_class": "Qt6103QWindowIcon",
+          "msaa_class": "Qt6103QWindowIcon",
+          "msaa_name_contains_fixed_term": false,
+          "qt_print_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "enumerated_fullscreen_textinputhost_cloaked": 2
+        },
+        {
+          "phase": "composition",
+          "screen_png_sha256": "ac3c68aefcf345d6edb25ab1aa01753a2d39d9fe692698475bbc1f56d23639ab",
+          "bands": [
+            [
+              122,
+              60,
+              532,
+              113
+            ],
+            [
+              133,
+              168,
+              771,
+              182
+            ],
+            [
+              133,
+              185,
+              771,
+              202
+            ]
+          ],
+          "region": [
+            134,
+            185,
+            771,
+            200
+          ],
+          "screen_rgb": {
+            "rgb_sha256": "33b5b897a97019bf2c681c7cb2672c95bc6ceac5106c58083ea8008be46139dc",
+            "colors": 52,
+            "light_pixels": 8537,
+            "pixels": 9555
+          },
+          "points": [
+            [
+              152,
+              192
+            ],
+            [
+              182,
+              192
+            ],
+            [
+              228,
+              192
+            ],
+            [
+              452,
+              192
+            ]
+          ],
+          "hit_source": "TextInputHost",
+          "hit_class": "Windows.UI.Core.CoreWindow",
+          "msaa_class": "ApplicationFrameWindow",
+          "msaa_name_contains_fixed_term": false,
+          "qt_print_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "enumerated_fullscreen_textinputhost_cloaked": 2
+        },
+        {
+          "phase": "cancelled",
+          "screen_png_sha256": "be6d732a86fe57f013c5683ccfb3d30566de33ae2898a9b183bf28d5d4d4b283",
+          "bands": [
+            [
+              122,
+              60,
+              532,
+              113
+            ]
+          ],
+          "region": [
+            134,
+            185,
+            771,
+            200
+          ],
+          "screen_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "points": [
+            [
+              152,
+              192
+            ],
+            [
+              182,
+              192
+            ],
+            [
+              228,
+              192
+            ],
+            [
+              452,
+              192
+            ]
+          ],
+          "hit_source": "test-product",
+          "hit_class": "Qt6103QWindowIcon",
+          "msaa_class": "Qt6103QWindowIcon",
+          "msaa_name_contains_fixed_term": false,
+          "qt_print_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "enumerated_fullscreen_textinputhost_cloaked": 2
+        }
+      ],
+      "selection": null,
+      "fixed_profile": {
+        "clsid": "{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}",
+        "guid": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}",
+        "hkl": "8040804",
+        "focus_on_owned_gui_thread": true
+      },
+      "ime_events": {
+        "preedit": 10,
+        "cancel": 2,
+        "commit": 1
+      },
+      "confirm": "Space",
+      "commit_utf8": "e4bda0e5a5bd",
+      "child_utf8_bytes": "03e4bda0e5a5bd03",
+      "child_file_sha256": "c5ae7e4f797ac1b573076ce43500b5733ae9b8a78ff24854b416ef81e33b6e94",
+      "inner_job": {
+        "active": 0,
+        "exit": 0,
+        "reaped": true,
+        "forced": false
+      },
+      "outer_job": {
+        "active": 0,
+        "exit": 0,
+        "reaped": true,
+        "forced": false
+      },
+      "tsf_candidate_list_count": 0,
+      "presented_done": null
+    },
+    {
+      "kind": "functional-selection",
+      "start_utc": "2026-12-02T07:22:46.8421410Z",
+      "end_utc": "2026-12-02T07:22:55.6178195Z",
+      "driver_sha256": "f57f634748c014aebb6c7c23218e52b4a1cc7e1535b82f668d86df784e4a87dd",
+      "compiled_csharp_utf8_sha256": "9460d6548a0b749a8ad9070ae54b618c33b7ef36ad9cc8a3cee7d85bcce17372",
+      "samples": [
+        {
+          "phase": "before",
+          "screen_png_sha256": "20d803ce52aade8c0e46b9a0f3d7166118f51caa68289bfe4dbb83d439d51a20",
+          "bands": [],
+          "region": [
+            134,
+            185,
+            771,
+            200
+          ],
+          "screen_rgb": {
+            "rgb_sha256": "8c488fae96a77d21d9408e51752f85a7e1377a9fada74052a0a53e9e3e9b21e1",
+            "colors": 14,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "points": [
+            [
+              152,
+              192
+            ],
+            [
+              182,
+              192
+            ],
+            [
+              228,
+              192
+            ],
+            [
+              452,
+              192
+            ]
+          ],
+          "hit_source": "test-product",
+          "hit_class": "Qt6103QWindowIcon",
+          "msaa_class": "Qt6103QWindowIcon",
+          "msaa_name_contains_fixed_term": false,
+          "qt_print_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "enumerated_fullscreen_textinputhost_cloaked": 2
+        },
+        {
+          "phase": "composition",
+          "screen_png_sha256": "16c9d9f17a7f1bb53bfaf6798caa2253844c1b04b4cbaf7168668186ae531fc2",
+          "bands": [
+            [
+              122,
+              60,
+              532,
+              113
+            ],
+            [
+              133,
+              168,
+              771,
+              182
+            ],
+            [
+              133,
+              185,
+              771,
+              202
+            ]
+          ],
+          "region": [
+            134,
+            185,
+            771,
+            200
+          ],
+          "screen_rgb": {
+            "rgb_sha256": "33b5b897a97019bf2c681c7cb2672c95bc6ceac5106c58083ea8008be46139dc",
+            "colors": 52,
+            "light_pixels": 8537,
+            "pixels": 9555
+          },
+          "points": [
+            [
+              152,
+              192
+            ],
+            [
+              182,
+              192
+            ],
+            [
+              228,
+              192
+            ],
+            [
+              452,
+              192
+            ]
+          ],
+          "hit_source": "TextInputHost",
+          "hit_class": "Windows.UI.Core.CoreWindow",
+          "msaa_class": "ApplicationFrameWindow",
+          "msaa_name_contains_fixed_term": false,
+          "qt_print_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "enumerated_fullscreen_textinputhost_cloaked": 2
+        },
+        {
+          "phase": "cancelled",
+          "screen_png_sha256": "3d59b0f71747ffd94e929500d86b26cce8f8b2dc1b2b1aaec9194fa2f8bd9e26",
+          "bands": [
+            [
+              122,
+              60,
+              532,
+              113
+            ]
+          ],
+          "region": [
+            134,
+            185,
+            771,
+            200
+          ],
+          "screen_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "points": [
+            [
+              152,
+              192
+            ],
+            [
+              182,
+              192
+            ],
+            [
+              228,
+              192
+            ],
+            [
+              452,
+              192
+            ]
+          ],
+          "hit_source": "test-product",
+          "hit_class": "Qt6103QWindowIcon",
+          "msaa_class": "Qt6103QWindowIcon",
+          "msaa_name_contains_fixed_term": false,
+          "qt_print_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "enumerated_fullscreen_textinputhost_cloaked": 2
+        },
+        {
+          "phase": "before-selection",
+          "screen_png_sha256": "16c9d9f17a7f1bb53bfaf6798caa2253844c1b04b4cbaf7168668186ae531fc2",
+          "bands": [
+            [
+              122,
+              60,
+              532,
+              113
+            ],
+            [
+              133,
+              168,
+              771,
+              182
+            ],
+            [
+              133,
+              185,
+              771,
+              202
+            ]
+          ],
+          "region": [
+            134,
+            185,
+            771,
+            200
+          ],
+          "screen_rgb": {
+            "rgb_sha256": "33b5b897a97019bf2c681c7cb2672c95bc6ceac5106c58083ea8008be46139dc",
+            "colors": 52,
+            "light_pixels": 8537,
+            "pixels": 9555
+          },
+          "points": [
+            [
+              152,
+              192
+            ],
+            [
+              182,
+              192
+            ],
+            [
+              228,
+              192
+            ],
+            [
+              452,
+              192
+            ]
+          ],
+          "hit_source": "TextInputHost",
+          "hit_class": "Windows.UI.Core.CoreWindow",
+          "msaa_class": "ApplicationFrameWindow",
+          "msaa_name_contains_fixed_term": false,
+          "qt_print_rgb": {
+            "rgb_sha256": "43a8dbce38ea5a02e8dedf254c73f0357325eeb405742542eae733da18618371",
+            "colors": 1,
+            "light_pixels": 0,
+            "pixels": 9555
+          },
+          "enumerated_fullscreen_textinputhost_cloaked": 2
+        }
+      ],
+      "selection": {
+        "point": [
+          152,
+          192
+        ],
+        "sample_rgb": "c1b49e866b3388e2518d17d176eaf822e58621ff6323e7f6e73adca6495a27dc",
+        "hit_window": "TextInputHost",
+        "hit_class": "Windows.UI.Core.CoreWindow",
+        "hit_rect": [
+          122,
+          149,
+          783,
+          221
+        ],
+        "frame_class": "ApplicationFrameWindow",
+        "frame_rect": [
+          122,
+          149,
+          783,
+          221
+        ],
+        "observed_horizontal_at_y": [
+          122,
+          783
+        ],
+        "observed_vertical_at_x": [
+          149,
+          221
+        ],
+        "owner_root_is_product": false,
+        "button_inputs_sent": 2
+      },
+      "fixed_profile": {
+        "clsid": "{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}",
+        "guid": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}",
+        "hkl": "8040804",
+        "focus_on_owned_gui_thread": true
+      },
+      "ime_events": {
+        "preedit": 10,
+        "cancel": 2,
+        "commit": 1
+      },
+      "confirm": "physical mouse left-button pair",
+      "commit_utf8": "e4bda0e5a5bd",
+      "child_utf8_bytes": "03e4bda0e5a5bd03",
+      "child_file_sha256": "c5ae7e4f797ac1b573076ce43500b5733ae9b8a78ff24854b416ef81e33b6e94",
+      "inner_job": {
+        "active": 0,
+        "exit": 0,
+        "reaped": true,
+        "forced": false
+      },
+      "outer_job": {
+        "active": 0,
+        "exit": 0,
+        "reaped": true,
+        "forced": false
+      },
+      "tsf_candidate_list_count": 0,
+      "presented_done": null
+    }
+  ]
+}
