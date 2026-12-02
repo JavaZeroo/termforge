@@ -87,7 +87,7 @@ def entry_window(user, desktop, pid):
     return windows[0] if len(windows) == 1 else None
 
 
-def exercise_tabs(user, kernel, job, window, home, cmd, host):
+def exercise_tabs(user, kernel, job, window, cmd, host):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -95,6 +95,11 @@ def exercise_tabs(user, kernel, job, window, home, cmd, host):
 
     def enter(command):
         for key in command.encode("ascii") + b"\r":
+            if key == ord("="):
+                mapped = win32(user, "VkKeyScanW", c.c_short, w.WCHAR)("=")
+                if not 0 <= mapped <= 255:
+                    raise RuntimeError("test keyboard layout needs a modifier to enter =")
+                key = mapped
             bits = 1 | (scan(key, 0) << 16)
             job.check(post(window, 0x100, key, bits))
             job.check(post(window, 0x101, key, bits | 0xc0000000))
@@ -137,10 +142,9 @@ def exercise_tabs(user, kernel, job, window, home, cmd, host):
     with ExitStack() as handles:
         initial, initial_hosts = until(lambda: tab_processes(1), "initial cmd and bundled host were not found")
         first = open_shell(next(iter(initial)), handles)
-        enter("MD PRIMARY")
-        enter("CD PRIMARY")
-        enter("MD READY")
-        until((home / "PRIMARY" / "READY").is_dir, "first tab did not enter its private working directory")
+        # cmd's environment belongs to the session. The two conditional exits
+        # identify the receiver without writing into the Windows user's profile.
+        enter("SET TFPRIMARY=YES")
 
         client = w.RECT()
         bounds = win32(user, "GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
@@ -151,20 +155,18 @@ def exercise_tabs(user, kernel, job, window, home, cmd, host):
         if not initial < shells or not initial_hosts < hosts:
             raise RuntimeError("opening a new tab replaced the original cmd or host")
         second = open_shell(next(iter(shells - initial)), handles)
-        enter("MD SECOND")
-        until((home / "SECOND").is_dir, "second tab did not start in the configured home")
+        enter("IF DEFINED TFPRIMARY EXIT 91")
         enter("EXIT 23")
         expect_exit(second, 23)
         if wait(first, 0) != 258:
             raise RuntimeError("the first cmd exited with the second")
 
         click(18, 12)  # Label of the original tab, clear of its close button.
-        enter("MD RESUMED")
-        until((home / "PRIMARY" / "RESUMED").is_dir, "original tab did not retain its working directory")
+        enter("IF NOT DEFINED TFPRIMARY EXIT 92")
         enter("EXIT 37")
         expect_exit(first, 37)
     return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 23, "first_exit": 37,
-            "first_working_directory_retained": True}
+            "environment_isolated_and_retained": True}
 
 
 def launch(product, home):
@@ -234,7 +236,7 @@ def launch(product, home):
             console = sorted(str(p) for p in images | modules if p.name.casefold() in console_names)
             raise RuntimeError(f"archive startup failed: window={bool(entry_window(user, desktop, info.pid))}, "
                                f"missing images {missing_images}, modules {missing_modules}, observed {console}")
-        tabs = exercise_tabs(user, kernel, job, window, home, system / "cmd.exe", host)
+        tabs = exercise_tabs(user, kernel, job, window, system / "cmd.exe", host)
         if wait(info.process, 6000) != 0:
             raise RuntimeError("default shell did not complete the posted exit command")
         code = w.DWORD()
