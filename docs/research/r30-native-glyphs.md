@@ -14,4 +14,18 @@
 
 正式对照使用 Windows QPA、产品 `TerminalWidget` 和固定 ConPTY 的真实子进程。在两次独立测试进程中重放原版写入，核对传输、行文本、子进程收到的 CPR 与自有可见窗口的客户区像素。比较每格有墨/空白、两侧分隔符、三个汉字及两个笑脸之间的可区分性。产品字体、网格和系统光栅化差异可改变像素数，逐像素相同未设为验收条件。[正式测试入口](../../src/qt/query_reply_test.cpp) · [原生客户区读取](../../src/qt/native_glyph_comparison.hpp)
 
-原版第 12 行键帽左侧分隔符单元格有 32 个非背景像素；普通样本相同位置通常有 25 个。该组没有相同底图的键帽开/关对照，差异成因待核实。客户区颜色与字形边界可见性都无法唯一确定实际回退字体。物理显示器的实际呈现、最终产品包的 144 DPI、更多文字和缺字体环境仍按各自合同验收。
+## Windows 11 原生窗口结果
+
+在 Windows 11 Pro x64 10.0.26100，以固定的 Qt 6.10.3、固定 ConPTY 和 Windows 平台插件运行两次。每次校验全部 29 个运行文件，新建非输入桌面和监督 Job，独立按桌面枚举本测试的窗口 PID。对端收到原版全部 14 个 CPR，窗口 DPI 实测 96，网格为 9×22。两次的 12 行像素计数、RGB 摘要及并行字体布局完全一致。两个 Job 都自然归零，各有 4 个进程、强制终止数均为 0。早期监督器通过跨桌面查询线程的方式未确认窗口所在桌面，其两次结果未计入。[Windows 11 运行身份与逐格结果](data/r30-native-glyphs-win11.json) · [构建记录](https://github.com/JavaZeroo/termforge/actions/runs/46856484322)
+
+| Windows 11 样本 | 各格非背景像素数 | 同一配置的独立 Qt 布局返回的字体 |
+|---|---|---|
+| `A`、普通空格、`Z` | 55、0、44 | Roboto Mono |
+| 汉 / 字 / 终 | 25+16 / 34+15 / 32+16 | SimSun |
+| 🙂 / 😀 | 均为 82+113，完整 RGB 不同 | Segoe UI Emoji |
+| 👩‍💻 | 83+113+0+91+120 | Segoe UI Emoji、Courier New、Segoe UI Emoji |
+| 1️⃣ / 单独 U+200D / U+FFFD | 102 / 0 / 78 | Segoe UI Emoji / Courier New / Roboto Mono |
+
+托管 Windows Server 2025 的正式 Windows QPA 在两个新进程中也得到同样的有墨/空白分布。托管环境中“字”的像素计数为 33+15，并行布局返回 MS UI Gothic；在 Windows 11 上为 34+15，返回 SimSun。托管 Windows 2025 的既有离屏测试曾报告“汉”“终”缺字，正式 Windows 平台插件在相应格内可见这两个汉字的不同轮廓。[托管原生窗口与并行布局](https://github.com/JavaZeroo/termforge/actions/runs/46856367644/job/143373864761) · [既有离屏结果](https://github.com/JavaZeroo/termforge/actions/runs/46850122873/job/143352368186)
+
+原版第 12 行键帽左侧分隔符单元格有 32 个非背景像素；普通样本相同位置通常有 25 个。该组没有相同底图的键帽开/关对照，差异成因待核实。表中的字体来自同进程同配置的 `QTextLayout`，客户区的像素独立采样。产品绘制调用逐字形实际选择的字体、原版各样本的回退字体都仍待直接归属。物理显示器的实际呈现、最终产品包的 144 DPI、更多文字和缺字体环境仍按各自合同验收。

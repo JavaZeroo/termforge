@@ -1,0 +1,72 @@
+{
+  "platform": "Windows 11 Pro x64 10.0.26100",
+  "qt": "6.10.3 / windows",
+  "source": "363d286934b0d5f02b4dddb379241cf341b60853",
+  "tree": "3e6e2557ddc8af209bda7729ae2ce970636e1a7d",
+  "artifact_build_run": 46856484322,
+  "matching_fresh_processes": 2,
+  "dpi": 96,
+  "device_pixel_ratio": 1,
+  "cell_dip": [
+    9,
+    22
+  ],
+  "client_desktop": "new non-input Windows desktop, process window observed by desktop enumeration",
+  "presented_done": null,
+  "job_per_process": {
+    "active": 0,
+    "total": 4,
+    "terminated": 0
+  },
+  "child_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b363b38521b5b373b38521b5b383b38521b5b393b38521b5b31303b38521b5b31313b38521b5b31313b39521b5b31313b3131521b5b31323b37521b5b31333b37521b5b31343b3752",
+  "runtime_sha256": {
+    "concrt140.dll": "54716f0738af891f283d213b5c8d11b25896bb8ee3097d301eae718560cf974e",
+    "icuuc.dll": "59d134ddc15ae0594f0a328979f8201662fc82634ddb7c537b156e7cf871f5eb",
+    "msvcp140_1.dll": "206c931bf90fdad8816de3b5e2ef80b2bcaa9406c89ecc05fe6fddffe251e982",
+    "msvcp140_2.dll": "d50d7883f20d1dc6191768d3746f52dd9cac89c346ffaed5be1f110c2f34a838",
+    "msvcp140_atomic_wait.dll": "3d0cbfaa1bf3eecf5a3f4491d2960ee803cb994f30292c6adc4a07c498f60e2b",
+    "msvcp140_codecvt_ids.dll": "8a65c7596ef2e6938731f5a1058e7e40145b6d97967cc649231a076b9a608d78",
+    "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+    "qt_query_reply_test.exe": "ac72dd14770ccbd20de51cc7c348bd44179ddbfdb53c1c670929aae9f09980ab",
+    "Qt6Core.dll": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+    "Qt6Gui.dll": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+    "Qt6Network.dll": "203f8ddf83c015ce56752ebe7a1986472be7dbb95c20e13ac8e1d741d9ac93d1",
+    "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+    "vccorlib140.dll": "09f93d5ff96ae09767f3e1af3cdd43a5a58f2598654fc63089429bb6f9f4737f",
+    "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+    "vcruntime140_threads.dll": "40f39e8cee5f5a531b4010e18b807e8fe265b908dc58f959ecb7ebc6ea6cb11a",
+    "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+    "assets/fonts/RobotoMono-Regular.ttf": "af0bff7599c3df3831755c16e39b3c496df74b8c8d8a1161b14dc8461be17cb4",
+    "conpty-backend/conpty.dll": "c366e92218e02fb307aef1b75d15379efa5f76b6b625920c267524df894a6e6c",
+    "conpty-backend/OpenConsole.exe": "0830f354907247c2219859a7f2f8cc7090b59e5ef01a006a0465d69ee7ca2b0a",
+    "generic/qtuiotouchplugin.dll": "69498d05870aa583c31159f9350e3d8a598b895f6525de7b6fa382395ad27b9d",
+    "imageformats/qgif.dll": "ded464ef782f41862f391bc5b21c54d58f6aee670fc9f10a2d909ae5b0ba09a7",
+    "imageformats/qico.dll": "0c2abdf95d778bfed9863b8be817dc6cffe2dacdd1a85b2117b4b4ccb1a08e66",
+    "imageformats/qjpeg.dll": "cd965015cce4638361d7bc01193d92a041a227d46d0759ec25d2a1a8608a6b40",
+    "networkinformation/qnetworklistmanager.dll": "4bc26d5b613c507634fd10f07fe031fcbd4f02157d23b9eb1407de4dd6da8278",
+    "platforms/qoffscreen.dll": "a35f87f597b91121cfc0ef39dcb0a5e7ad2876850fbfaf6377edf80eaa067bfd",
+    "platforms/qwindows.dll": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36",
+    "styles/qmodernwindowsstyle.dll": "c279e7a97b21fcd7acdfde88cacb8baa119f563282e09c241acb3edee2bc9bbf",
+    "tls/qcertonlybackend.dll": "99d00b37bb2835c539366e4018a58e0ddad21e1c648a3f44f56335a0c1d34765",
+    "tls/qschannelbackend.dll": "b7035c3689b93f55b48112c3e85cf4b8550fefde3f7a044df2784c29330e6940"
+  },
+  "installed_font_file_sha256": {
+    "simsun.ttc": "1526ac24375f51f6eb73bc2d3f8072dbe4a80a3a65217677c9d9a84f67dab2ab",
+    "seguiemj.ttf": "451df9bb5546055af625ff86aa72695df43e8e170b4c6c1316fe44e9c7a22f7c",
+    "cour.ttf": "e4a66a0259718d0c8f4b6e14319b4803ced45afbddf3abba8b8c3e2006856206"
+  },
+  "samples": [
+    {"client_ink": [55], "parallel_layout": [{"cell": 5, "families": ["Roboto Mono"], "glyphs": 1, "missing": 0}], "rgb_sha256": "8ee5508491a38e415293be387525e6afc1f8d96365370cfd5a6b93ff2fbbbacc", "row": 3},
+    {"client_ink": [0], "parallel_layout": [{"cell": 5, "families": ["Roboto Mono"], "glyphs": 1, "missing": 0}], "rgb_sha256": "9563993ad25a79e15cbe66192dc2e6fa5f0a253d1dbb60c3727486b57563df52", "row": 4},
+    {"client_ink": [44], "parallel_layout": [{"cell": 5, "families": ["Roboto Mono"], "glyphs": 1, "missing": 0}], "rgb_sha256": "168c7e16c844003a69aa6c9b8e7737b7e99674770a7416de65ddb63dcede5baf", "row": 5},
+    {"client_ink": [25, 16], "parallel_layout": [{"cell": 5, "families": ["SimSun"], "glyphs": 1, "missing": 0}], "rgb_sha256": "f978e46bbf4ca7c7890dbd5d0eebd48c0cff6b45818a844eaec3eeb2bb3faba7", "row": 6},
+    {"client_ink": [34, 15], "parallel_layout": [{"cell": 5, "families": ["SimSun"], "glyphs": 1, "missing": 0}], "rgb_sha256": "196b4439d13be48d6ab2125bba77a77c857e5497c53f18b8a709e4d55ba44e63", "row": 7},
+    {"client_ink": [32, 16], "parallel_layout": [{"cell": 5, "families": ["SimSun"], "glyphs": 1, "missing": 0}], "rgb_sha256": "9bcb2c662bcba0c9c98010f0ffb5fe93a5988faf58f9489a44c3e7c3987b5466", "row": 8},
+    {"client_ink": [82, 113], "parallel_layout": [{"cell": 5, "families": ["Segoe UI Emoji"], "glyphs": 1, "missing": 0}], "rgb_sha256": "96a4ad0fdb75214f035dcf4362fb9a4409f41ac12abf83880799901d735c814f", "row": 9},
+    {"client_ink": [82, 113], "parallel_layout": [{"cell": 5, "families": ["Segoe UI Emoji"], "glyphs": 1, "missing": 0}], "rgb_sha256": "af10c11cf61260dd6a8e4aa07c51942b7759b89bae3e1b4091aae93fceb01b42", "row": 10},
+    {"client_ink": [83, 113, 0, 91, 120], "parallel_layout": [{"cell": 5, "families": ["Segoe UI Emoji"], "glyphs": 1, "missing": 0}, {"cell": 7, "families": ["Courier New"], "glyphs": 1, "missing": 0}, {"cell": 8, "families": ["Segoe UI Emoji"], "glyphs": 1, "missing": 0}], "rgb_sha256": "b19edf90525734e1a55a9cf7fc6980d9ee8c8fcd7cf2c92b61c3b6c57258f1a9", "row": 11},
+    {"client_ink": [102], "parallel_layout": [{"cell": 5, "families": ["Segoe UI Emoji"], "glyphs": 1, "missing": 0}], "rgb_sha256": "bd41f6ea2adef0566b1f97e58edbd2aa3eddf482615d54d3a5303104e02d011e", "row": 12},
+    {"client_ink": [0], "parallel_layout": [{"cell": 5, "families": ["Courier New"], "glyphs": 1, "missing": 0}], "rgb_sha256": "9563993ad25a79e15cbe66192dc2e6fa5f0a253d1dbb60c3727486b57563df52", "row": 13},
+    {"client_ink": [78], "parallel_layout": [{"cell": 5, "families": ["Roboto Mono"], "glyphs": 1, "missing": 0}], "rgb_sha256": "ba532bf0b2752f3f7687bf25a1a0c8108f46aa25567779958a64bc3146eae37e", "row": 14}
+  ]
+}
