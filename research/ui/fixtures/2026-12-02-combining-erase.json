@@ -130,5 +130,71 @@
       "windterm_reply_hex": "1b5b31343b3852",
       "core_reply_hex": "1b5b31343b3852"
     }
-  ]
+  ],
+  "long_mark_reference": {
+    "independent_rounds": 2,
+    "grid": [
+      91,
+      25
+    ],
+    "text_pattern": "TF{row:02d}|e followed by exactly mark_count U+0301 and |Z",
+    "input": "CUP row;1, UTF-8 text, CSI 6 n",
+    "source": "Same fixed WindTerm executable and file manifest as rounds above; activeText.lineText matched all original UTF-8 text and the Telnet peer recorded each reply in both rounds.",
+    "jobs": [
+      {
+        "active": 0,
+        "total": 1,
+        "terminated": 0
+      },
+      {
+        "active": 0,
+        "total": 1,
+        "terminated": 0
+      }
+    ],
+    "cases": [
+      {
+        "row": 3,
+        "mark_count": 64,
+        "line_utf8_bytes": 136,
+        "line_utf8_sha256": "88ff5e73bed71c536a55e9302a7802df779cf4c327d6e847b91e3d84d915dce2",
+        "reply_hex": "1b5b333b3952"
+      },
+      {
+        "row": 4,
+        "mark_count": 128,
+        "line_utf8_bytes": 264,
+        "line_utf8_sha256": "ace3d57297bb2a77617ec40cce5842be470a0d6f7798dd5b5ecddf1f904c3bed",
+        "reply_hex": "1b5b343b3952"
+      },
+      {
+        "row": 5,
+        "mark_count": 256,
+        "line_utf8_bytes": 520,
+        "line_utf8_sha256": "08a30460a276fb6d6cfb86d332e8e33e7bd52ec51569ee1e3b209e0db69fd3cf",
+        "reply_hex": "1b5b353b3952"
+      },
+      {
+        "row": 6,
+        "mark_count": 512,
+        "line_utf8_bytes": 1032,
+        "line_utf8_sha256": "101066f439914dc6f82f14a12f549b79fbde24a7f11d3123e53d4d4817eaca63",
+        "reply_hex": "1b5b363b3952"
+      },
+      {
+        "row": 7,
+        "mark_count": 1024,
+        "line_utf8_bytes": 2056,
+        "line_utf8_sha256": "032ac8fa162e47971343a4dc73a06f35e7923850405a05c3d43bf6f61602100d",
+        "reply_hex": "1b5b373b3952"
+      },
+      {
+        "row": 8,
+        "mark_count": 4096,
+        "line_utf8_bytes": 8200,
+        "line_utf8_sha256": "7af4e7b69ff48c7bf213a9db461ecf21aa5620ba0685fdd28aeff4d91e7a4115",
+        "reply_hex": "1b5b383b3952"
+      }
+    ]
+  }
 }
