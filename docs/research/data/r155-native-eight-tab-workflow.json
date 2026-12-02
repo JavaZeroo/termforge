@@ -1,0 +1,1107 @@
+{
+  "schema": "termforge-r155-native-eight-tab-workflow-v1",
+  "date": "2026-12-02",
+  "environment": {
+    "os": "Windows 11 26300 x64",
+    "qpa": "windows",
+    "qt": "6.10.3",
+    "observed_primary_dpi": 96,
+    "primary_physical": [
+      1024,
+      768
+    ],
+    "other_active_dpi": 120,
+    "profile_language": 2052,
+    "fixed_microsoft_pinyin": true,
+    "all_phase_checks": [
+      "foreground main",
+      "native focus owned",
+      "active GUI thread Microsoft Pinyin in native mode",
+      "Qt terminal focus"
+    ]
+  },
+  "build": {
+    "source": "7fde89e5bb5744112f78a424495998faa244c74c",
+    "tree": "388d75794486bd1b3aa5178cf6dd41882ef53958",
+    "runner_image": "20261123.321.1",
+    "ci_run": 46853311315,
+    "ci_job": 143363335572,
+    "artifact": 15588714239,
+    "artifact_sha256": "aad638e8cf69d5d8443646f1bdf12880d742a3b071e1bd6f202f80b7a575d9f1",
+    "runtime_sha256": {
+      "concrt140.dll": "54716f0738af891f283d213b5c8d11b25896bb8ee3097d301eae718560cf974e",
+      "icuuc.dll": "59d134ddc15ae0594f0a328979f8201662fc82634ddb7c537b156e7cf871f5eb",
+      "msvcp140_1.dll": "206c931bf90fdad8816de3b5e2ef80b2bcaa9406c89ecc05fe6fddffe251e982",
+      "msvcp140_2.dll": "d50d7883f20d1dc6191768d3746f52dd9cac89c346ffaed5be1f110c2f34a838",
+      "msvcp140_atomic_wait.dll": "3d0cbfaa1bf3eecf5a3f4491d2960ee803cb994f30292c6adc4a07c498f60e2b",
+      "msvcp140_codecvt_ids.dll": "8a65c7596ef2e6938731f5a1058e7e40145b6d97967cc649231a076b9a608d78",
+      "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+      "qt_native_ime_tabs_test.exe": "739434195b04e7a58d0b510a2cb281a87611f596eb5125ec0f7fb2c0fd7f30fd",
+      "Qt6Core.dll": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+      "Qt6Gui.dll": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+      "Qt6Network.dll": "203f8ddf83c015ce56752ebe7a1986472be7dbb95c20e13ac8e1d741d9ac93d1",
+      "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+      "shell_eight_session_client.exe": "de025014be64e55fe753ebb25685f5cc72e2c4a6e7020672625c36d07ba0b44a",
+      "vccorlib140.dll": "09f93d5ff96ae09767f3e1af3cdd43a5a58f2598654fc63089429bb6f9f4737f",
+      "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+      "vcruntime140_threads.dll": "40f39e8cee5f5a531b4010e18b807e8fe265b908dc58f959ecb7ebc6ea6cb11a",
+      "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+      "assets/fonts/RobotoMono-Regular.ttf": "af0bff7599c3df3831755c16e39b3c496df74b8c8d8a1161b14dc8461be17cb4",
+      "conpty-backend/conpty.dll": "998f085aec857710929446dec1ff5c821977d244d39c5c17260eb618e39519fb",
+      "conpty-backend/OpenConsole.exe": "7142a4af32716fd9ad5896e1f09d78eb2843ab1749e1e15d83f2d4ae4fd49336",
+      "generic/qtuiotouchplugin.dll": "69498d05870aa583c31159f9350e3d8a598b895f6525de7b6fa382395ad27b9d",
+      "imageformats/qgif.dll": "ded464ef782f41862f391bc5b21c54d58f6aee670fc9f10a2d909ae5b0ba09a7",
+      "imageformats/qico.dll": "0c2abdf95d778bfed9863b8be817dc6cffe2dacdd1a85b2117b4b4ccb1a08e66",
+      "imageformats/qjpeg.dll": "cd965015cce4638361d7bc01193d92a041a227d46d0759ec25d2a1a8608a6b40",
+      "networkinformation/qnetworklistmanager.dll": "4bc26d5b613c507634fd10f07fe031fcbd4f02157d23b9eb1407de4dd6da8278",
+      "platforms/qoffscreen.dll": "a35f87f597b91121cfc0ef39dcb0a5e7ad2876850fbfaf6377edf80eaa067bfd",
+      "platforms/qwindows.dll": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36",
+      "styles/qmodernwindowsstyle.dll": "c279e7a97b21fcd7acdfde88cacb8baa119f563282e09c241acb3edee2bc9bbf",
+      "tls/qcertonlybackend.dll": "99d00b37bb2835c539366e4018a58e0ddad21e1c648a3f44f56335a0c1d34765",
+      "tls/qschannelbackend.dll": "b7035c3689b93f55b48112c3e85cf4b8550fefde3f7a044df2784c29330e6940"
+    },
+    "driver_sha256": "b2effa87734d5374dbe5cc640c4fe5dc7c23b43cb216d71f90ec193b98d6cf42"
+  },
+  "retained_initial_attempts": [
+    {
+      "ci_run": 46852315380,
+      "compile_error": "ambiguous test-only send overload; no native execution"
+    },
+    {
+      "driver_sha256": "fc24b4e1489cc9b368354b8b7c69c89bc28bb2b132c567bdc3ca7a4b7a11397e",
+      "stage": "before first workload action",
+      "cause": "PowerShell Measure alias took precedence over the capture function",
+      "workload_phases": 0,
+      "cleanup_verified": true
+    }
+  ],
+  "clipboard": {
+    "initial_station_empty": true,
+    "native_copy_chord": "Ctrl+Shift+C",
+    "verified_source_pid_owns_clipboard": true,
+    "cf_unicodetext_u16": [
+      "d83d",
+      "de42",
+      "0000"
+    ],
+    "native_paste_chord": "Ctrl+Shift+V",
+    "initial_empty_state_restored_after_rechecking_ownership_sequence_and_value": true
+  },
+  "steps": [
+    {
+      "phase": "baseline",
+      "focused": "A",
+      "visible": [
+        "A"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        80,
+        24
+      ],
+      "b_transport_bytes": 79,
+      "b_seq_120_visible": false,
+      "new_events": [
+        {
+          "kind": "show",
+          "target": "A"
+        },
+        {
+          "kind": "focus-in",
+          "reason": 7,
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "phase": "copy-from-A",
+      "focused": "A",
+      "visible": [
+        "A"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        80,
+        24
+      ],
+      "b_transport_bytes": 79,
+      "b_seq_120_visible": false,
+      "new_events": []
+    },
+    {
+      "phase": "A-composing-before-switch",
+      "focused": "A",
+      "visible": [
+        "A"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        80,
+        24
+      ],
+      "b_transport_bytes": 79,
+      "b_seq_120_visible": false,
+      "new_events": [
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69276861",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768616f",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "phase": "switch-to-B-hides-A",
+      "focused": "B",
+      "visible": [
+        "B"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        88,
+        21
+      ],
+      "b_transport_bytes": 313,
+      "b_seq_120_visible": false,
+      "new_events": [
+        {
+          "kind": "hide",
+          "target": "A"
+        },
+        {
+          "commit": "6e692768616f",
+          "kind": "ime",
+          "preedit": "",
+          "target": "A"
+        },
+        {
+          "kind": "focus-out",
+          "reason": 1,
+          "target": "A"
+        },
+        {
+          "kind": "show",
+          "target": "B"
+        },
+        {
+          "kind": "focus-in",
+          "reason": 7,
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "phase": "paste-to-B",
+      "focused": "B",
+      "visible": [
+        "B"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        88,
+        21
+      ],
+      "b_transport_bytes": 313,
+      "b_seq_120_visible": false,
+      "new_events": []
+    },
+    {
+      "phase": "B-composing",
+      "focused": "B",
+      "visible": [
+        "B"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        88,
+        21
+      ],
+      "b_transport_bytes": 313,
+      "b_seq_120_visible": false,
+      "new_events": [
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e",
+          "target": "B"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69",
+          "target": "B"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768",
+          "target": "B"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69276861",
+          "target": "B"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768616f",
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "phase": "B-output-trigger",
+      "focused": "B",
+      "visible": [
+        "B"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        88,
+        21
+      ],
+      "b_transport_bytes": 313,
+      "b_seq_120_visible": false,
+      "new_events": []
+    },
+    {
+      "phase": "B-output-settled",
+      "focused": "B",
+      "visible": [
+        "B"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        87,
+        21
+      ],
+      "b_transport_bytes": 5618,
+      "b_seq_120_visible": false,
+      "new_events": []
+    },
+    {
+      "phase": "B-resize-settled",
+      "focused": "B",
+      "visible": [
+        "B"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": []
+    },
+    {
+      "phase": "B-space-commit",
+      "focused": "B",
+      "visible": [
+        "B"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "commit": "e4bda0e5a5bd",
+          "kind": "ime",
+          "preedit": "",
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "phase": "return-to-A",
+      "focused": "A",
+      "visible": [
+        "A"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "kind": "hide",
+          "target": "B"
+        },
+        {
+          "kind": "focus-out",
+          "reason": 1,
+          "target": "B"
+        },
+        {
+          "kind": "show",
+          "target": "A"
+        },
+        {
+          "kind": "focus-in",
+          "reason": 7,
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "phase": "A-composing-for-cancel",
+      "focused": "A",
+      "visible": [
+        "A"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69276861",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768616f",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "phase": "A-cancel",
+      "focused": "A",
+      "visible": [
+        "A"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "",
+          "target": "A"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "phase": "switch-to-C",
+      "focused": "C",
+      "visible": [
+        "C"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "kind": "hide",
+          "target": "A"
+        },
+        {
+          "kind": "focus-out",
+          "reason": 1,
+          "target": "A"
+        },
+        {
+          "kind": "show",
+          "target": "C"
+        },
+        {
+          "kind": "focus-in",
+          "reason": 7,
+          "target": "C"
+        }
+      ]
+    },
+    {
+      "phase": "C-composing-for-close",
+      "focused": "C",
+      "visible": [
+        "C"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e",
+          "target": "C"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69",
+          "target": "C"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768",
+          "target": "C"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69276861",
+          "target": "C"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768616f",
+          "target": "C"
+        }
+      ]
+    },
+    {
+      "phase": "close-C",
+      "focused": "D",
+      "visible": [
+        "D"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "kind": "show",
+          "target": "D"
+        },
+        {
+          "commit": "6e692768616f",
+          "kind": "ime",
+          "preedit": "",
+          "target": "C"
+        },
+        {
+          "kind": "focus-out",
+          "reason": 7,
+          "target": "C"
+        },
+        {
+          "kind": "focus-in",
+          "reason": 7,
+          "target": "D"
+        },
+        {
+          "kind": "hide",
+          "target": "C"
+        }
+      ]
+    },
+    {
+      "phase": "switch-to-D",
+      "focused": "D",
+      "visible": [
+        "D"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": []
+    },
+    {
+      "phase": "D-composing-for-error",
+      "focused": "D",
+      "visible": [
+        "D"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e",
+          "target": "D"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69",
+          "target": "D"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768",
+          "target": "D"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e69276861",
+          "target": "D"
+        },
+        {
+          "commit": "",
+          "kind": "ime",
+          "preedit": "6e692768616f",
+          "target": "D"
+        }
+      ]
+    },
+    {
+      "phase": "D-error-trigger",
+      "focused": "D",
+      "visible": [
+        "D"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": []
+    },
+    {
+      "phase": "D-error-settled",
+      "focused": "D",
+      "visible": [
+        "D"
+      ],
+      "physical_candidate_rects": [
+        [
+          102,
+          171,
+          763,
+          243
+        ]
+      ],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": []
+    },
+    {
+      "phase": "return-after-error",
+      "focused": "A",
+      "visible": [
+        "A"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": [
+        {
+          "kind": "hide",
+          "target": "D"
+        },
+        {
+          "commit": "6e692768616f",
+          "kind": "ime",
+          "preedit": "",
+          "target": "D"
+        },
+        {
+          "kind": "focus-out",
+          "reason": 1,
+          "target": "D"
+        },
+        {
+          "kind": "show",
+          "target": "A"
+        },
+        {
+          "kind": "focus-in",
+          "reason": 7,
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "phase": "A-control",
+      "focused": "A",
+      "visible": [
+        "A"
+      ],
+      "physical_candidate_rects": [],
+      "target_utf8": [
+        "6e692768616f03",
+        "f09f9982e4bda0e5a5bd",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "b_grid": [
+        98,
+        23
+      ],
+      "b_transport_bytes": 6989,
+      "b_seq_120_visible": true,
+      "new_events": []
+    }
+  ],
+  "children": [
+    {
+      "target": "A",
+      "utf8": "6e692768616f03",
+      "file_sha256": "4cb7f11796303e5059502c6b31626023bec2149f46c53dfc9df7e0caa25ad237",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "B",
+      "utf8": "f09f9982e4bda0e5a5bd",
+      "file_sha256": "6c31d6ac78ea58657b95a4cdc25d7b68638ecb56edafe91cd8f8814236625389",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "C",
+      "utf8": "",
+      "file_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 91,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": false,
+      "remaining": 0
+    },
+    {
+      "target": "D",
+      "utf8": "",
+      "file_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 23,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "E",
+      "utf8": "",
+      "file_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "F",
+      "utf8": "",
+      "file_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "G",
+      "utf8": "",
+      "file_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "H",
+      "utf8": "",
+      "file_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    }
+  ],
+  "cleanup": {
+    "observer_exit": 0,
+    "observer_forced": false,
+    "outer_exit": 0,
+    "outer_verified": true,
+    "active_after_cleanup": 0
+  }
+}
