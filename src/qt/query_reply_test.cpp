@@ -24,22 +24,24 @@
 #include "../../experiments/core/text_selection.hpp"
 
 #include <QApplication>
-#include <QProcess>
-#include <sstream>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include <windows.h>
 #include <algorithm>
+#include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -820,7 +822,7 @@ int main(int argc, char** argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
-    const bool focus = argc == 2 && std::string_view(argv[1]) == "--hosted-focus";
+    const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
     if (argc == 3 && std::string_view(argv[1]) == "--query-child") {
         return query_child(std::filesystem::path(argv[2]));
     }
@@ -839,7 +841,7 @@ int main(int argc, char** argv) {
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
     if (argc != 1 && !focus && !unicode && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--unicode-cell-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+        std::cerr << "usage: qt_query_reply_test [--hosted-focus FILE|--unicode-cell-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -860,7 +862,7 @@ int main(int argc, char** argv) {
         const std::filesystem::path exe(executable);
         const std::filesystem::path directory(workspace.path().toStdWString());
 
-        if (focus) return compare_focus(exe, directory);
+        if (focus) return compare_focus(exe, directory, argv[2]);
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
         if (secondary) return compare_device_queries(exe, directory, argv[2], "secondary-device-attributes");

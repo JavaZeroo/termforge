@@ -1,0 +1,27 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "foreground": {
+    "reference_job": "https://github.com/JavaZeroo/termforge/actions/runs/46828606052/job/143279785403",
+    "matching_sessions": 2,
+    "columns": 63,
+    "rows": 20,
+    "mode_commands_hex": ["", "1b5b3f3130303468", "1b5b3f313030346c"],
+    "foreground_owners_each_phase": ["terminal", "external helper", "terminal"],
+    "qt_application_states_each_phase": [4, 2, 4],
+    "delimiter_after_each_round_trip_hex": "7c",
+    "received_hex": "7c7c7c"
+  },
+  "mode_query": {
+    "sessions": 1,
+    "columns": 91,
+    "rows": 25,
+    "stages": [
+      {"sent_hex": "1b5b333b37481b5b3f3130303424701b5b366e", "received_hex": "1b5b3f313030343b3224791b5b333b3752"},
+      {"sent_hex": "1b5b343b38481b5b3f31303034681b5b3f3130303424701b5b366e", "received_hex": "1b5b3f313030343b3124791b5b343b3852"},
+      {"sent_hex": "1b5b353b39481b5b3f313030346c1b5b3f3130303424701b5b366e", "received_hex": "1b5b3f313030343b3224791b5b353b3952"}
+    ]
+  }
+}
