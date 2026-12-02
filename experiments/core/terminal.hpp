@@ -371,6 +371,7 @@ public:
     std::vector<std::string> take_replies() { return std::exchange(pending_replies, {}); }
     uint32_t mode_bits() const { return mode_bits_; }
     const MouseReporting& mouse_reporting() const { return mouse_; }
+    uint64_t grapheme_overflows() const noexcept { return screen.grapheme_overflows(); }
     bool bracketed_paste() const { return bracketed_paste_; }
     bool application_cursor_keys() const { return (mode_bits_ & (1u << 0)) != 0; }
     bool cursor_visible() const { return (mode_bits_ & (1u << 1)) != 0; }

@@ -58,6 +58,7 @@ int main(int argc, char** argv) {
             << ",\"ignored_controls\":" << d.ignored_controls
             << ",\"malformed_utf8\":" << d.malformed_utf8
             << ",\"replaced_scalars\":" << d.replaced_scalars
+            << ",\"grapheme_overflows\":" << parser.grapheme_overflows()
             << ",\"cancelled_sequences\":" << d.cancelled_sequences
             << ",\"truncated_sequences\":" << d.truncated_sequences
             << ",\"oversized_sequences\":" << d.oversized_sequences

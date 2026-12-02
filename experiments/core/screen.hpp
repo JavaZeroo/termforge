@@ -61,6 +61,35 @@ enum class ScreenBuffer { primary, alternate };
 // Screen alone creates identities; callers must mutate through Screen.
 struct Line : std::vector<Cell> {
     using std::vector<Cell>::vector;
+    static constexpr size_t reserved_marks_per_cell = 16;
+    static constexpr size_t shared_mark_limit = 4080;
+private:
+    friend class Screen;
+    // A resize map may join cells from separate source rows. Preserve all
+    // mapped bytes, but grant no more shared capacity once this row is full.
+    // Saturating the cache also handles imported rows without summing unchecked
+    // external counts. Bulk edits invalidate it once, never once per new mark.
+    std::optional<size_t> used_shared_marks_ = 0;
+    void invalidate_mark_usage() noexcept { used_shared_marks_.reset(); }
+    bool has_mark_capacity(const Cell& cell) {
+        if (cell.marks < reserved_marks_per_cell) return true;
+        if (!used_shared_marks_) {
+            size_t used = 0;
+            for (const auto& part : *this) {
+                if (part.marks > reserved_marks_per_cell)
+                    used += (std::min)(part.marks - reserved_marks_per_cell, shared_mark_limit - used);
+                if (used == shared_mark_limit) break;
+            }
+            used_shared_marks_ = used;
+        }
+        return *used_shared_marks_ < shared_mark_limit;
+    }
+    void append_mark(Cell& cell, const std::string& utf8) {
+        // has_mark_capacity() initialized the cache if a shared slot is needed.
+        cell.text += utf8;
+        if (cell.marks++ >= reserved_marks_per_cell) ++*used_shared_marks_;
+    }
+public:
     uint64_t id = 0, version = 0;
     LineEnding ending = LineEnding::none;
     uint64_t next_id = 0; // Only an actual autowrap creates a continuation link.
@@ -126,6 +155,7 @@ class Screen {
     ScreenBuffer active_buffer_ = ScreenBuffer::primary;
     std::optional<FrameState> inactive_;
     bool fit_primary_on_return_ = false;
+    uint64_t grapheme_overflows_ = 0;
     std::optional<std::pair<int, int>> primary_cursor_after_alternate_reset_;
     void clamp_cursor_after_alternate_reset() noexcept {
         if (primary_cursor_after_alternate_reset_) {
@@ -230,6 +260,7 @@ class Screen {
             if (line.size() == static_cast<size_t>(columns)) return;
             stamp_line(line);
             if (line.size() > static_cast<size_t>(columns)) line.cropped = true;
+            line.invalidate_mark_usage();
             line.resize(columns);
             line.content_columns = (std::min)(line.content_columns, static_cast<size_t>(columns));
             if (line.back().width == 2) line.back() = Cell{};
@@ -258,6 +289,7 @@ class Screen {
     // are not mistaken for untouched allocation padding.
     static void materialize_columns(Line& line, int columns, const Cell& empty) {
         if (line.size() <= static_cast<size_t>(columns)) return;
+        line.invalidate_mark_usage();
         size_t extent = line.content_columns;
         for (size_t index = 0; index < line.size(); ++index)
             if (line[index].written || !line[index].style.plain() || line[index].text != " ")
@@ -274,7 +306,11 @@ class Screen {
         line.wrap_columns = (std::min)(line.wrap_columns, static_cast<size_t>(columns));
     }
     void break_glyph(Line& line, int col) {
-        if (line[col].width == 0 && col > 0) line[col - 1] = blank();
+        if (line[col].marks > Line::reserved_marks_per_cell) line.invalidate_mark_usage();
+        if (line[col].width == 0 && col > 0) {
+            if (line[col - 1].marks > Line::reserved_marks_per_cell) line.invalidate_mark_usage();
+            line[col - 1] = blank();
+        }
         else if (line[col].width == 2 && col + 1 < width()) line[col + 1] = blank();
         line[col] = blank();
     }
@@ -307,7 +343,9 @@ class Screen {
             if (first) { out << ",\"" << key << "\":["; first = false; } else out << ',';
             out << "{\"row\":" << r << ",\"column\":" << c << ",\"text\":";
             quoted(out, cell.text); out << ",\"width\":" << cell.width << ",\"style\":";
-            cell.style.json(out); out << '}';
+            cell.style.json(out);
+            if (cell.grapheme_fragment) out << ",\"grapheme_fragment\":true";
+            out << '}';
         }
         if (!first) out << ']';
     }
@@ -408,6 +446,7 @@ public:
     }
     int height() const { return static_cast<int>(lines.size()); }
     int width() const { return columns_; }
+    uint64_t grapheme_overflows() const noexcept { return grapheme_overflows_; }
     ScreenBuffer active_buffer() const { return active_buffer_; }
     uint64_t buffer_epoch() const { return buffer_epoch_; }
     // Keep the edge state: enabling after a disabled last-column write must
@@ -558,11 +597,12 @@ public:
     // Cursor, style, discarded counters and the inactive frame are untouched.
     void publish(std::vector<Line> history_rows, std::vector<Line> live_rows) {
         const auto row_width = static_cast<size_t>(columns_);
-        const auto validate = [row_width](const std::vector<Line>& rows, const char* what) {
-            for (const auto& line : rows) {
+        const auto validate = [row_width](std::vector<Line>& rows, const char* what) {
+            for (auto& line : rows) {
                 if (line.size() != row_width) throw std::invalid_argument(what);
                 if (line.content_columns > line.size()) throw std::invalid_argument("published content extent exceeds row");
                 if (!line.id) throw std::invalid_argument("published row identity is zero");
+                line.invalidate_mark_usage();
             }
         };
         validate(history_rows, "published row width differs from the screen");
@@ -730,6 +770,7 @@ public:
         next.live.reserve(rows);
         for (int r = 0; r < rows; ++r) {
             auto target = make_line(columns, blank(), identity);
+            target.invalidate_mark_usage();
             int anchor = -1;
             int first = -1;
             for (int c = 0; c < columns; ++c) {
@@ -784,6 +825,7 @@ public:
             ++outgoing;
             if (!active_history_limit()) continue;
             auto retained = source;
+            retained.invalidate_mark_usage();
             retained.resize(extent);
             for (size_t c = 0; c < extent; ++c) if (!lost(c)) retained[c] = Cell{};
             if (retained.back().width == 2) {
@@ -896,21 +938,30 @@ public:
         advance_order(ordered_);
     }
     void put(uint32_t cp, const std::string& utf8) {
-        const int cells = scalar_width(cp);
+        int cells = scalar_width(cp);
         if (cells < 0) throw InputError("unsupported Unicode scalar or sequence component");
-        if (cells == 0) {
+        const bool mark = cells == 0;
+        Style ink = style;
+        if (mark) {
             if (last_row != row || last_column < 0) throw InputError("combining mark without adjacent base");
             auto& line = lines[last_row];
-            if (line[last_column].marks == 16) throw InputError("combining mark limit exceeded");
-            changed(line);
             materialize_columns(line);
             auto& base = line[last_column];
-            base.text += utf8; ++base.marks; return;
+            if (line.has_mark_capacity(base)) {
+                changed(line);
+                line.append_mark(base, utf8);
+                return;
+            }
+            // Keep the original zero-width scalar as the first mark of a
+            // one-column continuation. At the right edge the preceding bytes
+            // must survive even when ordinary autowrap has been disabled.
+            ink = base.style;
+            cells = 1;
         }
         if (cells > width()) throw InputError("wide scalar cannot fit screen");
         // Insufficient room for a wide scalar keeps the existing pre-wrap
         // policy. The permission bit only gates consuming the delayed edge.
-        if ((autowrap_enabled_ && wrap_pending) || column + cells > width()) {
+        if (((autowrap_enabled_ || mark) && wrap_pending) || column + cells > width()) {
             const auto used = static_cast<size_t>(wrap_pending ? width() : column);
             column = 0; newline(true, used);
         }
@@ -918,7 +969,8 @@ public:
         changed(line);
         materialize_columns(line);
         for (int c = column; c < column + cells; ++c) break_glyph(line, c);
-        line[column] = {utf8, cells, style, 0, true};
+        line[column] = {utf8, cells, ink, mark ? size_t{1} : size_t{0}, true, false, mark};
+        if (mark && grapheme_overflows_ != (std::numeric_limits<uint64_t>::max)()) ++grapheme_overflows_;
         if (cells == 2) line[column + 1] = {"", 0, style, 0, true};
         last_row = row; last_column = column;
         if (column + cells == width()) { column = width() - 1; wrap_pending = true; }
@@ -978,7 +1030,8 @@ public:
         // boundary instead of leaving half a character behind.
         if (column > 0 && line[column].width == 0) break_glyph(line, column - 1);
         if (line[width() - shift].width == 2) break_glyph(line, width() - shift);
-        for (int c = width() - 1; c >= column + shift; --c) line[c] = line[c - shift];
+        line.invalidate_mark_usage();
+        for (int c = width() - 1; c >= column + shift; --c) line[c] = std::move(line[c - shift]);
         erase_range(line, column, column + shift);
         wrap_pending = false; invalidate_attachment();
     }
@@ -991,7 +1044,8 @@ public:
         materialize_columns(line);
         if (column > 0 && line[column].width == 0) break_glyph(line, column);
         if (line[width() - shift].width == 2) break_glyph(line, width() - shift);
-        for (int c = column; c < width() - shift; ++c) line[c] = line[c + shift];
+        line.invalidate_mark_usage();
+        for (int c = column; c < width() - shift; ++c) line[c] = std::move(line[c + shift]);
         erase_range(line, width() - shift, width());
         wrap_pending = false; invalidate_attachment();
     }
