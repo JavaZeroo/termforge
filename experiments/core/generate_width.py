@@ -12,8 +12,11 @@ def width(cp):
         return 1
     if cp == 0xFE0F:
         return 0
+    # The reference advances two cells for each regional indicator and skin tone.
+    if 0x1F3FB <= cp <= 0x1F3FF or 0x1F1E6 <= cp <= 0x1F1FF:
+        return 2
     # Other presentation sequences still need a width contract.
-    if 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF or 0x1F3FB <= cp <= 0x1F3FF or 0x1F1E6 <= cp <= 0x1F1FF:
+    if 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF:
         return -1
     category = ud.category(chr(cp))
     if category in ("Mn", "Me"):

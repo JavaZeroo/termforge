@@ -55,6 +55,7 @@ constexpr std::string_view contract_reply = "\x1b[1;3R";
 // A deliberately wrong position used only by the raw diagnostic control; it
 // proves the host-written bytes reach the child and are not produced by conhost.
 constexpr std::string_view distinct_reply = "\x1b[9;9R";
+constexpr std::string_view adjacent_emoji_row = "L🙂👩‍💻1️⃣🙂R";
 constexpr DWORD child_reply_timeout_ms = 4000;
 constexpr ULONGLONG query_observe_timeout_ms = 5000;
 constexpr ULONGLONG child_exit_timeout_ms = 8000;
@@ -711,6 +712,37 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
     terminal.grab();
     require(terminal.painted_page() && terminal.painted_row_offset() == 0 &&
             terminal.painted_page()->mapping.columns() == 91, "Unicode drag reference grid unavailable");
+    const auto click = [&](QEvent::Type type, QPointF point, quint64 timestamp) {
+        QMouseEvent press(type, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        press.setTimestamp(timestamp);
+        release.setTimestamp(timestamp + 1);
+        QApplication::sendEvent(&terminal, &press);
+        QApplication::sendEvent(&terminal, &release);
+    };
+    if (record.contains("emoji_cluster_cells")) {
+        const auto groups = record.value("emoji_cluster_cells").toArray();
+        require(groups.size() == 4, "incomplete flags and modifiers cell expectations");
+        quint64 time = 100;
+        for (int group = 0; group < 4; ++group) {
+            const auto cells = groups[group].toArray();
+            require(cells.size() == std::array<int, 4>{4, 4, 8, 6}[group], "bad emoji width expectation");
+            for (int variant = 0; variant < 3; ++variant) {
+                const int row = 2 + group * 3 + variant;
+                for (int i = 0; i < cells.size(); ++i) {
+                    const QPointF point(margin + (5 + i) * width + 1, margin + row * height + height / 2);
+                    time += static_cast<quint64>(QApplication::doubleClickInterval()) + 100;
+                    click(QEvent::MouseButtonPress, point, time);
+                    click(QEvent::MouseButtonDblClick, point, time + 5);
+                    const auto copy = terminal.copy_selection();
+                    require(copy.status == termforge::SelectionCopyStatus::ok &&
+                            copy.text == cells[i].toString().toUtf8().toStdString(),
+                            "double click split a flag or skin tone, or included an adjacent emoji");
+                }
+            }
+        }
+        return;
+    }
     const auto reference = record.value("mouse_selection").toObject();
     const auto cases = reference.value("cases").toArray();
     require(cases.size() == 38, "Unicode mouse selection reference incomplete");
@@ -759,14 +791,6 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
             throw std::runtime_error("Qt mouse selection differs from WindTerm");
         }
     }
-    const auto click = [&](QEvent::Type type, QPointF point, quint64 timestamp) {
-        QMouseEvent press(type, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-        QMouseEvent release(QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-        press.setTimestamp(timestamp);
-        release.setTimestamp(timestamp + 1);
-        QApplication::sendEvent(&terminal, &press);
-        QApplication::sendEvent(&terminal, &release);
-    };
     const auto clicks = record.value("multi_clicks").toArray();
     require(clicks.size() == 25, "Unicode multi-click reference incomplete");
     quint64 time = 100;
@@ -778,6 +802,16 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
         const QPointF point(margin + column * width + 1, margin + row * height + height / 2);
         click(QEvent::MouseButtonPress, point, time);
         click(QEvent::MouseButtonDblClick, point, time + 5);
+        // The confirmed product choice selects the emoji under the pointer,
+        // including all five source cells of the ZWJ sequence.
+        const auto expected_emoji = row == 5 && column >= 5 && column < 7 ? "🙂" :
+            row == 8 && column >= 5 && column < 10 ? "👩‍💻" :
+            row == 11 && column == 5 ? "1️⃣" : "";
+        if (*expected_emoji) {
+            const auto word = terminal.copy_selection();
+            require(word.status == termforge::SelectionCopyStatus::ok && word.text == expected_emoji,
+                    "double click did not select exactly the emoji under the pointer");
+        }
         click(QEvent::MouseButtonPress, point, time + 10);
         const auto copied = terminal.copy_selection();
         require(copied.status == termforge::SelectionCopyStatus::ok &&
@@ -796,6 +830,45 @@ void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
     const int distant = QGuiApplication::styleHints()->mouseDoubleClickDistance() + 2 * width;
     click(QEvent::MouseButtonPress, origin + QPointF(distant, 0), time + 10);
     require(!terminal.has_selection(), "distant third click selected a row");
+    for (int offset = 0; offset < width; ++offset) {
+        click(QEvent::MouseButtonPress, origin + QPointF(offset, 0), time + interval + 20);
+        require(!terminal.has_selection(), "stationary click selected part of the text");
+    }
+    constexpr std::array<std::string_view, 12> adjacent{
+        "", "🙂", "🙂", "👩‍💻", "👩‍💻", "👩‍💻", "👩‍💻", "👩‍💻", "1️⃣", "🙂", "🙂", ""};
+    require(termforge::project_line(model.screen().visible_lines().at(17)).text == adjacent_emoji_row,
+            "adjacent emoji control text missing");
+    const int y = margin + 17 * height + height / 2;
+    for (size_t column = 0; column < adjacent.size(); ++column) {
+        time += 2 * interval + 100;
+        const QPointF point(margin + static_cast<int>(column) * width + 1, y);
+        click(QEvent::MouseButtonPress, point, time);
+        click(QEvent::MouseButtonDblClick, point, time + 5);
+        const auto copied = terminal.copy_selection();
+        if (adjacent[column].empty()) {
+            require(copied.text.empty() || copied.text == (column == 0 ? "L" : "R"),
+                    "clicking the adjacent letter captured an emoji");
+        } else {
+            require(copied.status == termforge::SelectionCopyStatus::ok && copied.text == adjacent[column],
+                    "double click merged an adjacent emoji or letter");
+        }
+    }
+    const termforge::TextDocument document(model.screen());
+    require(document.meta(19).joins_next && !document.meta(21).joins_next,
+            "real child's soft-wrap and hard-line emoji controls were not established");
+    const auto double_click_text = [&](int row, int column) {
+        time += 2 * interval + 100;
+        const QPointF point(margin + column * width + 1, margin + row * height + height / 2);
+        click(QEvent::MouseButtonPress, point, time);
+        click(QEvent::MouseButtonDblClick, point, time + 5);
+        return terminal.copy_selection().text;
+    };
+    for (int i = 0; i < 5; ++i)
+        require(double_click_text(i < 2 ? 19 : 20, i < 2 ? 89 + i : i - 2) == "👩‍💻",
+                "soft wrap split the selected emoji");
+    require(double_click_text(21, 1) == "👩" && double_click_text(21, 2) == "👩" &&
+            double_click_text(22, 0).empty() && double_click_text(22, 1) == "💻" &&
+            double_click_text(22, 2) == "💻", "hard line joined independent emoji");
 }
 
 int compare_device_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
@@ -838,6 +911,12 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
                 expected_input += bytes.toStdString();
             }
         }
+        const auto adjacent = std::string("\x1b[18;1H") + std::string(adjacent_emoji_row);
+        sources += hex(adjacent) + "\n";
+        requests.emplace_back(adjacent_emoji_row);
+        const auto soft = std::string("\x1b[20;1H") + std::string(89, 'a') + "👩‍💻S";
+        const std::string hard = "\x1b[22;1HH👩\r\n‍💻Q";
+        sources += hex(soft) + "\n" + hex(hard) + "\n";
     } else if (scenario == "default-colors") {
         const std::string fg = "\x1b]10;rgb:f8/f8/f2\x1b\\";
         const std::string bg = "\x1b]11;rgb:1c/1c/1c\x1b\\";

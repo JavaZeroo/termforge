@@ -36,6 +36,7 @@
 #include <QMenu>
 #include <QContextMenuEvent>
 #include <QMouseEvent>
+#include "emoji_selection.hpp"
 #include <QResizeEvent>
 #include <QScrollBar>
 #include <QStyle>
@@ -81,6 +82,7 @@ class TerminalWidget final : public QWidget {
     int display_cursor_column_ = 0;
     TextSelection selection_;
     std::optional<TextPosition> selection_anchor_;
+    QPointF selection_press_point_;
     std::optional<quint64> double_click_time_;
     QPointF double_click_point_;
     QFrame* find_panel_ = nullptr;
@@ -232,7 +234,8 @@ class TerminalWidget final : public QWidget {
         }
         return handled;
     }
-    std::optional<TextPosition> selection_position(QPointF point, bool nearest) const {
+    enum class MouseHit { press, nearest, cell };
+    std::optional<TextPosition> selection_position(QPointF point, MouseHit hit) const {
         if (!painted_page_ || painted_page_->lines.empty()) return std::nullopt;
         const int visible = static_cast<int>(painted_page_->lines.size() - painted_row_offset_);
         if (visible <= 0) return std::nullopt;
@@ -241,11 +244,11 @@ class TerminalWidget final : public QWidget {
         const auto& line = painted_page_->lines[display_row];
         const qreal cell_x = (point.x() - margin) / cell_width_;
         const int cell = qFloor(cell_x);
-        int column = std::clamp(qFloor(cell_x + (nearest ? 0.5 : 0.0)),
+        int column = std::clamp(qFloor(cell_x + (hit == MouseHit::nearest ? 0.5 : 0.0)),
                                 0, static_cast<int>(painted_page_->mapping.columns()));
         // A two-cell glyph has two caret positions. The midpoint belongs to
         // the trailing half on both press and drag, independent of direction.
-        if (cell >= 0 && static_cast<size_t>(cell) < line.size()) {
+        if (hit != MouseHit::cell && cell >= 0 && static_cast<size_t>(cell) < line.size()) {
             if (line[cell].width == 2) column = cell;
             else if (line[cell].width == 0) column = cell + 1;
         }
@@ -253,9 +256,19 @@ class TerminalWidget final : public QWidget {
             display_row, static_cast<size_t>(column),
             ViewAffinity::leading, painted_page_->mapping.layout_revision());
     }
+    bool select_clicked_emoji(QPointF point) {
+        // A double click hits the glyph underneath the pointer. A drag hits
+        // a caret boundary, which can be on the next glyph in the same pixel.
+        const TextDocument document(model_.screen());
+        const auto position = selection_position(point, MouseHit::cell);
+        const auto range = position ? emoji_at(document, *position) : std::nullopt;
+        return range && selection_.set(document, *range);
+    }
     void extend_selection(QPointF point) {
         const TextDocument document(model_.screen());
-        const auto position = selection_position(point, true);
+        // When the pointer returns to its press pixel, resolve the same side
+        // of the cell. A stationary press/release must leave an empty range.
+        const auto position = selection_position(point, point == selection_press_point_ ? MouseHit::press : MouseHit::nearest);
         if (!selection_anchor_ || !document.valid(*selection_anchor_) || !position) {
             selection_anchor_.reset(); return;
         }
@@ -474,11 +487,17 @@ class TerminalWidget final : public QWidget {
         stop_selection_autoscroll();
         selecting_ = false;
         selection_.clear();
-        selection_anchor_ = selection_position(event->position(), false);
+        selection_press_point_ = event->position();
+        selection_anchor_ = selection_position(selection_press_point_, MouseHit::press);
         selecting_ = selection_anchor_.has_value();
         if (selecting_ && event->type() == QEvent::MouseButtonDblClick) {
             double_click_time_ = event->timestamp();
             double_click_point_ = event->position();
+            if (select_clicked_emoji(event->position())) {
+                selection_anchor_.reset();
+                selecting_ = false;
+                update(); event->accept(); return;
+            }
         } else if (selecting_ && double_click && within_double_click_distance(event->position()) &&
                    event->timestamp() - *double_click <= static_cast<quint64>(QApplication::doubleClickInterval())) {
             const TextDocument document(model_.screen());
