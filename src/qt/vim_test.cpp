@@ -92,6 +92,24 @@ void check_edit_input(const std::string& bytes, const std::string& transport) {
     require(next == expected.size() && keys == "iTF_CANDIDATE_TUI", "incomplete Vim replies or edit input");
 }
 
+void check_recorded_probe(const QString& path) {
+    const auto record = QJsonDocument::fromJson(contents(path)).object().value("fixed_grid_recurrence").toObject();
+    const auto decoded = [&](const char* key) {
+        const auto hex = record.value(key).toString().toLatin1();
+        const auto data = QByteArray::fromHex(hex);
+        require(!hex.isEmpty() && data.toHex() == hex, "invalid recorded Vim probe bytes");
+        return data.toStdString();
+    };
+    const auto output = decoded("last_two_cpr_and_intervening_output_hex");
+    const auto input = decoded("checked_outbound_input_hex");
+    const auto actual = decoded("actual_reply_hex");
+    const auto offset = record.value("mismatched_byte_offset").toInt(-1);
+    require(offset >= 0 && input.substr(offset, actual.size()) == actual &&
+            vim_capability_reply(output) == actual && decoded("old_expected_hex") != actual,
+            "recorded cursor and the last query disagree");
+    check_edit_input(input, output);
+}
+
 QJsonObject scenario(const QString& source, bool clipboard_paste) {
     if (clipboard_paste) {
         require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
@@ -202,8 +220,10 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     const auto arguments = app.arguments();
     const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
-    if (arguments.size() != 2 && !paste) return 2;
+    const bool replay = arguments.size() == 3 && arguments[1] == "--probe-reference";
+    if (arguments.size() != 2 && !paste && !replay) return 2;
     try {
+        if (replay) { check_recorded_probe(arguments.last()); return 0; }
         std::cout << QJsonDocument(scenario(arguments.last(), paste)).toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& error) {
