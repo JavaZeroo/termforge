@@ -81,5 +81,32 @@
       {"row": 6, "from_column": 5, "to_column": 6, "to_offset": 0, "anchor_byte": 5, "caret_byte": 9, "selected": "🙂"},
       {"row": 6, "from_column": 6, "to_column": 5, "from_offset": 0, "anchor_byte": 9, "caret_byte": 5, "selected": "🙂"}
     ]
-  }
+  },
+  "multi_clicks": [
+    {"row": 3, "column": 1, "word_anchor_byte": 0, "word_caret_byte": 4, "word": "TF03", "line": "TF03|é|Z"},
+    {"row": 3, "column": 4, "word_anchor_byte": 4, "word_caret_byte": 8, "word": "|é", "line": "TF03|é|Z"},
+    {"row": 3, "column": 5, "word_anchor_byte": 5, "word_caret_byte": 8, "word": "é", "line": "TF03|é|Z"},
+    {"row": 3, "column": 6, "word_anchor_byte": 8, "word_caret_byte": 10, "word": "|Z", "line": "TF03|é|Z"},
+    {"row": 3, "column": 7, "word_anchor_byte": 9, "word_caret_byte": 10, "word": "Z", "line": "TF03|é|Z"},
+    {"row": 6, "column": 1, "word_anchor_byte": 0, "word_caret_byte": 4, "word": "TF06", "line": "TF06|🙂|Z"},
+    {"row": 6, "column": 4, "word_anchor_byte": 4, "word_caret_byte": 5, "word": "|", "line": "TF06|🙂|Z"},
+    {"row": 6, "column": 5, "word_anchor_byte": 0, "word_caret_byte": 5, "word": "TF06|", "line": "TF06|🙂|Z"},
+    {"row": 6, "column": 6, "word_anchor_byte": 9, "word_caret_byte": 11, "word": "|Z", "line": "TF06|🙂|Z"},
+    {"row": 6, "column": 7, "word_anchor_byte": 9, "word_caret_byte": 11, "word": "|Z", "line": "TF06|🙂|Z"},
+    {"row": 6, "column": 8, "word_anchor_byte": 10, "word_caret_byte": 11, "word": "Z", "line": "TF06|🙂|Z"},
+    {"row": 9, "column": 1, "word_anchor_byte": 0, "word_caret_byte": 4, "word": "TF09", "line": "TF09|👩‍💻|Z"},
+    {"row": 9, "column": 4, "word_anchor_byte": 4, "word_caret_byte": 16, "word": "|👩‍💻", "line": "TF09|👩‍💻|Z"},
+    {"row": 9, "column": 5, "word_anchor_byte": 0, "word_caret_byte": 5, "word": "TF09|", "line": "TF09|👩‍💻|Z"},
+    {"row": 9, "column": 6, "word_anchor_byte": 5, "word_caret_byte": 16, "word": "👩‍💻", "line": "TF09|👩‍💻|Z"},
+    {"row": 9, "column": 7, "word_anchor_byte": 5, "word_caret_byte": 16, "word": "👩‍💻", "line": "TF09|👩‍💻|Z"},
+    {"row": 9, "column": 8, "word_anchor_byte": 5, "word_caret_byte": 16, "word": "👩‍💻", "line": "TF09|👩‍💻|Z"},
+    {"row": 9, "column": 9, "word_anchor_byte": 16, "word_caret_byte": 18, "word": "|Z", "line": "TF09|👩‍💻|Z"},
+    {"row": 9, "column": 10, "word_anchor_byte": 16, "word_caret_byte": 18, "word": "|Z", "line": "TF09|👩‍💻|Z"},
+    {"row": 9, "column": 11, "word_anchor_byte": 17, "word_caret_byte": 18, "word": "Z", "line": "TF09|👩‍💻|Z"},
+    {"row": 12, "column": 1, "word_anchor_byte": 0, "word_caret_byte": 4, "word": "TF12", "line": "TF12|1️⃣|Z"},
+    {"row": 12, "column": 4, "word_anchor_byte": 4, "word_caret_byte": 12, "word": "|1️⃣", "line": "TF12|1️⃣|Z"},
+    {"row": 12, "column": 5, "word_anchor_byte": 5, "word_caret_byte": 12, "word": "1️⃣", "line": "TF12|1️⃣|Z"},
+    {"row": 12, "column": 6, "word_anchor_byte": 12, "word_caret_byte": 14, "word": "|Z", "line": "TF12|1️⃣|Z"},
+    {"row": 12, "column": 7, "word_anchor_byte": 13, "word_caret_byte": 14, "word": "Z", "line": "TF12|1️⃣|Z"}
+  ]
 }

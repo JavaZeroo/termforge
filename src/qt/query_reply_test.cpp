@@ -705,7 +705,7 @@ int compare_cursor_trace(const std::filesystem::path& exe, const std::filesystem
     return differences ? 1 : 0;
 }
 
-void compare_unicode_drags(SessionModel& model, const QJsonObject& reference) {
+void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
     using termforge::qt::TerminalWidget;
     TerminalWidget terminal(model);
     const int margin = terminal.content_margin();
@@ -716,6 +716,7 @@ void compare_unicode_drags(SessionModel& model, const QJsonObject& reference) {
     terminal.grab();
     require(terminal.painted_page() && terminal.painted_row_offset() == 0 &&
             terminal.painted_page()->mapping.columns() == 91, "Unicode drag reference grid unavailable");
+    const auto reference = record.value("mouse_selection").toObject();
     const auto cases = reference.value("cases").toArray();
     require(cases.size() == 38, "Unicode mouse selection reference incomplete");
     for (const auto entry : cases) {
@@ -763,6 +764,43 @@ void compare_unicode_drags(SessionModel& model, const QJsonObject& reference) {
             throw std::runtime_error("Qt mouse selection differs from WindTerm");
         }
     }
+    const auto click = [&](QEvent::Type type, QPointF point, quint64 timestamp) {
+        QMouseEvent press(type, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        press.setTimestamp(timestamp);
+        release.setTimestamp(timestamp + 1);
+        QApplication::sendEvent(&terminal, &press);
+        QApplication::sendEvent(&terminal, &release);
+    };
+    const auto clicks = record.value("multi_clicks").toArray();
+    require(clicks.size() == 25, "Unicode multi-click reference incomplete");
+    quint64 time = 100;
+    const auto interval = static_cast<quint64>(QApplication::doubleClickInterval());
+    for (const auto entry : clicks) {
+        const auto result = entry.toObject();
+        const int row = result.value("row").toInt() - 1;
+        const int column = result.value("column").toInt();
+        const QPointF point(margin + column * width + 1, margin + row * height + height / 2);
+        click(QEvent::MouseButtonPress, point, time);
+        click(QEvent::MouseButtonDblClick, point, time + 5);
+        click(QEvent::MouseButtonPress, point, time + 10);
+        const auto copied = terminal.copy_selection();
+        require(copied.status == termforge::SelectionCopyStatus::ok &&
+                copied.text == result.value("line").toString().toUtf8().toStdString(),
+                "triple click differs from the WindTerm physical row");
+        time += interval + 100;
+    }
+    const QPointF origin(margin + width, margin + 2 * height + height / 2);
+    click(QEvent::MouseButtonPress, origin, time);
+    click(QEvent::MouseButtonDblClick, origin, time + 5);
+    click(QEvent::MouseButtonPress, origin, time + interval + 10);
+    require(!terminal.has_selection(), "late third click selected a row");
+    time += 2 * interval + 100;
+    click(QEvent::MouseButtonPress, origin, time);
+    click(QEvent::MouseButtonDblClick, origin, time + 5);
+    const int distant = QGuiApplication::styleHints()->mouseDoubleClickDistance() + 2 * width;
+    click(QEvent::MouseButtonPress, origin + QPointF(distant, 0), time + 10);
+    require(!terminal.has_selection(), "distant third click selected a row");
 }
 
 int compare_device_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
@@ -855,7 +893,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
         require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == expected.substr(5, expected.size() - 7),
                 "selection at the reference cursor boundaries changed the sample text");
     }
-    if (unicode) compare_unicode_drags(model, record.value("mouse_selection").toObject());
+    if (unicode) compare_unicode_mouse(model, record);
     const auto received = read_binary(directory / "replies.hex");
     require(received == expected_lines, "child received unexpected device replies");
     const auto device_input = termforge::qt::tui_test::input_bytes();
