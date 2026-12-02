@@ -121,6 +121,9 @@ void check_recorded_probes(const QString& path) {
 }
 
 QJsonObject scenario(const QString& source, bool clipboard_paste) {
+    const auto checkpoint = [clipboard_paste](const char* phase) {
+        if (clipboard_paste) std::cerr << "Vim hosted paste checkpoint=" << phase << '\n';
+    };
     if (clipboard_paste) {
         require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
                 QGuiApplication::platformName() == "windows", "system clipboard test requires hosted Windows QPA");
@@ -156,10 +159,12 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     require(model.start((QString::fromWCharArray(sys) + "\\cmd.exe").toStdWString(), L"/d /q /k run.cmd",
                         workspace.path().toStdWString(), observe_input), "could not start Vim shell");
     require(model.uses_host_resize_maps(), "Vim requires the fixed-source ConPTY product path");
+    checkpoint("shell-started");
     wait(model, [&] { return contents(workspace.filePath("entered")) == "80x24" &&
         editor_grid(model, 80, 24, "", false); }, "80x24 Vim entry differs");
     check_painted(model, window);
     require(model.application_cursor_keys(), "Vim application cursor mode missing");
+    checkpoint("editor-ready");
     QTest::keyClicks(&window, "i");
     wait(model, [&] { return contents(workspace.filePath("inserted")) == "INSERT" &&
         editor_grid(model, 80, 24, "", true); }, "Vim did not enter insert mode");
@@ -170,12 +175,14 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     check_painted(model, window);
     auto edited_input = input_bytes();
     check_edit_input(edited_input, model.transport_capture());
+    checkpoint("edit-and-replies-verified");
     QByteArray expected_file("TF_CANDIDATE_TUI");
     if (clipboard_paste) {
         require(model.bracketed_paste(), "Vim did not enable bracketed paste");
         const auto result = SystemClipboardWriter(window).write(u"\u4e2d-Z");
         require(result.status == ClipboardWrite::Status::ok && IsClipboardFormatAvailable(CF_UNICODETEXT),
                 "could not publish the controlled Unicode clipboard");
+        checkpoint("clipboard-published");
         QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
         expected_file += "\xe4\xb8\xad-Z";
         wait(model, [&] { return window.paste_notice() == "Pasted" &&
@@ -183,6 +190,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         check_painted(model, window);
         edited_input += "\x1b[200~\xe4\xb8\xad-Z\x1b[201~";
         require(input_bytes() == edited_input, "Vim paste did not use one complete bracketed UTF-8 frame");
+        checkpoint("paste-verified");
     }
     expected_file += '\n';
     require(!QFile::exists(workspace.filePath("resized")), "unexpected VimResized during fixed-size edit");
@@ -196,6 +204,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     wait(model, [&] { return has_line("TF_VIM_EXIT_0") && has_line("TF_READY>"); }, "Vim did not return to cmd");
     require(input_bytes() == edited_input + "\x1b:wq\r", "save and quit key bytes differ");
     require(contents(workspace.filePath("editor.txt")) == expected_file, "saved Vim file differs");
+    checkpoint("saved-and-returned");
     require(model.screen().active_buffer() == termforge::ScreenBuffer::primary && !model.application_cursor_keys() &&
             has_line("TF_VIM_PRIMARY"), "original primary screen or cursor mode did not return");
     const auto clean = [](const auto& lines) {
@@ -226,14 +235,17 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
 }
 
 int main(int argc, char** argv) {
-    if (!owned_job_ready()) return 2;
-    QApplication app(argc, argv);
-    const auto arguments = app.arguments();
-    const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
-    const bool replay = arguments.size() == 3 && arguments[1] == "--probe-reference";
-    if (arguments.size() != 2 && !paste && !replay) return 2;
     try {
-        if (replay) { check_recorded_probes(arguments.last()); return 0; }
+        if (argc == 3 && std::string_view(argv[1]) == "--probe-reference") {
+            QCoreApplication app(argc, argv);
+            check_recorded_probes(app.arguments().last());
+            return 0;
+        }
+        if (!owned_job_ready()) return 2;
+        QApplication app(argc, argv);
+        const auto arguments = app.arguments();
+        const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
+        if (arguments.size() != 2 && !paste) return 2;
         std::cout << QJsonDocument(scenario(arguments.last(), paste)).toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& error) {

@@ -606,7 +606,9 @@ if(TERMFORGE_BUILD_QT_SHELL)
     termforge_qt_smoke(qt_more qt_more_test 35)
 
     termforge_qt_test_target(qt_vim_test vim_test.cpp qt-vim-bin)
-    termforge_qt_smoke(qt_vim_capability_probe qt_vim_test 15 ARGS --probe-reference "${PROJECT_SOURCE_DIR}/docs/research/data/r28-vim-fixed-grid-replies.json")
+    add_test(NAME qt_vim_capability_probe COMMAND qt_vim_test --probe-reference
+      "${PROJECT_SOURCE_DIR}/docs/research/data/r28-vim-fixed-grid-replies.json")
+    set_tests_properties(qt_vim_capability_probe PROPERTIES TIMEOUT 15)
     termforge_qt_smoke(qt_vim_fixed_grid qt_vim_test 35 ARGS "${PROJECT_SOURCE_DIR}/local/r28-vim/fixture")
 
     termforge_qt_test_target(qt_unicode_input_test unicode_input_test.cpp qt-unicode-bin
