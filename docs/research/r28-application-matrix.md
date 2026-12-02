@@ -19,7 +19,7 @@
 |---|---|---|
 | DSR 5n、6n | 核心计算设备状态或当前一基行列。 | Qt 回写后，真实子进程读回 `CSI 0n` 与定位后的 CPR。More 的真实缩窄轨迹另核对应用触发的 CPR。[原版查询](../../research/ui/fixtures/2026-11-27-device-queries.json) · [设备状态实测](https://github.com/JavaZeroo/termforge/actions/runs/45925233191/job/140264887075) |
 | DA2、OSC 10/11 | 核心支持无参数及零参数 DA2、默认前景与背景查询。 | 真实子进程读回 `CSI >65;330;0c` 和两种默认色。OSC 请求支持 BEL/ST，回复均以 ST 结束。非零 DA2 与动态设色没有验收。[DA2](../../research/ui/fixtures/2026-11-27-secondary-device-attributes.json) · [默认色](../../research/ui/fixtures/2026-12-01-osc-default-colors.json) |
-| DA1 启动探测 | strict 回放声明 `CSI ?6c`。正式 recovery 对启动 DA1 静默。 | More 和 Vim 的实测输入保留该启动策略。WindTerm 对直接 DA1 的回复单列在原版记录。[启动行为](tui-more-trajectory-2026-11-02.md) · [原版采样](../../research/ui/fixtures/2026-11-27-device-queries.json) |
+| DA1 启动探测与应用查询 | strict 回放声明 `CSI ?6c`。正式 recovery 对启动 DA1 静默。 | 在默认 cmd 启动的独立子进程中，应用发出的第二条 DA1 已到达 Qt。Qt 只写回随后查询的光标位置，子进程同样只收到 `CSI 3;7R`。WindTerm 会在光标回复之前发送设备属性。[启动行为](tui-more-trajectory-2026-11-02.md) · [原版采样](../../research/ui/fixtures/2026-11-27-device-queries.json) · [正式工程包两条实际轨迹](data/r28-primary-device-attributes.json) |
 | DECCKM 与 Ctrl | 核心保存应用光标模式。 | 上、下、右、左、Home、End 随模式在 CSI/SS3 间切换。23 个 Ctrl 字母在三阶段发送同一控制码，另有 Ctrl+L/T/V 界面快捷键。真实子进程逐字节读回。[光标键](../../research/ui/fixtures/2026-11-27-cursor-keys.json) · [Ctrl 字母](../../research/ui/fixtures/2026-12-01-control-letters.json) |
 | 括号粘贴 `?2004h/l` | 核心保存会话粘贴模式。 | Windows 系统剪贴板包含单行或多行文字时，Qt 在开启状态为一次粘贴加一对边界标记。真实子进程核对 UTF-8、换行、取消及长文本分块。[子进程和原版](https://github.com/JavaZeroo/termforge/actions/runs/45953212452/job/140353620980) |
 | 焦点事件及 `?1004$p` | 固定 ConPTY 在查询时采样应用状态，并按输出顺序送至 Qt。 | 真实窗口切出再切回在三阶段分别仅收到分隔键。真实子进程读回 2、1、2 及两组混合回复；显式原生控制仍产生两个 Win32 FOCUS_EVENT。[固定来源与对照](r28-focus-mode-query.md) |
@@ -28,6 +28,12 @@
 原版两次实际前台窗口采样确认，左键从 (7,3) 移动到 (10,3) 时仍处于按住状态，WindTerm 发送 `CSI <32;10;3m`。用户选择让 TermForge 发送标准 SGR 的 `CSI <32;10;3M`，传统 Win32 程序据此在该格读到左键按住。正式 VT 子进程和 Win32 接收端分别由该窗口的真实系统手势驱动。带 1006 的十进制坐标覆盖到 (500,200)；未开 1006 时，固定窄网格、宽网格或拖动中扩宽均留在本地，保留旧格式调查。[原版前台采样](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [正式产品、真实接收端与边界](https://github.com/JavaZeroo/termforge/actions/runs/46866387622/job/143408780703)
 
 对旧格式另以官方固定包 1.25.260930003、`ENABLE_VIRTUAL_TERMINAL_INPUT` 和 `SetConsoleCP(CP_UTF8)` 启动真实控制台子进程。通过宿主管道发送含单字节 `84` 的 (100,3) 按下序列时，子进程 `ReadFile` 实际得到 `1b5b4d20efbfbd237c`。把该位置改发 `c284` 时，读到 `1b5b4d20c284237c`。两种输入均未在 UTF-8 应用端还原原版 Telnet 记录的单字节位置。正式 SGR 使用十进制 ASCII 坐标。[官方二进制与对应源码](../../third_party/conpty/manifest.json)
+
+### 应用直接查询 DA1
+
+Windows 11 x64（26100.9711）上，两次从相同的 61 文件工程包启动默认 Qt 入口、原 cmd 和同一接收程序。每次使用独立的私有非输入桌面。接收程序用 `WriteFile` 在 (3,7) 查询光标位置，第二次在定位和光标查询之间增加一个 `ESC[c`。两次都启用控制台 VT 输入，通过 `ReadConsoleW` 记录到光标回复结尾的 ASCII 字节。观察器按实际传入随包 ConPTY 创建接口的匿名管道识别读写端，只记录 Qt 应用在这两个端点成功读写的字节。一次准备运行的私有 cmd 未找到接收程序，随后为两组正式采样设置了同一套私有 PATH 和 PATHEXT。[工程包构建与来源](https://github.com/JavaZeroo/termforge/actions/runs/46869214424) · [二进制身份、完整往返字节与回收](data/r28-primary-device-attributes.json)
+
+两次启动均收到 `ESC[1t ESC[c ESC[?1004h ESC[?9001h`，Qt 在第一条命令之前没有写入字节。两次应用查询均完整出现在 Qt 读取的管道数据中。加入 DA1 的一组，Qt 仍只写入 `1b5b333b3752`，接收程序读回相同的六字节。WindTerm 2.7.0 两次直连 Telnet 对照多出 `CSI ?65;1;2;6;9;15;16;18;21;22;28;29c`。两个产品会话均自然退出 0，外层 Job 分别统计四个进程，活动数和强制终止数均为零。产品二进制绑定 `7e9af04`，源码复核到 `75ac08d` 的 DA1 分派、回复队列和固定 ConPTY 修订一致。应用设备属性声明仍待决定，本组未向 ConPTY 注入 DA1 答复。[原版字节](../../research/ui/fixtures/2026-11-27-device-queries.json) · [核心分派](../../experiments/core/terminal.hpp)
 
 ## 原 DLL 缩放的责任边界
 

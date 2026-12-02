@@ -1,0 +1,73 @@
+{
+  "source": "7e9af042836a36a3fa9ea5ff359a198dc5478d15",
+  "checked_against_main": "75ac08d9400601d62f1ff47c68eaaf29446920e0",
+  "package_build_run": 46869214424,
+  "verified_package_files_including_manifest": 61,
+  "fixed_conpty": "1.25.260930003-termforge.6",
+  "qt": "6.10.3",
+  "windows": "11 x64 10.0.26100.9711",
+  "sha256": {
+    "product-manifest.json": "be7f24c41ab4b82126ec9874b7dd68f995708059449d031ea8afe7e29c09caf2",
+    "termforge_qt_shell.exe": "93f68644d1296d190e7b088690a9140705e9d3d41c2e9bd97eab41f559c3d5a7",
+    "conpty-backend/conpty.dll": "9b0144f092895303d46e817b103e39a7d26ba98418dfb90b037c1955e907e2a6",
+    "conpty-backend/OpenConsole.exe": "69b4ef280792462cfa41d4931145cc056a8c0cc5d1782d8ee67b83cabb1cd079"
+  },
+  "child": {
+    "source_sha256": "1213c91ecc09b0a931cf5c6521997d19a9b874d16a825335ab22c4f08d793140",
+    "exe_sha256": "52a77f6cc27ec1a4c0be73cced8bd9ecd07e08f18d5d462b174a35e73e337cc1",
+    "output_api": "WriteFile",
+    "input_api": "ReadConsoleW",
+    "read_boundary": "inclusive final R of the CPR",
+    "input_mode": "ENABLE_VIRTUAL_TERMINAL_INPUT",
+    "code_page": 65001
+  },
+  "reference": {
+    "fixture": "research/ui/fixtures/2026-11-27-device-queries.json",
+    "sha256": "2a1e4f0c9ae93e5992db676995e35402b4aed6c439f5371417f5173ec506d0d9",
+    "direct_da1_reply_and_cpr_hex": "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b3239631b5b333b3752"
+  },
+  "sessions": [
+    {
+      "application_da1": false,
+      "conpty_creation_columns": 80,
+      "conpty_creation_rows": 24,
+      "startup_packet_hex": "1b5b31741b5b631b5b3f31303034681b5b3f3930303168",
+      "startup_qt_writes_hex": "",
+      "child_output_hex": "1b5b333b37481b5b366e",
+      "conpty_output_hex": "1b5b31741b5b631b5b3f31303034681b5b3f39303031681b5b3f376c1b5b3f37684d6963726f736f66742057696e646f7773205b56657273696f6e2031302e302e32363130302e393731315d0d0a286329204d6963726f736f667420436f72706f726174696f6e2e20416c6c207269676874732072657365727665642e0d0a0d0a54463e1b5b343b3448641b5b343b35481b5b343b354861686f737420626173651b5b343b3135481b5b343b3135480d0a1b5d303b433a5c57696e646f77735c73797374656d33325c636d642e657865202d206461686f73742020626173651b5c1b5b333b37481b5b366e1b5d303b433a5c57696e646f77735c73797374656d33325c636d642e6578651b5c0d0a54463e1b5b343b3448651b5b343b35481b5b343b3548781b5b343b36481b5b343b3648691b5b343b37481b5b343b3748741b5b343b38481b5b343b38480d0a1b5d303b433a5c57696e646f77735c73797374656d33325c636d642e657865202d20657869741b5c1b5d303b433a5c57696e646f77735c73797374656d33325c636d642e6578651b5c1b5b3f313030346c1b5b3f393030316c",
+      "child_output_offset_in_conpty_stream": 225,
+      "all_qt_writes_hex": "6461686f737420626173650d1b5b333b3752657869740d",
+      "qt_reply_hex": "1b5b333b3752",
+      "child_read_hex": "1b5b333b3752",
+      "application_da1_matches_windterm": null,
+      "application_exit_code": 0,
+      "job_after": {
+        "active": 0,
+        "total": 4,
+        "terminated": 0
+      },
+      "desktop_reclaimed": true
+    },
+    {
+      "application_da1": true,
+      "conpty_creation_columns": 80,
+      "conpty_creation_rows": 24,
+      "startup_packet_hex": "1b5b31741b5b631b5b3f31303034681b5b3f3930303168",
+      "startup_qt_writes_hex": "",
+      "child_output_hex": "1b5b333b37481b5b631b5b366e",
+      "conpty_output_hex": "1b5b31741b5b631b5b3f31303034681b5b3f39303031681b5b3f376c1b5b3f37684d6963726f736f66742057696e646f7773205b56657273696f6e2031302e302e32363130302e393731315d0d0a286329204d6963726f736f667420436f72706f726174696f6e2e20416c6c207269676874732072657365727665642e0d0a0d0a54463e1b5b343b3448641b5b343b35481b5b343b354861686f73742071756572791b5b343b3136481b5b343b3136480d0a1b5d303b433a5c57696e646f77735c73797374656d33325c636d642e657865202d206461686f7374202071756572791b5c1b5b333b37481b5b631b5b366e1b5d303b433a5c57696e646f77735c73797374656d33325c636d642e6578651b5c0d0a54463e1b5b343b3448651b5b343b35481b5b343b354878691b5b343b37481b5b343b3748741b5b343b38481b5b343b38480d0a1b5d303b433a5c57696e646f77735c73797374656d33325c636d642e657865202d20657869741b5c1b5d303b433a5c57696e646f77735c73797374656d33325c636d642e6578651b5c1b5b3f313030346c1b5b3f393030316c",
+      "child_output_offset_in_conpty_stream": 227,
+      "all_qt_writes_hex": "6461686f73742071756572790d1b5b333b3752657869740d",
+      "qt_reply_hex": "1b5b333b3752",
+      "child_read_hex": "1b5b333b3752",
+      "application_da1_matches_windterm": false,
+      "application_exit_code": 0,
+      "job_after": {
+        "active": 0,
+        "total": 4,
+        "terminated": 0
+      },
+      "desktop_reclaimed": true
+    }
+  ]
+}
