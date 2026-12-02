@@ -81,6 +81,8 @@ class TerminalWidget final : public QWidget {
     int display_cursor_column_ = 0;
     TextSelection selection_;
     std::optional<TextPosition> selection_anchor_;
+    std::optional<quint64> double_click_time_;
+    QPointF double_click_point_;
     QFrame* find_panel_ = nullptr;
     QLineEdit* find_query_ = nullptr;
     QLabel* find_status_ = nullptr;
@@ -124,6 +126,7 @@ class TerminalWidget final : public QWidget {
         cell_height_ = (std::max)(1, qCeil(metrics.height()) + 2);
     }
     void synchronize_grid() {
+        double_click_time_.reset();
         stop_selection_autoscroll();
         selecting_ = false;
         painted_page_.reset();
@@ -212,6 +215,7 @@ class TerminalWidget final : public QWidget {
             selection_anchor_.reset();
         }
         if (event->type() == QEvent::FocusOut || event->type() == QEvent::Hide) {
+            double_click_time_.reset();
             keyboard_.reset();
             // Losing focus ends any composition: the input context drops it, and
             // keeping a stale preview would draw text the session never receives.
@@ -451,7 +455,18 @@ class TerminalWidget final : public QWidget {
         extend_selection(edge);
         update();
     }
+    bool within_double_click_distance(QPointF point) const {
+        const QPointF delta = point - double_click_point_;
+        const int distance = QGuiApplication::styleHints()->mouseDoubleClickDistance();
+        return qAbs(delta.x()) <= distance && qAbs(delta.y()) <= distance;
+    }
+    void mouseDoubleClickEvent(QMouseEvent* event) override {
+        // Qt substitutes this event for the second press.
+        mousePressEvent(event);
+    }
     void mousePressEvent(QMouseEvent* event) override {
+        const auto double_click = double_click_time_;
+        double_click_time_.reset();
         if (event->button() != Qt::LeftButton || event->modifiers() != Qt::NoModifier || !preedit_.isEmpty()) {
             QWidget::mousePressEvent(event); return;
         }
@@ -461,10 +476,25 @@ class TerminalWidget final : public QWidget {
         selection_.clear();
         selection_anchor_ = selection_position(event->position(), false);
         selecting_ = selection_anchor_.has_value();
+        if (selecting_ && event->type() == QEvent::MouseButtonDblClick) {
+            double_click_time_ = event->timestamp();
+            double_click_point_ = event->position();
+        } else if (selecting_ && double_click && within_double_click_distance(event->position()) &&
+                   event->timestamp() - *double_click <= static_cast<quint64>(QApplication::doubleClickInterval())) {
+            const TextDocument document(model_.screen());
+            const auto row = document.index_of(selection_anchor_->line_id);
+            if (row && selection_.select_line(document, *row)) {
+                selection_anchor_.reset();
+                selecting_ = false;
+                update(); event->accept(); return;
+            }
+        }
         update();
         event->setAccepted(selection_anchor_.has_value());
     }
     void mouseMoveEvent(QMouseEvent* event) override {
+        if (double_click_time_ && !within_double_click_distance(event->position()))
+            double_click_time_.reset();
         if (!selection_anchor_ || !event->buttons().testFlag(Qt::LeftButton)) {
             QWidget::mouseMoveEvent(event); return;
         }
