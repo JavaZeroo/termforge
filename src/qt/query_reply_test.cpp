@@ -242,7 +242,7 @@ std::string native_style_grid(HANDLE output) {
     return result;
 }
 
-enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes, retained_emoji };
+enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes, gated_grid };
 
 int query_child(const std::filesystem::path& result, CursorTrace trace = CursorTrace::single_query,
                 bool wait_for_copy = false) {
@@ -271,7 +271,7 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
             while (std::getline(phases, line)) {
                 const auto phase = std::to_string(count);
                 const bool gated = trace == CursorTrace::saved_resize || trace == CursorTrace::content ||
-                                   trace == CursorTrace::style_grid || trace == CursorTrace::retained_emoji;
+                                   trace == CursorTrace::style_grid || trace == CursorTrace::gated_grid;
                 if (gated) {
                     const auto deadline = GetTickCount64() + child_reply_timeout_ms;
                     while (!std::filesystem::exists("release-" + phase) && GetTickCount64() < deadline) Sleep(2);
@@ -290,7 +290,7 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                 replies << hex(received) << std::endl;
                 require(bool(replies) && complete && !timed_out, "Cursor phase reply incomplete");
                 if (gated) {
-                    if (trace == CursorTrace::retained_emoji) {
+                    if (trace == CursorTrace::gated_grid) {
                         CONSOLE_SCREEN_BUFFER_INFO info{};
                         require(GetConsoleScreenBufferInfo(output, &info), "child console dimensions unavailable");
                         write_binary("size-" + phase, std::to_string(info.srWindow.Right - info.srWindow.Left + 1) +
@@ -746,6 +746,7 @@ void mouse_click(termforge::qt::TerminalWidget& terminal, QEvent::Type type, QPo
 }
 
 #include "retained_emoji_comparison.hpp"
+#include "wide_edit_comparison.hpp"
 
 void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
     termforge::qt::TerminalWidget terminal(model);
@@ -1198,7 +1199,8 @@ int main(int argc, char** argv) {
     if (argc == 2 && (std::string_view(argv[1]) == "--cursor-child" || std::string_view(argv[1]) == "--ris-child")) return query_child("replies.hex", CursorTrace::fixed_grid);
     if (argc == 2 && std::string_view(argv[1]) == "--query-writes-child") return query_child("replies.hex", CursorTrace::streamed_writes);
     if (argc == 2 && std::string_view(argv[1]) == "--live-copy-child") return query_child("replies.hex", CursorTrace::streamed_writes, true);
-    if (argc == 2 && std::string_view(argv[1]) == "--retained-emoji-child") return query_child("replies.hex", CursorTrace::retained_emoji);
+    if (argc == 2 && (std::string_view(argv[1]) == "--gated-grid-child" || std::string_view(argv[1]) == "--retained-emoji-child"))
+        return query_child("replies.hex", CursorTrace::gated_grid);
     if (argc == 2 && std::string_view(argv[1]) == "--saved-cursor-child") return query_child("replies.hex", CursorTrace::saved_resize);
     if (argc == 2 && std::string_view(argv[1]) == "--content-child") return query_child("replies.hex", CursorTrace::content);
     if (argc == 2 && std::string_view(argv[1]) == "--style-grid-child") return query_child("replies.hex", CursorTrace::style_grid);
@@ -1211,13 +1213,14 @@ int main(int argc, char** argv) {
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
     const bool native_glyphs = (argc == 3 || argc == 4) && std::string_view(argv[1]) == "--native-glyph-reference";
+    const bool wide_edits = argc == 3 && std::string_view(argv[1]) == "--wide-edit-reference";
     const bool retained_emoji = argc == 3 && std::string_view(argv[1]) == "--retained-emoji-reference";
     const bool long_marks = argc == 3 && std::string_view(argv[1]) == "--long-mark-reference";
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !retained_emoji && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--retained-emoji-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1245,6 +1248,7 @@ int main(int argc, char** argv) {
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
         if (native_glyphs) return compare_device_queries(exe, directory, argv[2], "native-glyphs",
                                                          argc == 4 ? argv[3] : nullptr);
+        if (wide_edits) return compare_wide_edits(exe, directory, argv[2]);
         if (retained_emoji) return compare_retained_emoji(exe, directory, argv[2]);
         if (words) return compare_device_queries(exe, directory, argv[2], "word-clicks");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
