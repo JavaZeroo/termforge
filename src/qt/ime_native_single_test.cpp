@@ -136,6 +136,7 @@ int main(int argc, char** argv) {
                 const auto capture = [&] {
                     return QJsonObject{{"profile", profile.snapshot()}, {"terminal_focus", page->terminal().hasFocus()},
                         {"native_c", keys.native}, {"widget_c", keys.widget},
+                        {"requested_font_points", page->terminal().font().pointSizeF()},
                         {"foreground", GetForegroundWindow() == reinterpret_cast<HWND>(window.winId())},
                         {"window_hwnd", QString::number(static_cast<qulonglong>(window.winId()), 16)},
                         {"cursor_in_window", rect(QGuiApplication::inputMethod()->cursorRectangle())},
