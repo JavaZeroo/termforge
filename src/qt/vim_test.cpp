@@ -120,6 +120,18 @@ void check_recorded_probes(const QString& path) {
     check_recorded_probe(local);
 }
 
+class ObservedSystemClipboard final : public ClipboardReader {
+    SystemClipboardReader reader_;
+public:
+    ClipboardRead read(quintptr owner) override {
+        std::cerr << "Vim hosted paste checkpoint=system-read-started\n";
+        auto result = reader_.read(owner);
+        std::cerr << "Vim hosted paste checkpoint=system-read-returned expected_text="
+                  << (result.status == ClipboardRead::Status::ok && result.text == u"\u4e2d-Z") << '\n';
+        return result;
+    }
+};
+
 QJsonObject scenario(const QString& source, bool clipboard_paste) {
     const auto checkpoint = [clipboard_paste](const char* phase) {
         if (clipboard_paste) std::cerr << "Vim hosted paste checkpoint=" << phase << '\n';
@@ -179,14 +191,36 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     QByteArray expected_file("TF_CANDIDATE_TUI");
     if (clipboard_paste) {
         require(model.bracketed_paste(), "Vim did not enable bracketed paste");
+        window.setClipboardReaderForTest(std::make_unique<ObservedSystemClipboard>());
         const auto result = SystemClipboardWriter(window).write(u"\u4e2d-Z");
         require(result.status == ClipboardWrite::Status::ok && IsClipboardFormatAvailable(CF_UNICODETEXT),
                 "could not publish the controlled Unicode clipboard");
         checkpoint("clipboard-published");
+        QTimer modal_check;
+        bool unexpected_dialog = false;
+        QObject::connect(&modal_check, &QTimer::timeout, &window, [&] {
+            if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+                unexpected_dialog = true;
+                checkpoint("unexpected-dialog");
+                dialog->reject();
+            }
+        });
+        modal_check.start(100);
         QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+        checkpoint("shortcut-dispatched");
         expected_file += "\xe4\xb8\xad-Z";
-        wait(model, [&] { return window.paste_notice() == "Pasted" &&
-            editor_grid(model, 80, 24, expected_file.toStdString(), true); }, "Vim did not insert the Unicode paste");
+        QString last_notice;
+        wait(model, [&] {
+            const auto notice = window.paste_notice();
+            if (notice != last_notice) {
+                std::cerr << "Vim hosted paste notice=" << notice.toStdString() << '\n';
+                last_notice = notice;
+            }
+            return unexpected_dialog || (notice == "Pasted" &&
+                editor_grid(model, 80, 24, expected_file.toStdString(), true));
+        }, "Vim did not insert the Unicode paste");
+        require(!unexpected_dialog, "single-line Vim paste unexpectedly opened a dialog");
+        checkpoint("pasted-grid-verified");
         check_painted(model, window);
         edited_input += "\x1b[200~\xe4\xb8\xad-Z\x1b[201~";
         require(input_bytes() == edited_input, "Vim paste did not use one complete bracketed UTF-8 frame");
