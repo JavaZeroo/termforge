@@ -616,6 +616,9 @@ if(TERMFORGE_BUILD_QT_SHELL)
     termforge_qt_test_target(qt_native_ime_single_test ime_native_single_test.cpp qt-native-ime-bin
       CHILD shell_input_client)
     target_link_libraries(qt_native_ime_single_test PRIVATE imm32 ole32 uuid)
+    termforge_qt_test_target(qt_native_ime_tabs_test ime_native_tabs_test.cpp qt-native-tabs-bin
+      CHILD shell_eight_session_client)
+    target_link_libraries(qt_native_ime_tabs_test PRIVATE imm32 ole32 uuid)
 
     termforge_qt_test_target(qt_unicode_render_test unicode_render_test.cpp qt-unicode-render-bin
       CHILD shell_unicode_echo_client)
