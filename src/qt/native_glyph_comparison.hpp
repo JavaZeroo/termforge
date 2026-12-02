@@ -1,0 +1,110 @@
+// Included by the fixed-ConPTY query test in its test-only namespace.
+// Read the shown terminal's own Windows client DC after Qt has painted it.
+// A cell's measured RGB values describe visible ink, not the identity of a font.
+QImage client_glyph_strip(HWND window, const QRect& area) {
+    const HDC source = GetDC(window);
+    require(source, "terminal client DC unavailable");
+    const auto release = qScopeGuard([&] { ReleaseDC(window, source); });
+    const HDC memory = CreateCompatibleDC(source);
+    require(memory, "terminal capture DC unavailable");
+    const auto delete_dc = qScopeGuard([&] { DeleteDC(memory); });
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = area.width();
+    info.bmiHeader.biHeight = -area.height();
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* pixels = nullptr;
+    const HBITMAP image = CreateDIBSection(memory, &info, DIB_RGB_COLORS, &pixels, nullptr, 0);
+    require(image, "terminal capture bitmap unavailable");
+    const auto delete_image = qScopeGuard([&] { DeleteObject(image); });
+    const HGDIOBJ previous = SelectObject(memory, image);
+    require(previous && previous != HGDI_ERROR, "terminal capture bitmap selection failed");
+    const auto restore = qScopeGuard([&] { SelectObject(memory, previous); });
+    require(BitBlt(memory, 0, 0, area.width(), area.height(), source, area.x(), area.y(), SRCCOPY)
+                && GdiFlush(), "terminal client raster unavailable");
+    return QImage(static_cast<const uchar*>(pixels), area.width(), area.height(),
+                  area.width() * 4, QImage::Format_RGB32).copy();
+}
+
+void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
+    require(qEnvironmentVariable("GITHUB_ACTIONS") == QStringLiteral("true") &&
+            QGuiApplication::platformName() == QStringLiteral("windows"),
+            "native glyph test requires the hosted Windows platform plugin");
+    termforge::qt::TerminalWidget terminal(model);
+    const int margin = terminal.content_margin();
+    const int width = terminal.cell_width(), height = terminal.cell_height();
+    terminal.resize(2 * margin + 91 * width, 3 * margin + 26 * height);
+    terminal.setWindowFlag(Qt::WindowStaysOnTopHint);
+    terminal.show();
+    require(QTest::qWaitForWindowExposed(&terminal, 3000), "terminal was not exposed");
+    terminal.refresh_session();
+    terminal.repaint();
+    QGuiApplication::sync();
+    const HWND window = reinterpret_cast<HWND>(terminal.winId());
+    DWORD owner = 0;
+    require(GetWindowThreadProcessId(window, &owner) && owner == GetCurrentProcessId() &&
+            IsWindowVisible(window), "glyph window is not owned and visible");
+    const auto dpr = terminal.devicePixelRatioF();
+    const auto px = [&](int dip) { return qRound(dip * dpr); };
+    const int first = samples.first().toObject().value("row").toInt() - 1;
+    const int last = samples.last().toObject().value("row").toInt() - 1;
+    require(first == 2 && last == 13, "unexpected native glyph row bounds");
+    const int left = px(margin), top = px(margin + first * height);
+    const QRect area(left, top, px(margin + 22 * width) - left, px(margin + (last + 1) * height) - top);
+    const auto image = client_glyph_strip(window, area);
+    require(!image.isNull(), "terminal client capture failed");
+    std::vector<QByteArray> fingerprints;
+    bool matches = true;
+    for (const auto item : samples) {
+        const auto sample = item.toObject();
+        const int row = sample.value("row").toInt() - 1;
+        const int end = sample.value("cursor_column").toInt() - 1;
+        const auto counts = sample.value("ink_pixels").toArray();
+        require(row == first + static_cast<int>(fingerprints.size()) &&
+                end >= 6 && end <= 10 && counts.size() == end - 5,
+                "invalid native reference cell bounds");
+        const int y = px(margin + row * height) - top;
+        const int bottom = px(margin + (row + 1) * height) - top;
+        const QRgb background = image.pixel(px(margin + 21 * width) - left, y);
+        QByteArray rgb;
+        QJsonArray measured;
+        for (int column = 4; column < 22; ++column) {
+            const int x = px(margin + column * width) - left;
+            const int right = px(margin + (column + 1) * width) - left;
+            int ink = 0;
+            for (int yy = y; yy < bottom; ++yy) {
+                for (int xx = x; xx < right; ++xx) {
+                    const auto pixel = image.pixel(xx, yy);
+                    if ((pixel & 0xffffff) != (background & 0xffffff)) ++ink;
+                    if (column >= 5 && column < end) {
+                        rgb.append(static_cast<char>(qRed(pixel)));
+                        rgb.append(static_cast<char>(qGreen(pixel)));
+                        rgb.append(static_cast<char>(qBlue(pixel)));
+                    }
+                }
+            }
+            if (column >= 5 && column < end) {
+                measured.append(ink);
+                matches &= (ink > 0) == (counts.at(column - 5).toInt(-1) > 0);
+            } else if (column == 4 || column == end || column == end + 1) {
+                matches &= ink > 0;  // '|', '|', 'Z' on the same reference row.
+            } else {
+                matches &= ink == 0;  // The reference ends immediately after Z.
+            }
+        }
+        fingerprints.push_back(QCryptographicHash::hash(rgb, QCryptographicHash::Sha256).toHex());
+        const QJsonObject observation{{"row", row + 1}, {"client_ink", measured},
+            {"rgb_sha256", QString::fromLatin1(fingerprints.back())}, {"dpi", static_cast<int>(GetDpiForWindow(window))},
+            {"cell_dip", QJsonArray{width, height}}, {"dpr", dpr}};
+        std::cerr << "native glyph " << QJsonDocument(observation).toJson(QJsonDocument::Compact).toStdString() << '\n';
+    }
+    // Original native pixels distinguish each of these equal-width controls.
+    // This rejects three identical missing-glyph boxes and indistinguishable faces.
+    const bool distinct = fingerprints.at(3) != fingerprints.at(4) &&
+                          fingerprints.at(4) != fingerprints.at(5) &&
+                          fingerprints.at(3) != fingerprints.at(5) &&
+                          fingerprints.at(6) != fingerprints.at(7);
+    require(matches, "native terminal differs from original blank / ink cells or delimiters");
+    require(distinct, "native terminal did not distinguish the CJK or emoji controls");
+}
