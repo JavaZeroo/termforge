@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from contextlib import ExitStack
@@ -179,7 +180,7 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window):
             "environment_isolated_and_retained": True}
 
 
-def start_on_desktop(stack, kernel, desktop, executable, args, home, env, *, hide_console=False):
+def start_on_desktop(stack, kernel, desktop, executable, args, home, env, *, hide_console=False, observation=None):
     create = win32(kernel, "CreateProcessW", w.BOOL, w.LPCWSTR, w.LPWSTR, c.c_void_p, c.c_void_p, w.BOOL,
                    w.DWORD, c.c_void_p, w.LPCWSTR, c.POINTER(StartupInfo), c.POINTER(ProcessInfo))
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -191,6 +192,8 @@ def start_on_desktop(stack, kernel, desktop, executable, args, home, env, *, hid
     command = c.create_unicode_buffer(subprocess.list2cmdline([str(executable), *args]))
     flags = 0x404 | (subprocess.CREATE_NO_WINDOW if hide_console else 0)
     job.check(create(str(executable), command, None, None, False, flags, env, str(home), c.byref(startup), c.byref(info)))
+    if observation is not None:
+        observation["pid"] = info.pid
     stack.callback(close, info.process)
     stack.callback(close, info.thread)
     try:
@@ -200,41 +203,77 @@ def start_on_desktop(stack, kernel, desktop, executable, args, home, env, *, hid
         wait(info.process, 3000)
         raise
     def clean_job():
-        if job.accounting()["active"]:
+        before = job.accounting()
+        if observation is not None:
+            observation["job_before_cleanup"] = before
+        after = before
+        if before["active"]:
             job.terminate()
-            if job.drain()["active"]:
-                raise RuntimeError("archive smoke left owned processes active")
+            after = job.drain()
+        if observation is not None:
+            observation["job_after_cleanup"] = after
+            code = w.DWORD()
+            job.check(win32(kernel, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))(info.process, c.byref(code)))
+            observation["exit_after_cleanup"] = code.value
+        if after["active"]:
+            raise RuntimeError("archive smoke left owned processes active")
     stack.callback(clean_job)
     if win32(kernel, "ResumeThread", w.DWORD, w.HANDLE)(info.thread) == 0xffffffff:
         raise c.WinError(c.get_last_error())
     return job, info
 
 
-def verify_failure_text(kernel, desktop, home, system, window, expected):
+def verify_failure_text(kernel, desktop, home, system, window, expected, observation):
     # Query the actual Qt accessibility provider from the same private desktop.
     # A separate Job keeps the observation process out of the product accounting.
     script = f"""
 $ErrorActionPreference = 'Stop'
+$clock = [Diagnostics.Stopwatch]::StartNew()
+$attempt = 0
+function Mark([string]$phase) {{
+    [IO.File]::AppendAllText('uia-observer.log', "$($clock.ElapsedMilliseconds) $attempt $phase`n")
+}}
+Mark 'script-entered'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Mark 'assemblies-loaded'
 $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]{int(window)})
+Mark 'window-element-returned'
 $match = [Windows.Automation.PropertyCondition]::new(
     [Windows.Automation.AutomationElement]::NameProperty, '{expected}')
 $deadline = [DateTime]::UtcNow.AddSeconds(5)
 do {{
+    $attempt++
+    Mark 'find-start'
     $element = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $match)
-    if ($element -and -not $element.Current.IsOffscreen) {{ exit 0 }}
+    if ($element) {{
+        Mark 'found'
+        if (-not $element.Current.IsOffscreen) {{ Mark 'visible-exit'; exit 0 }}
+        Mark 'offscreen'
+    }} else {{ Mark 'no-match' }}
     Start-Sleep -Milliseconds 100
 }} while ([DateTime]::UtcNow -lt $deadline)
+Mark 'search-expired'
 exit 2
 """
     args = ["-NoProfile", "-NonInteractive", "-EncodedCommand",
             base64.b64encode(script.encode("utf-16-le")).decode("ascii")]
     powershell = system / "WindowsPowerShell/v1.0/powershell.exe"
     with ExitStack() as stack:
-        job, info = start_on_desktop(stack, kernel, desktop, powershell, args, home, None, hide_console=True)
+        def read_checkpoints():
+            path = home / "uia-observer.log"
+            steps = path.read_text(encoding="utf-8-sig", errors="replace").splitlines() if path.is_file() else []
+            observation.update(checkpoints=len(steps), last_checkpoints=steps[-10:])
+        stack.callback(read_checkpoints)
+        job, info = start_on_desktop(stack, kernel, desktop, powershell, args, home, None, hide_console=True,
+                                     observation=observation)
         wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
-        if wait(info.process, 15000) != 0:
+        began = time.monotonic()
+        result = wait(info.process, 15000)
+        observation.update(wait_result=result, wait_ms=round((time.monotonic() - began) * 1000))
+        if result == 258:
             raise RuntimeError("startup accessibility observer timed out")
+        if result != 0:
+            raise c.WinError(c.get_last_error())
         code = w.DWORD()
         job.check(win32(kernel, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))(info.process, c.byref(code)))
         if code.value or job.drain()["active"]:
@@ -262,11 +301,18 @@ def launch(product, home, *, close_window=False, failure=None):
     with ExitStack() as stack:
         desktop = OwnedTestDesktop()
         cleanup = {}
+        product_observation = None
+        if failure:
+            product_observation, observer = {}, {}
+            trace = {"startup_failure": failure, "product": product_observation, "observer": observer,
+                     "desktop_cleanup": cleanup}
+            # Both owned Jobs and the private desktop finish their cleanup before this record is printed.
+            stack.callback(lambda: print(json.dumps(trace), file=sys.stderr, flush=True))
         def release_desktop():
             if not desktop.close(cleanup):
                 raise RuntimeError(f"owned desktop was not reclaimed: {cleanup}")
         stack.callback(release_desktop)
-        job, info = start_on_desktop(stack, kernel, desktop, entry, [], home, env)
+        job, info = start_on_desktop(stack, kernel, desktop, entry, [], home, env, observation=product_observation)
         if failure:
             font_failure = failure == "missing_font"
             title = "TermForge startup failed" if font_failure else "TermForge — local shells"
@@ -279,7 +325,8 @@ def launch(product, home, *, close_window=False, failure=None):
                 time.sleep(0.05)
             else:
                 raise RuntimeError(f"{failure}: expected visible window {title!r}")
-            verify_failure_text(kernel, desktop, home, system, window, expected)
+            trace.update(window_title=title, hwnd=int(window), expected=expected)
+            verify_failure_text(kernel, desktop, home, system, window, expected, observer)
             if job.accounting()["total"] != 1:
                 raise RuntimeError(f"{failure}: product created a descendant after startup failed")
             job.check(win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)(window, 0x0010, 0, 0))
