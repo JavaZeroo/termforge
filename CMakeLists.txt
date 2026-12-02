@@ -671,6 +671,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-emoji-modifiers-and-flags.json")
     termforge_qt_smoke(qt_word_clicks qt_query_reply_test 35 ARGS --word-click-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-pointer-words.json")
+    termforge_qt_smoke(qt_retained_emoji qt_query_reply_test 35 ARGS --retained-emoji-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-retained-emoji-history.json")
     termforge_qt_smoke(qt_default_colors qt_query_reply_test 35 ARGS --default-colors-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-osc-default-colors.json")
     termforge_qt_smoke(qt_focus_queries qt_query_reply_test 35 ARGS --focus-query-reference

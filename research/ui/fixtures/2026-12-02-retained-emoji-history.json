@@ -1,0 +1,115 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "matching_fresh_processes": 2,
+  "rows": [{"document_row": 2, "text": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z"}, {"document_row": 3, "text": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z"}, {"document_row": 4, "text": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z"}, {"document_row": 5, "text": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z"}],
+  "phases": [
+    {
+      "phase": 0,
+      "grid": [91, 25],
+      "sent_hex": "1b5b324a1b5b481b5b333b31485446307c6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617cf09f91a9e2808df09f92bb7c5a1b5b343b31485446317c6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617c31efb88fe283a37c5a1b5b353b31485446327c6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617cf09f87a8f09f87b37c5a1b5b363b31485446337c6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617cf09f918df09f8fbd7c5a1b5b32353b31484c3e1b5b366e",
+      "reply_hex": "1b5b32353b3352",
+      "scroll_top": 0,
+      "public_count": 25,
+      "nonempty": {"2": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "3": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "4": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "5": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "24": "L>"},
+      "api_line_selection": [
+        {"row": 2, "body": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z\n", "anchor": 2, "caret": 75},
+        {"row": 3, "body": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z\n", "anchor": 75, "caret": 144},
+        {"row": 4, "body": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z\n", "anchor": 144, "caret": 214},
+        {"row": 5, "body": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z\n", "anchor": 214, "caret": 284}
+      ],
+      "mouse_triple": [
+        {"row": 2, "rect": {"x": 155, "y": 36, "h": 18}, "selected": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "anchor": 2, "caret": 74},
+        {"row": 3, "rect": {"x": 155, "y": 54, "h": 18}, "selected": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "anchor": 75, "caret": 143},
+        {"row": 4, "rect": {"x": 155, "y": 72, "h": 18}, "selected": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "anchor": 144, "caret": 213},
+        {"row": 5, "rect": {"x": 155, "y": 90, "h": 18}, "selected": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "anchor": 214, "caret": 283}
+      ]
+    },
+    {
+      "phase": 1,
+      "grid": [91, 25],
+      "sent_hex": "0d0a0d0a0d0a0d0a0d0a0d0a0d0a0d0a4c4956451b5b366e",
+      "reply_hex": "1b5b32353b3552",
+      "scroll_top": 8,
+      "public_count": 33,
+      "nonempty": {"2": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "3": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "4": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "5": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "24": "L>", "32": "LIVE"},
+      "api_line_selection": [
+        {"row": 2, "body": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z\n", "anchor": 2, "caret": 75},
+        {"row": 3, "body": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z\n", "anchor": 75, "caret": 144},
+        {"row": 4, "body": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z\n", "anchor": 144, "caret": 214},
+        {"row": 5, "body": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z\n", "anchor": 214, "caret": 284}
+      ],
+      "mouse_triple": [
+        {"row": 2, "rect": {"x": 155, "y": 36, "h": 18}, "selected": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "anchor": 2, "caret": 74},
+        {"row": 3, "rect": {"x": 155, "y": 54, "h": 18}, "selected": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "anchor": 75, "caret": 143},
+        {"row": 4, "rect": {"x": 155, "y": 72, "h": 18}, "selected": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "anchor": 144, "caret": 213},
+        {"row": 5, "rect": {"x": 155, "y": 90, "h": 18}, "selected": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "anchor": 214, "caret": 283}
+      ]
+    },
+    {
+      "phase": 2,
+      "grid": [61, 25],
+      "sent_hex": "1b5b366e",
+      "reply_hex": "1b5b32353b3552",
+      "scroll_top": 12,
+      "public_count": 37,
+      "nonempty": {"2": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "3": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "4": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "5": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "24": "L>", "32": "LIVE"},
+      "api_line_selection": [
+        {"row": 2, "body": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩", "anchor": 2, "caret": 65},
+        {"row": 3, "body": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|", "anchor": 75, "caret": 142},
+        {"row": 4, "body": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨", "anchor": 144, "caret": 207},
+        {"row": 5, "body": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|", "anchor": 214, "caret": 273}
+      ],
+      "mouse_triple": [
+        {"row": 2, "rect": {"x": 155, "y": 36, "h": 18}, "selected": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "anchor": 2, "caret": 74},
+        {"row": 3, "rect": {"x": 155, "y": 72, "h": 18}, "selected": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "anchor": 75, "caret": 143},
+        {"row": 4, "rect": {"x": 155, "y": 108, "h": 18}, "selected": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "anchor": 144, "caret": 213},
+        {"row": 5, "rect": {"x": 155, "y": 144, "h": 18}, "selected": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "anchor": 214, "caret": 283}
+      ]
+    },
+    {
+      "phase": 3,
+      "grid": [91, 25],
+      "sent_hex": "1b5b366e",
+      "reply_hex": "1b5b32353b3552",
+      "scroll_top": 8,
+      "public_count": 33,
+      "nonempty": {"2": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "3": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "4": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "5": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "24": "L>", "32": "LIVE"},
+      "api_line_selection": [
+        {"row": 2, "body": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z\n", "anchor": 2, "caret": 75},
+        {"row": 3, "body": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z\n", "anchor": 75, "caret": 144},
+        {"row": 4, "body": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z\n", "anchor": 144, "caret": 214},
+        {"row": 5, "body": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z\n", "anchor": 214, "caret": 284}
+      ],
+      "mouse_triple": [
+        {"row": 2, "rect": {"x": 155, "y": 36, "h": 18}, "selected": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "anchor": 2, "caret": 74},
+        {"row": 3, "rect": {"x": 155, "y": 54, "h": 18}, "selected": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "anchor": 75, "caret": 143},
+        {"row": 4, "rect": {"x": 155, "y": 72, "h": 18}, "selected": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "anchor": 144, "caret": 213},
+        {"row": 5, "rect": {"x": 155, "y": 90, "h": 18}, "selected": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "anchor": 214, "caret": 283}
+      ]
+    },
+    {
+      "phase": 4,
+      "grid": [91, 25],
+      "sent_hex": "211b5b366e",
+      "reply_hex": "1b5b32353b3652",
+      "scroll_top": 8,
+      "public_count": 33,
+      "nonempty": {"2": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "3": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "4": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "5": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "24": "L>", "32": "LIVE!"},
+      "api_line_selection": [
+        {"row": 2, "body": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z\n", "anchor": 2, "caret": 75},
+        {"row": 3, "body": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z\n", "anchor": 75, "caret": 144},
+        {"row": 4, "body": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z\n", "anchor": 144, "caret": 214},
+        {"row": 5, "body": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z\n", "anchor": 214, "caret": 284}
+      ],
+      "mouse_triple": [
+        {"row": 2, "rect": {"x": 155, "y": 36, "h": 18}, "selected": "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👩‍💻|Z", "anchor": 2, "caret": 74},
+        {"row": 3, "rect": {"x": 155, "y": 54, "h": 18}, "selected": "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z", "anchor": 75, "caret": 143},
+        {"row": 4, "rect": {"x": 155, "y": 72, "h": 18}, "selected": "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|🇨🇳|Z", "anchor": 144, "caret": 213},
+        {"row": 5, "rect": {"x": 155, "y": 90, "h": 18}, "selected": "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|👍🏽|Z", "anchor": 214, "caret": 283}
+      ]
+    }
+  ]
+}
