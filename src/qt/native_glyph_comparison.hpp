@@ -27,7 +27,7 @@ QImage client_glyph_strip(HWND window, const QRect& area) {
                   area.width() * 4, QImage::Format_RGB32).copy();
 }
 
-void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
+void compare_native_glyphs(SessionModel& model, const QJsonArray& samples, const QJsonArray& distinct_rows) {
     require(QGuiApplication::platformName() == QStringLiteral("windows"),
             "native glyph test requires the Windows platform plugin");
     termforge::qt::TerminalWidget terminal(model);
@@ -68,25 +68,27 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
         const int bottom = px(margin + (row + 1) * height) - top;
         const QRgb background = image.pixel(px(margin + 21 * width) - left, y);
         QByteArray rgb;
-        QJsonArray measured, shaped;
+        QJsonArray measured, shaped, delimiters;
         const auto& line = model.screen().visible_lines().at(row);
         for (int column = 4; column < 22; ++column) {
             const int x = px(margin + column * width) - left;
             const int right = px(margin + (column + 1) * width) - left;
             int ink = 0;
+            QByteArray tile;
             for (int yy = y; yy < bottom; ++yy) {
                 for (int xx = x; xx < right; ++xx) {
                     const auto pixel = image.pixel(xx, yy);
                     if ((pixel & 0xffffff) != (background & 0xffffff)) ++ink;
-                    if (column >= 5 && column < end) {
-                        rgb.append(static_cast<char>(qRed(pixel)));
-                        rgb.append(static_cast<char>(qGreen(pixel)));
-                        rgb.append(static_cast<char>(qBlue(pixel)));
+                    if (column <= end + 1) {
+                        tile.append(static_cast<char>(qRed(pixel)));
+                        tile.append(static_cast<char>(qGreen(pixel)));
+                        tile.append(static_cast<char>(qBlue(pixel)));
                     }
                 }
             }
             if (column >= 5 && column < end) {
                 measured.append(ink);
+                rgb += tile;
                 matches &= (ink > 0) == (counts.at(column - 5).toInt(-1) > 0);
                 const auto& cell = line[column];
                 if (cell.width) {
@@ -101,23 +103,27 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
                 }
             } else if (column == 4 || column == end || column == end + 1) {
                 matches &= ink > 0;  // '|', '|', 'Z' on the same reference row.
+                delimiters.append(QJsonObject{{"column", column}, {"ink", ink},
+                    {"rgb_sha256", QString::fromLatin1(QCryptographicHash::hash(tile, QCryptographicHash::Sha256).toHex())}});
             } else {
                 matches &= ink == 0;  // The reference ends immediately after Z.
             }
         }
         fingerprints.push_back(QCryptographicHash::hash(rgb, QCryptographicHash::Sha256).toHex());
         const QJsonObject observation{{"row", row + 1}, {"client_ink", measured}, {"parallel_layout", shaped},
+            {"delimiters", delimiters},
             {"rgb_sha256", QString::fromLatin1(fingerprints.back())}, {"dpi", static_cast<int>(GetDpiForWindow(window))},
             {"cell_dip", QJsonArray{width, height}}, {"dpr", dpr}};
         std::cerr << "native glyph " << QJsonDocument(observation).toJson(QJsonDocument::Compact).toStdString() << '\n';
     }
-    // Original native pixels distinguish each of these equal-width controls.
-    // This rejects three identical missing-glyph boxes and indistinguishable faces.
-    const bool distinct = fingerprints.at(3) != fingerprints.at(4) &&
-                          fingerprints.at(4) != fingerprints.at(5) &&
-                          fingerprints.at(3) != fingerprints.at(5) &&
-                          fingerprints.at(6) != fingerprints.at(7);
+    for (const auto entry : distinct_rows) {
+        const auto pair = entry.toArray();
+        require(pair.size() == 2, "invalid distinct glyph reference pair");
+        const auto a = pair.at(0).toInt(-1) - first - 1, b = pair.at(1).toInt(-1) - first - 1;
+        require(a >= 0 && b >= 0 && a < samples.size() && b < samples.size(),
+                "bad reference glyph comparison rows");
+        require(fingerprints.at(a) != fingerprints.at(b), "two distinct reference glyphs have identical pixels");
+    }
     require(matches, "native terminal differs from original blank / ink cells or delimiters");
-    require(distinct, "native terminal did not distinguish the CJK or emoji controls");
     require(glyphs_available, "same-configuration text layout reports missing visible glyphs");
 }
