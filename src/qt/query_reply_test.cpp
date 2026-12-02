@@ -933,8 +933,9 @@ void compare_word_mouse(SessionModel& model, const QJsonObject& reference) {
 }
 
 int compare_device_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
-                           const std::filesystem::path& reference, std::string_view scenario) {
-    const auto record = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
+                           const std::filesystem::path& reference, std::string_view scenario, const char* frame = nullptr) {
+    const auto root = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
+    const auto record = frame ? root.value(frame).toObject() : root;
     const auto queries = record.value("queries").toObject();
     std::string sources, expected_lines, expected_input;
     std::vector<std::string> requests;
@@ -1046,7 +1047,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     }
     if (unicode) compare_unicode_mouse(model, record);
     if (words) compare_word_mouse(model, record);
-    if (native_glyphs) compare_native_glyphs(model, samples);
+    if (native_glyphs) compare_native_glyphs(model, samples, record.value("distinct_rgb_rows").toArray());
     const auto received = read_binary(directory / "replies.hex");
     require(received == expected_lines, "child received unexpected device replies");
     const auto device_input = termforge::qt::tui_test::input_bytes();
@@ -1092,7 +1093,7 @@ int main(int argc, char** argv) {
     const bool status = argc == 3 && std::string_view(argv[1]) == "--device-status-reference";
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
-    const bool native_glyphs = argc == 3 && std::string_view(argv[1]) == "--native-glyph-reference";
+    const bool native_glyphs = (argc == 3 || argc == 4) && std::string_view(argv[1]) == "--native-glyph-reference";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
     if (argc != 1 && !focus_query && !focus && !words && !unicode && !native_glyphs && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
@@ -1120,7 +1121,8 @@ int main(int argc, char** argv) {
         if (focus_query) return compare_focus_queries(exe, directory, argv[2]);
         if (focus) return compare_focus(exe, directory, argv[2]);
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
-        if (native_glyphs) return compare_device_queries(exe, directory, argv[2], "native-glyphs");
+        if (native_glyphs) return compare_device_queries(exe, directory, argv[2], "native-glyphs",
+                                                         argc == 4 ? argv[3] : nullptr);
         if (words) return compare_device_queries(exe, directory, argv[2], "word-clicks");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
         if (secondary) return compare_device_queries(exe, directory, argv[2], "secondary-device-attributes");
