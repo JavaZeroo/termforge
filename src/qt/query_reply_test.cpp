@@ -977,7 +977,9 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     const bool unicode = scenario == "unicode-cells", words = scenario == "word-clicks";
     const bool native_glyphs = scenario == "native-glyphs";
     const bool long_marks = scenario == "long-marks";
-    const auto samples = long_marks ? long_mark_samples(record) : record.value("samples").toArray();
+    QJsonArray samples;
+    if (long_marks) samples = long_mark_samples(record);
+    else if (!words) samples = record.value("samples").toArray();
     if (words) {
         const auto rows = record.value("api_rows").toArray();
         require(rows.size() == 12, "word reference lines missing");
