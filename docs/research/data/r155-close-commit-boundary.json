@@ -1,0 +1,1840 @@
+{
+  "schema": "termforge-r155-close-commit-boundary-v1",
+  "environment": {
+    "os": "Windows 11 26300 x64",
+    "qt": "6.10.3",
+    "qpa": "windows",
+    "physical_primary": [
+      1024,
+      768
+    ],
+    "primary_dpi": 96,
+    "second_active_dpi": 120,
+    "fixed_ime": "Microsoft Pinyin (0804), native mode",
+    "checks": "foreground, focused GUI thread and active provider sampled before every composition"
+  },
+  "build": {
+    "source": "f4060b65bed19972875d3e6b60b441b29b1c9b9a",
+    "tree": "277d46b0ff49de205e0fe84637b693a07cfaf327",
+    "run": 46860065046,
+    "job": 143386692538,
+    "artifact": 15594835367,
+    "zip_sha256": "1be0e95e8819f0e02820d1f53b22174a98caf2e911b66a3bd771a3cebb3bab1f",
+    "runtime_sha256": {
+      "concrt140.dll": "54716f0738af891f283d213b5c8d11b25896bb8ee3097d301eae718560cf974e",
+      "icuuc.dll": "59d134ddc15ae0594f0a328979f8201662fc82634ddb7c537b156e7cf871f5eb",
+      "msvcp140_1.dll": "206c931bf90fdad8816de3b5e2ef80b2bcaa9406c89ecc05fe6fddffe251e982",
+      "msvcp140_2.dll": "d50d7883f20d1dc6191768d3746f52dd9cac89c346ffaed5be1f110c2f34a838",
+      "msvcp140_atomic_wait.dll": "3d0cbfaa1bf3eecf5a3f4491d2960ee803cb994f30292c6adc4a07c498f60e2b",
+      "msvcp140_codecvt_ids.dll": "8a65c7596ef2e6938731f5a1058e7e40145b6d97967cc649231a076b9a608d78",
+      "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+      "qt_native_ime_tabs_test.exe": "f38f6b448aa4c0da30f925c15b4bbdc0ad5c892fc191a50cf0b3249973acd9df",
+      "Qt6Core.dll": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+      "Qt6Gui.dll": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+      "Qt6Network.dll": "203f8ddf83c015ce56752ebe7a1986472be7dbb95c20e13ac8e1d741d9ac93d1",
+      "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+      "shell_eight_session_client.exe": "3b809bb2b08e800d86f01b6465b5a53feaf0cda528ef158d04e08474883c85b1",
+      "vccorlib140.dll": "09f93d5ff96ae09767f3e1af3cdd43a5a58f2598654fc63089429bb6f9f4737f",
+      "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+      "vcruntime140_threads.dll": "40f39e8cee5f5a531b4010e18b807e8fe265b908dc58f959ecb7ebc6ea6cb11a",
+      "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+      "assets/fonts/RobotoMono-Regular.ttf": "af0bff7599c3df3831755c16e39b3c496df74b8c8d8a1161b14dc8461be17cb4",
+      "conpty-backend/conpty.dll": "7e730da2129815cd403ffd38ebca06ced63afaeafe9efbe16a953902c09d116d",
+      "conpty-backend/OpenConsole.exe": "fec7af9cd44fbaf657fb47d62ce66b2f23cf257a102f9718362c101b21087de9",
+      "generic/qtuiotouchplugin.dll": "69498d05870aa583c31159f9350e3d8a598b895f6525de7b6fa382395ad27b9d",
+      "imageformats/qgif.dll": "ded464ef782f41862f391bc5b21c54d58f6aee670fc9f10a2d909ae5b0ba09a7",
+      "imageformats/qico.dll": "0c2abdf95d778bfed9863b8be817dc6cffe2dacdd1a85b2117b4b4ccb1a08e66",
+      "imageformats/qjpeg.dll": "cd965015cce4638361d7bc01193d92a041a227d46d0759ec25d2a1a8608a6b40",
+      "networkinformation/qnetworklistmanager.dll": "4bc26d5b613c507634fd10f07fe031fcbd4f02157d23b9eb1407de4dd6da8278",
+      "platforms/qoffscreen.dll": "a35f87f597b91121cfc0ef39dcb0a5e7ad2876850fbfaf6377edf80eaa067bfd",
+      "platforms/qwindows.dll": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36",
+      "styles/qmodernwindowsstyle.dll": "c279e7a97b21fcd7acdfde88cacb8baa119f563282e09c241acb3edee2bc9bbf",
+      "tls/qcertonlybackend.dll": "99d00b37bb2835c539366e4018a58e0ddad21e1c648a3f44f56335a0c1d34765",
+      "tls/qschannelbackend.dll": "b7035c3689b93f55b48112c3e85cf4b8550fefde3f7a044df2784c29330e6940"
+    }
+  },
+  "retained_partial_before": {
+    "source": "7fde89e5bb5744112f78a424495998faa244c74c",
+    "driver_sha256": "4e7c7990d1d880585c28a84a23cdb7e1ab9681dae3f74622075e7e4bf3a13782",
+    "reason": "observer saw an empty request while the controller was writing its control file; changed to atomic publication using a new name",
+    "earlier_C_product_ime_handler": [
+      {
+        "kind": "cancel",
+        "utf8": ""
+      },
+      {
+        "kind": "commit",
+        "utf8": "6e692768616f"
+      }
+    ],
+    "earlier_C_child_hex": "",
+    "cleanup": {
+      "outer_exit": 1,
+      "outer_verified": true,
+      "root_exit": 1,
+      "root_forced": false,
+      "active_after": 0
+    }
+  },
+  "fixed_expected_utf8_A_through_H": [
+    "6e692768616f",
+    "e4bda0e5a5bd",
+    "",
+    "e4bda0e5a5bd",
+    "e4bda0e5a5bd",
+    "e4bda0e5a5bd",
+    "e4bda0e5a5bd",
+    ""
+  ],
+  "rounds": [
+    {
+      "source": "7fde89e5bb5744112f78a424495998faa244c74c",
+      "driver_sha256": "8d2c6b0a70d0c070e5a246b53cda284c2b15953154649eafb8c611fb8e5487f8",
+      "status": "failed",
+      "error": "Receiver or cleanup contract differs at target 2",
+      "samples": [
+        {
+          "phase": "A-to-B-switch",
+          "focused": "B",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "hide",
+              "target": "A"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "A"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 1,
+              "target": "A"
+            },
+            {
+              "kind": "show",
+              "target": "B"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "commit",
+              "utf8": "6e692768616f"
+            }
+          ]
+        },
+        {
+          "phase": "B-close-press",
+          "focused": "B",
+          "candidate_rects": [
+            "102,171,763,243"
+          ],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "B-release-away",
+          "focused": "B",
+          "candidate_rects": [
+            "102,171,763,243"
+          ],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "B-space-after-aborted-close",
+          "focused": "B",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "C-closed",
+          "focused": "D",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "show",
+              "target": "D"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "C"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "C"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "D"
+            },
+            {
+              "kind": "hide",
+              "target": "C"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "6e692768616f"
+            }
+          ]
+        },
+        {
+          "phase": "3-space-then-immediate-close",
+          "focused": "E",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "D"
+            },
+            {
+              "kind": "show",
+              "target": "E"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "D"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "E"
+            },
+            {
+              "kind": "hide",
+              "target": "D"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "4-space-then-immediate-close",
+          "focused": "F",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "E"
+            },
+            {
+              "kind": "show",
+              "target": "F"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "E"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "F"
+            },
+            {
+              "kind": "hide",
+              "target": "E"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "5-space-then-immediate-close",
+          "focused": "G",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "F"
+            },
+            {
+              "kind": "show",
+              "target": "G"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "F"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "G"
+            },
+            {
+              "kind": "hide",
+              "target": "F"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "G-first-explicit",
+          "focused": "G",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "G"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "G-close-second-composition",
+          "focused": "H",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "show",
+              "target": "H"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "G"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "G"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "H"
+            },
+            {
+              "kind": "hide",
+              "target": "G"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "6e692768616f"
+            }
+          ]
+        }
+      ],
+      "window_close": {
+        "verified_hit": "HTCLOSE",
+        "physical": [
+          917,
+          68
+        ],
+        "qt_events": [
+          {
+            "kind": "focus-out",
+            "reason": 3,
+            "target": "H"
+          },
+          {
+            "commit": "6e6968616f",
+            "kind": "ime",
+            "preedit": "",
+            "target": "H"
+          },
+          {
+            "kind": "hide",
+            "target": "H"
+          }
+        ],
+        "product_ime_handler": [
+          {
+            "kind": "commit",
+            "utf8": "6e6968616f"
+          }
+        ]
+      },
+      "children": [
+        {
+          "target": "A",
+          "utf8": "6e692768616f",
+          "sha256": "b4b0ca511a7086a3d154abb899365107c5abbc1c6ac4a771c690c3902cf24e9d",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "B",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "C",
+          "utf8": "6e692768616f",
+          "sha256": "b4b0ca511a7086a3d154abb899365107c5abbc1c6ac4a771c690c3902cf24e9d",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "D",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "E",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "F",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "G",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "H",
+          "utf8": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "code": 91,
+          "eof": true,
+          "error": "Terminal input is unavailable",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        }
+      ],
+      "cleanup": {
+        "outer_exit": 1,
+        "outer_verified": true,
+        "root_exit": 0,
+        "root_forced": false,
+        "active_after": 0
+      }
+    },
+    {
+      "source": "f4060b65bed19972875d3e6b60b441b29b1c9b9a",
+      "driver_sha256": "545c4292c8f45738e412c30dd004e57dcc0861f4c68ad74daf75aa641a2c531e",
+      "status": "measured",
+      "error": null,
+      "samples": [
+        {
+          "phase": "A-to-B-switch",
+          "focused": "B",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "hide",
+              "target": "A"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "A"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 1,
+              "target": "A"
+            },
+            {
+              "kind": "show",
+              "target": "B"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "commit",
+              "utf8": "6e692768616f"
+            }
+          ]
+        },
+        {
+          "phase": "B-close-press",
+          "focused": "B",
+          "candidate_rects": [
+            "102,171,763,243"
+          ],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-press",
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "B-release-away",
+          "focused": "B",
+          "candidate_rects": [
+            "102,171,763,243"
+          ],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-release",
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "B-space-after-aborted-close",
+          "focused": "B",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "C-closed",
+          "focused": "D",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-press",
+              "target": "C"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "C"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "C"
+            },
+            {
+              "kind": "show",
+              "target": "D"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "C"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "D"
+            },
+            {
+              "kind": "hide",
+              "target": "C"
+            },
+            {
+              "former_index": 2,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "3-space-then-immediate-close",
+          "focused": "E",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "D"
+            },
+            {
+              "kind": "close-button-press",
+              "target": "D"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "D"
+            },
+            {
+              "kind": "show",
+              "target": "E"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "D"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "E"
+            },
+            {
+              "kind": "hide",
+              "target": "D"
+            },
+            {
+              "former_index": 2,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "4-space-then-immediate-close",
+          "focused": "F",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "E"
+            },
+            {
+              "kind": "close-button-press",
+              "target": "E"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "E"
+            },
+            {
+              "kind": "show",
+              "target": "F"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "E"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "F"
+            },
+            {
+              "kind": "hide",
+              "target": "E"
+            },
+            {
+              "former_index": 2,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "5-space-then-immediate-close",
+          "focused": "G",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "F"
+            },
+            {
+              "kind": "close-button-press",
+              "target": "F"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "F"
+            },
+            {
+              "kind": "show",
+              "target": "G"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "F"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "G"
+            },
+            {
+              "kind": "hide",
+              "target": "F"
+            },
+            {
+              "former_index": 2,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "G-first-explicit",
+          "focused": "G",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "G"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "G-close-second-composition",
+          "focused": "H",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-press",
+              "target": "G"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "G"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "G"
+            },
+            {
+              "kind": "show",
+              "target": "H"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "G"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "H"
+            },
+            {
+              "kind": "hide",
+              "target": "G"
+            },
+            {
+              "former_index": 2,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": []
+        }
+      ],
+      "window_close": {
+        "verified_hit": "HTCLOSE",
+        "physical": [
+          917,
+          68
+        ],
+        "qt_events": [
+          {
+            "commit": "6e692768616f",
+            "kind": "ime",
+            "preedit": "",
+            "target": "H"
+          },
+          {
+            "kind": "focus-out",
+            "reason": 3,
+            "target": "H"
+          },
+          {
+            "kind": "hide",
+            "target": "H"
+          }
+        ],
+        "product_ime_handler": []
+      },
+      "children": [
+        {
+          "target": "A",
+          "utf8": "6e692768616f",
+          "sha256": "b4b0ca511a7086a3d154abb899365107c5abbc1c6ac4a771c690c3902cf24e9d",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "B",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "C",
+          "utf8": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "D",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "E",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "F",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "G",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "H",
+          "utf8": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        }
+      ],
+      "cleanup": {
+        "outer_exit": 0,
+        "outer_verified": true,
+        "root_exit": 0,
+        "root_forced": false,
+        "active_after": 0
+      }
+    },
+    {
+      "source": "f4060b65bed19972875d3e6b60b441b29b1c9b9a",
+      "driver_sha256": "2cbcc068e6c8bd85a7b21db80e5f82302f744917be6655d20902d1ab4a4a10ae",
+      "status": "measured",
+      "error": null,
+      "samples": [
+        {
+          "phase": "A-to-B-switch",
+          "focused": "B",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "hide",
+              "target": "A"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "A"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 1,
+              "target": "A"
+            },
+            {
+              "kind": "show",
+              "target": "B"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "commit",
+              "utf8": "6e692768616f"
+            }
+          ]
+        },
+        {
+          "phase": "B-close-press",
+          "focused": "B",
+          "candidate_rects": [
+            "102,171,763,243"
+          ],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-press",
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "B-release-away",
+          "focused": "B",
+          "candidate_rects": [
+            "102,171,763,243"
+          ],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-release",
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "close-background-A-during-B-preedit",
+          "focused": "B",
+          "candidate_rects": [
+            "102,171,763,243"
+          ],
+          "utf8_by_target": [
+            "6e692768616f",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-press",
+              "target": "A"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "A"
+            },
+            {
+              "former_index": 0,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "B-space-after-aborted-close",
+          "focused": "B",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "B"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "C-closed",
+          "focused": "D",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-press",
+              "target": "C"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "C"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "C"
+            },
+            {
+              "kind": "show",
+              "target": "D"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "C"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "D"
+            },
+            {
+              "kind": "hide",
+              "target": "C"
+            },
+            {
+              "former_index": 1,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": []
+        },
+        {
+          "phase": "3-space-then-immediate-close",
+          "focused": "E",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "D"
+            },
+            {
+              "kind": "close-button-press",
+              "target": "D"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "D"
+            },
+            {
+              "kind": "show",
+              "target": "E"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "D"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "E"
+            },
+            {
+              "kind": "hide",
+              "target": "D"
+            },
+            {
+              "former_index": 1,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "4-space-then-immediate-close",
+          "focused": "F",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "E"
+            },
+            {
+              "kind": "close-button-press",
+              "target": "E"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "E"
+            },
+            {
+              "kind": "show",
+              "target": "F"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "E"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "F"
+            },
+            {
+              "kind": "hide",
+              "target": "E"
+            },
+            {
+              "former_index": 1,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "5-space-then-immediate-close",
+          "focused": "G",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "F"
+            },
+            {
+              "kind": "close-button-press",
+              "target": "F"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "F"
+            },
+            {
+              "kind": "show",
+              "target": "G"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "F"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "G"
+            },
+            {
+              "kind": "hide",
+              "target": "F"
+            },
+            {
+              "former_index": 1,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "G-first-explicit",
+          "focused": "G",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            ""
+          ],
+          "qt_events": [
+            {
+              "commit": "e4bda0e5a5bd",
+              "kind": "ime",
+              "preedit": "",
+              "target": "G"
+            }
+          ],
+          "product_ime_handler": [
+            {
+              "kind": "cancel",
+              "utf8": ""
+            },
+            {
+              "kind": "commit",
+              "utf8": "e4bda0e5a5bd"
+            }
+          ]
+        },
+        {
+          "phase": "G-close-second-composition",
+          "focused": "H",
+          "candidate_rects": [],
+          "utf8_by_target": [
+            "6e692768616f",
+            "e4bda0e5a5bd",
+            "",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            "e4bda0e5a5bd",
+            ""
+          ],
+          "qt_events": [
+            {
+              "kind": "close-button-press",
+              "target": "G"
+            },
+            {
+              "kind": "close-button-release",
+              "target": "G"
+            },
+            {
+              "commit": "6e692768616f",
+              "kind": "ime",
+              "preedit": "",
+              "target": "G"
+            },
+            {
+              "kind": "show",
+              "target": "H"
+            },
+            {
+              "kind": "focus-out",
+              "reason": 7,
+              "target": "G"
+            },
+            {
+              "kind": "focus-in",
+              "reason": 7,
+              "target": "H"
+            },
+            {
+              "kind": "hide",
+              "target": "G"
+            },
+            {
+              "former_index": 1,
+              "kind": "tab-close-handler-returned"
+            }
+          ],
+          "product_ime_handler": []
+        }
+      ],
+      "window_close": {
+        "verified_hit": "HTCLOSE",
+        "physical": [
+          917,
+          68
+        ],
+        "qt_events": [
+          {
+            "commit": "6e692768616f",
+            "kind": "ime",
+            "preedit": "",
+            "target": "H"
+          },
+          {
+            "kind": "focus-out",
+            "reason": 3,
+            "target": "H"
+          },
+          {
+            "kind": "hide",
+            "target": "H"
+          }
+        ],
+        "product_ime_handler": []
+      },
+      "children": [
+        {
+          "target": "A",
+          "utf8": "6e692768616f",
+          "sha256": "b4b0ca511a7086a3d154abb899365107c5abbc1c6ac4a771c690c3902cf24e9d",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "B",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "C",
+          "utf8": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "D",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "E",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "F",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "G",
+          "utf8": "e4bda0e5a5bd",
+          "sha256": "670d9743542cae3ea7ebe36af56bd53648b0a1126162e78d81a32934a711302e",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        },
+        {
+          "target": "H",
+          "utf8": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "code": 91,
+          "eof": true,
+          "error": "",
+          "job_verified": true,
+          "natural": false,
+          "remaining": 0
+        }
+      ],
+      "cleanup": {
+        "outer_exit": 0,
+        "outer_verified": true,
+        "root_exit": 0,
+        "root_forced": false,
+        "active_after": 0
+      }
+    }
+  ]
+}
