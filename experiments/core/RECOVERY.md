@@ -38,7 +38,7 @@ const auto& diagnostics = parser.diagnostics();
 
 Recovery 不保存字符串正文；ESC/CSI 只保存状态、计数和最多 16 个整数参数，UTF-8 最多 4 字节。CSI 数值上限 99,999；计数超过 32 字节则进入丢弃。ESC intermediate 即使超长也继续消费到 final。字符串超过 4,096 字节只计一次超长事件，仍继续直接丢弃，不分配正文缓存。ESC 引导符之间的 C0 不妨碍识别后续 `[`/字符串引导符；它们仍计入诊断长度。
 
-`RecoveryDiagnostics` 的事件计数为饱和 `uint64_t`，不随输入长度分配；`max_sequence_bytes` 饱和在当前类别上限加一，最大 4,097，它不是总消费字节数。`max_parameters <= 16`、`max_utf8_bytes <= 4`。`buffered_input_bytes()` 是当前参数整数与 UTF-8 内容的逻辑字节数，不是 STL 容量或进程内存。容器最多存 16 个整数和 4 个字符，容量不会随后续恶意输入持续增长。屏幕/历史仍由已有尺寸上限和每格 16 个组合标记约束。
+`RecoveryDiagnostics` 的事件计数为饱和 `uint64_t`，不随输入长度分配；`max_sequence_bytes` 饱和在当前类别上限加一，最大 4,097，它不是总消费字节数。`max_parameters <= 16`、`max_utf8_bytes <= 4`。`buffered_input_bytes()` 是当前参数整数与 UTF-8 内容的逻辑字节数，不是 STL 容量或进程内存。容器最多存 16 个整数和 4 个字符，容量不会随后续恶意输入持续增长。屏幕和历史沿用各自的尺寸与行数上限。每格可独立附着 16 个标记，同一源行的所有格另共享 4080 个名额。超出额度的标记按原文续排，每产生一片增加一次屏幕诊断计数。
 
 `ignored_sequences` 计开始丢弃的控制序列，`ignored_controls` 计 ground/ESC/CSI 中忽略的单字节控制；`malformed_utf8` 计 U+FFFD 替换的非法 UTF-8 子段；`replaced_scalars` 计有效但无法布局的标量。取消、重同步、截断和超长分别计数，可能与已开始丢弃的序列重叠，不能把所有计数相加当作错误数量。
 
