@@ -162,8 +162,11 @@ void menu_paste(TerminalWidget& terminal) {
         auto* popup = qobject_cast<QMenu*>(QApplication::activePopupWidget());
         require(popup != nullptr, "Paste context menu missing");
         const auto actions = popup->actions();
-        require(!actions.empty() && actions.back()->text() == QStringLiteral("Paste"), "Paste action missing");
-        QTest::mouseClick(popup, Qt::LeftButton, Qt::NoModifier, popup->actionGeometry(actions.back()).center());
+        const auto paste = std::find_if(actions.begin(), actions.end(), [](const QAction* action) {
+            return action->text() == QStringLiteral("Paste");
+        });
+        require(paste != actions.end(), "Paste action missing");
+        QTest::mouseClick(popup, Qt::LeftButton, Qt::NoModifier, popup->actionGeometry(*paste).center());
     });
     QContextMenuEvent event(QContextMenuEvent::Mouse, QPoint(20, 20), terminal.mapToGlobal(QPoint(20, 20)));
     QApplication::sendEvent(&terminal, &event);

@@ -425,15 +425,24 @@ class TerminalWidget final : public QWidget {
         update();
         return result;
     }
+    void zoom_in() {
+        auto larger = font();
+        larger.setPointSizeF(larger.pointSizeF() + 1.0);
+        setFont(larger);
+    }
     void contextMenuEvent(QContextMenuEvent* event) override {
         QMenu menu(this);
         QAction* copy = menu.addAction(QStringLiteral("Copy"));
         copy->setEnabled(selection_.range().has_value());
         QAction* paste = menu.addAction(QStringLiteral("Paste"));
         paste->setEnabled(model_.running() && !paste_reading_ && !paste_transfer_);
+        menu.addSeparator();
+        QAction* zoom = menu.addAction(QStringLiteral("Zoom In"));
+        zoom->setEnabled(model_.running());
         QAction* chosen = menu.exec(event->globalPos());
         if (chosen == copy) copy_selection_to_clipboard();
         else if (chosen == paste) initiate_paste();
+        else if (chosen == zoom) zoom_in();
         event->accept();
     }
     void stop_selection_autoscroll() {
@@ -613,9 +622,7 @@ class TerminalWidget final : public QWidget {
             event->accept(); return;
         }
         if (event->key() == Qt::Key_Equal && event->modifiers() == Qt::ControlModifier && preedit_.isEmpty()) {
-            auto larger = font();
-            larger.setPointSizeF(larger.pointSizeF() + 1.0);
-            setFont(larger);
+            zoom_in();
             event->accept(); return;
         }
         if (event->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier) &&
