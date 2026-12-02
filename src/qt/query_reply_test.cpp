@@ -882,7 +882,9 @@ int main(int argc, char** argv) {
             write_binary(directory / "sources.hex", sources);
             SessionModel session;
             session.enable_transport_capture();
-            const auto route = ordered_focus ? tf_conpty::Backend::FocusQueries::Ordered : tf_conpty::Backend::FocusQueries::PassThrough;
+            require(!tf_conpty::Backend::configured(tf_conpty::Backend::FocusQueries::Ordered).uses_ordered_focus_queries(),
+                    "earlier fixed source unexpectedly exports the prototype entry");
+            const auto route = tf_conpty::Backend::FocusQueries::Ordered;
             require(session.resize(91, 25) && session.start(exe.wstring(), L"--unicode-child", directory.wstring(),
                     termforge::qt::tui_test::observe_input, route), "mode query child did not start");
             wait_for_focus([&] { return session.finished(); }, "mode query child did not finish");
