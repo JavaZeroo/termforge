@@ -862,7 +862,38 @@ int main(int argc, char** argv) {
         const std::filesystem::path exe(executable);
         const std::filesystem::path directory(workspace.path().toStdWString());
 
-        if (focus) return compare_focus(exe, directory, argv[2]);
+        if (focus) {
+            const auto reference = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(argv[2]))).object();
+            const auto stages = reference.value("mode_query").toObject().value("stages").toArray();
+            require(stages.size() == 3, "missing mode query samples");
+            std::string sources;
+            for (auto item : stages) {
+                const auto phase = item.toObject().value("sent_hex").toString().toLatin1();
+                const auto bytes = QByteArray::fromHex(phase);
+                require(bytes.toHex() == phase && bytes.endsWith("\x1b[6n"), "invalid mode query input");
+                sources += bytes.left(bytes.size() - 4).toHex().toStdString() + "\n";
+            }
+            write_binary(directory / "sources.hex", sources);
+            SessionModel session;
+            session.enable_transport_capture();
+            require(session.resize(91, 25) && session.start(exe.wstring(), L"--cursor-child", directory.wstring(),
+                    termforge::qt::tui_test::observe_input), "mode query child did not start");
+            wait_for_focus([&] { return session.finished(); }, "mode query child did not finish");
+            require(session.natural_exit() && session.exit_code() == 0 && session.output_eof() &&
+                    session.cleanup_verified() && session.active_processes_after() == 0, "mode query receiver lifecycle");
+            QJsonArray received, original;
+            std::istringstream file(read_binary(directory / "replies.hex"));
+            std::string row;
+            while (std::getline(file,row)) received.append(QString::fromStdString(row));
+            for (auto item : stages) original.append(item.toObject().value("received_hex"));
+            require(received.size() == 3, "mode query synchronization incomplete");
+            QJsonObject sample{{"scenario", "focus-mode-query-observation"}, {"child_received_hex", received},
+                  {"windterm_received_hex", original}, {"matches_original", received == original},
+                  {"host_transport_hex", QString::fromStdString(hex(termforge::qt::tui_test::input_bytes()))},
+                  {"console_output_hex", QString::fromStdString(hex(session.transport_capture()))}};
+            std::cout << QJsonDocument(sample).toJson(QJsonDocument::Compact).toStdString() << '\n';
+            return 0;
+        }
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
         if (secondary) return compare_device_queries(exe, directory, argv[2], "secondary-device-attributes");
