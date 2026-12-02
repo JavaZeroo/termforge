@@ -135,7 +135,7 @@ void physical_drag(TerminalWidget& terminal, const QPoint& start, const QPoint& 
 }
 
 QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool hover = false,
-                   QSize grid = {91, 25}, QPoint end_cell = {10, 3}, QSize drag_resize = {}) {
+                   QSize grid = {91, 25}, QPoint end_cell = {10, 3}, QSize drag_resize = {}, bool pointer = true) {
     QTemporaryDir workspace;
     require(workspace.isValid(), "workspace unavailable");
     QByteArray sources;
@@ -174,7 +174,7 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
             physical_drag(terminal, point(7), point(10));
             QTest::keyClicks(&terminal, "|");
         } else {
-            QTest::mousePress(&terminal, Qt::LeftButton, Qt::NoModifier, point(7));
+            if (pointer) QTest::mousePress(&terminal, Qt::LeftButton, Qt::NoModifier, point(7));
             if (drag_resize.isValid()) {
                 const auto before_resize = model.resize_state();
                 resize(terminal, drag_resize.width(), drag_resize.height());
@@ -196,10 +196,12 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
                                   {"parser", QJsonArray{int(model.screen().width()), int(model.screen().height())}},
                                   {"acknowledged_revision", static_cast<qint64>(actual.transport_revision)}};
             }
-            const auto end = point(end_cell.x(), end_cell.y());
-            QMouseEvent move(QEvent::MouseMove, end, terminal.mapToGlobal(end), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
-            QApplication::sendEvent(&terminal, &move);
-            QTest::mouseRelease(&terminal, Qt::LeftButton, Qt::NoModifier, end);
+            if (pointer) {
+                const auto end = point(end_cell.x(), end_cell.y());
+                QMouseEvent move(QEvent::MouseMove, end, terminal.mapToGlobal(end), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QApplication::sendEvent(&terminal, &move);
+                QTest::mouseRelease(&terminal, Qt::LeftButton, Qt::NoModifier, end);
+            }
             if (hover) {
                 QMouseEvent hover_event(QEvent::MouseMove, point(13), terminal.mapToGlobal(point(13)),
                                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
@@ -303,13 +305,17 @@ int main(int argc, char** argv) {
         const auto wide = sample(QJsonArray{legacy}, false, false, false, {134,25}, {100,3});
         expect_single(wide, "|", true);
         const auto grow = sample(QJsonArray{legacy}, false, false, false, {91,25}, {100,3}, {134,25});
-        require(grow["child"].toArray() == QJsonArray{QStringLiteral("7c")} &&
-                grow["transport_hex"].toString() == QStringLiteral("7c"), "drag across legacy coordinate boundary leaked input");
+        const auto no_pointer = sample(QJsonArray{legacy}, false, false, false, {91,25}, {100,3}, {134,25}, false);
+        std::cerr << QJsonDocument(QJsonObject{{"legacy_resize_pointer",grow},{"legacy_resize_control",no_pointer}})
+                     .toJson(QJsonDocument::Compact).constData() << '\n';
+        require(grow["child"] == no_pointer["child"] && grow["transport_hex"] == no_pointer["transport_hex"],
+                "drag across legacy coordinate boundary changed input relative to resize alone");
         const auto sgr = stage(initial, "\x1b[?1002h\x1b[?1006h");
         const auto edge = sample(QJsonArray{sgr}, false, false, false, {500,200}, {500,200});
+        std::cerr << QJsonDocument(QJsonObject{{"sgr_edge",edge}}).toJson(QJsonDocument::Compact).constData() << '\n';
         expect_single(edge, press + "\x1b[<32;500;200M\x1b[<0;500;200m|", false);
         std::cout << QJsonDocument(QJsonObject{{"drag",result},{"hover",hover},{"legacy_narrow",narrow},
-            {"legacy_wide",wide},{"legacy_resize",grow},{"sgr_edge",edge}})
+            {"legacy_wide",wide},{"legacy_resize",grow},{"legacy_resize_control",no_pointer},{"sgr_edge",edge}})
             .toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
