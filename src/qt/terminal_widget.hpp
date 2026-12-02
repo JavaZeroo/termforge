@@ -500,7 +500,7 @@ class TerminalWidget final : public QWidget {
         const bool left = !move || event->buttons().testFlag(Qt::LeftButton);
         const bool supported_button = move ? event->buttons() == Qt::NoButton || event->buttons() == Qt::LeftButton
                                            : event->button() == Qt::LeftButton;
-        if (!mode.active() || !model_.running() || !supported_button) return false;
+        if (!mode.sgr || !mode.active() || !model_.running() || !supported_button) return false;
         if (!reporting_left_ && (event->modifiers() != Qt::NoModifier || !preedit_.isEmpty() ||
                                  !viewport_.following() || selection_anchor_ || release || (move && left)))
             return false;
@@ -1176,8 +1176,9 @@ public:
     }
     void refresh_session() {
         const auto& mouse = model_.mouse_reporting();
-        if (hasMouseTracking() != mouse.any_motion) setMouseTracking(mouse.any_motion);
-        if (!mouse.active() || !model_.running()) {
+        const bool hover = mouse.sgr && mouse.any_motion;
+        if (hasMouseTracking() != hover) setMouseTracking(hover);
+        if (!mouse.sgr || !mouse.active() || !model_.running()) {
             last_mouse_cell_.reset();
             reporting_left_ = false;
         }

@@ -20,21 +20,14 @@ struct MouseReporting {
         }
     }
 
-    // Coordinates are one-based. Legacy mouse reports have one byte per axis.
+    // SGR mouse reports carry one-based coordinates and the actual button identity.
     std::string encode(int button, int column, int row, bool release, bool move) const {
-        if (!active() || column < 1 || row < 1 || (move && !any_motion && (!button_motion || button == 3)))
+        if (!sgr || !active() || column < 1 || row < 1 ||
+            (move && !any_motion && (!button_motion || button == 3)))
             return {};
         const int code = button + (move ? 32 : 0);
-        if (sgr) {
-            return "\x1b[<" + std::to_string(code) + ";" + std::to_string(column) + ";" +
-                   std::to_string(row) + (release ? "m" : "M");
-        }
-        if (column > 223 || row > 223) return {};
-        std::string out = "\x1b[M";
-        out.push_back(static_cast<char>(32 + (release ? 3 : code)));
-        out.push_back(static_cast<char>(32 + column));
-        out.push_back(static_cast<char>(32 + row));
-        return out;
+        return "\x1b[<" + std::to_string(code) + ";" + std::to_string(column) + ";" +
+               std::to_string(row) + (release ? "m" : "M");
     }
 };
 

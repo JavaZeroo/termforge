@@ -129,7 +129,8 @@ void physical_drag(TerminalWidget& terminal, const QPoint& start, const QPoint& 
             v[0].column == 7 && v[1].column == 10 && v[2].column == 10, "Qt physical mouse identity differs");
 }
 
-QJsonObject sample(const QJsonArray& phases, bool native, bool physical) {
+QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool hover = false,
+                   QSize grid = {91, 25}, QPoint end_cell = {10, 3}, QSize drag_resize = {}) {
     QTemporaryDir workspace;
     require(workspace.isValid(), "workspace unavailable");
     QByteArray sources;
@@ -140,7 +141,7 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical) {
     model.enable_transport_capture();
     TerminalWidget::setHistoryScrollbarEnabledForTest(false);
     TerminalWidget terminal(model);
-    resize(terminal, 91, 25);
+    resize(terminal, grid.width(), grid.height());
     terminal.show();
     terminal.setFocus();
     QApplication::processEvents();
@@ -148,24 +149,39 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical) {
                         native ? L"--native-child" : L"--vt-child", workspace.path().toStdWString(), observe_input),
             "could not start mouse receiver");
     require(model.uses_host_resize_maps(), "fixed source ConPTY required");
-    const auto point = [&](int column) {
+    const auto point = [&](int column, int row = 3) {
         return QPoint(terminal.content_margin() + (column - 1) * terminal.cell_width() + terminal.cell_width() / 2,
-                      terminal.content_margin() + 2 * terminal.cell_height() + terminal.cell_height() / 2);
+                      terminal.content_margin() + (row - 1) * terminal.cell_height() + terminal.cell_height() / 2);
     };
+    QJsonArray selections;
     for (qsizetype i = 0; i < phases.size(); ++i) {
         const auto marker = "TF_STAGE_" + std::to_string(i) + "_MOUSE";
         wait(model, [&] { return row_text(model.screen().visible_lines()[2]) == marker &&
                                  model.screen().row == 11 && model.screen().column == 0; }, "missing phase or CUP");
+        terminal.repaint();
         if (physical) {
             physical_drag(terminal, point(7), point(10));
             QTest::keyClicks(&terminal, "|");
         } else {
             QTest::mousePress(&terminal, Qt::LeftButton, Qt::NoModifier, point(7));
-            QMouseEvent move(QEvent::MouseMove, point(10), terminal.mapToGlobal(point(10)), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            if (drag_resize.isValid()) {
+                resize(terminal, drag_resize.width(), drag_resize.height());
+                QApplication::processEvents();
+                require(model.screen().width() == drag_resize.width() && model.screen().height() == drag_resize.height(),
+                        "grid did not resize between mouse press and move");
+            }
+            const auto end = point(end_cell.x(), end_cell.y());
+            QMouseEvent move(QEvent::MouseMove, end, terminal.mapToGlobal(end), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
             QApplication::sendEvent(&terminal, &move);
-            QTest::mouseRelease(&terminal, Qt::LeftButton, Qt::NoModifier, point(10));
+            QTest::mouseRelease(&terminal, Qt::LeftButton, Qt::NoModifier, end);
+            if (hover) {
+                QMouseEvent hover_event(QEvent::MouseMove, point(13), terminal.mapToGlobal(point(13)),
+                                        Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(&terminal, &hover_event);
+            }
             QTest::keyClicks(&terminal, "|");
         }
+        selections.append(terminal.has_selection());
     }
     wait(model, [&] { return model.finished(); }, "mouse child did not finish");
     require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() && model.cleanup_verified() &&
@@ -176,8 +192,23 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical) {
     require(rows.size() == phases.size(), "incomplete mouse observations");
     QJsonArray observations;
     for (const auto& row : rows) observations.append(QString::fromLatin1(row));
-    return {{"child", observations}, {"transport_hex", QString::fromLatin1(QByteArray::fromStdString(input_bytes().substr(before)).toHex())},
+    return {{"child", observations}, {"selection_after", selections},
+            {"transport_hex", QString::fromLatin1(QByteArray::fromStdString(input_bytes().substr(before)).toHex())},
             {"output_hex", QString::fromLatin1(QByteArray::fromStdString(model.transport_capture()).toHex())}, {"clean_exit", true}};
+}
+
+QJsonObject stage(const QJsonObject& initial, const QByteArray& modes) {
+    auto phase = initial;
+    phase["sent_hex"] = QString::fromLatin1(modes.toHex()) + initial["sent_hex"].toString();
+    return phase;
+}
+
+void expect_single(const QJsonObject& observation, const QByteArray& bytes, bool local_selection) {
+    const auto hex = QString::fromLatin1(bytes.toHex());
+    require(observation["child"].toArray() == QJsonArray{hex} && observation["transport_hex"].toString() == hex,
+            "wide-grid transport or VT byte sequence differs");
+    require(observation["selection_after"].toArray() == QJsonArray{local_selection},
+            "application mouse and local selection ownership differ");
 }
 }
 
@@ -216,7 +247,7 @@ int main(int argc, char** argv) {
         QJsonArray expected;
         QString all_writes;
         for (qsizetype i = 0; i < phases.size(); ++i) {
-            auto bytes = phases[i].toObject()["received_hex"].toString();
+            auto bytes = i == 1 ? QStringLiteral("7c") : phases[i].toObject()["received_hex"].toString();
             if (i == 2) bytes = QString::fromLatin1((press + release + '|').toHex());
             if (i == 3 || i == 4) bytes = standard;
             expected.append(bytes);
@@ -224,7 +255,27 @@ int main(int argc, char** argv) {
         }
         require(result["child"].toArray() == expected && result["transport_hex"].toString() == all_writes,
                 "mouse-mode transport or VT receiver differs from the accepted seven stages");
-        std::cout << QJsonDocument(result).toJson(QJsonDocument::Compact).constData() << '\n';
+        auto hover_expected = expected;
+        hover_expected[4] = QString::fromLatin1((press + move + release + "\x1b[<35;13;3M|").toHex());
+        const auto hover = sample(phases, false, false, true);
+        require(hover["child"].toArray() == hover_expected, "hover should only report a new cell in any-motion tracking");
+        const auto initial = phases[0].toObject();
+        // A legacy press on a small grid can end on a newly exposed high-bit
+        // column after a resize. The product never starts such a report.
+        const auto legacy = stage(initial, "\x1b[?1002h\x1b[?1006h\x1b[?1006l");
+        const auto narrow = sample(QJsonArray{legacy}, false, false);
+        expect_single(narrow, "|", true);
+        const auto wide = sample(QJsonArray{legacy}, false, false, false, {134,25}, {100,3});
+        expect_single(wide, "|", true);
+        const auto grow = sample(QJsonArray{legacy}, false, false, false, {91,25}, {100,3}, {134,25});
+        require(grow["child"].toArray() == QJsonArray{QStringLiteral("7c")} &&
+                grow["transport_hex"].toString() == QStringLiteral("7c"), "drag across legacy coordinate boundary leaked input");
+        const auto sgr = stage(initial, "\x1b[?1002h\x1b[?1006h");
+        const auto edge = sample(QJsonArray{sgr}, false, false, false, {500,200}, {500,200});
+        expect_single(edge, press + "\x1b[<32;500;200M\x1b[<0;500;200m|", false);
+        std::cout << QJsonDocument(QJsonObject{{"drag",result},{"hover",hover},{"legacy_narrow",narrow},
+            {"legacy_wide",wide},{"legacy_resize",grow},{"sgr_edge",edge}})
+            .toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }
