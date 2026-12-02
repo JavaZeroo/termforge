@@ -1,0 +1,134 @@
+{
+  "schema": "termforge-r30-mark-erase-reference-v1",
+  "source": "5f737a7592f4232b7b515020ceb25d5a3c8b8c75",
+  "date": "2026-12-02",
+  "reference": "WindTerm 2.7.0 Windows x64, two independent synthetic loopback Telnet sessions on a private non-input desktop. Each row is activeText.lineText, replies read by the peer.",
+  "rounds": [
+    {
+      "executable_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+      "files_manifest_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+      "grid": [
+        91,
+        25
+      ],
+      "job": {
+        "active": 0,
+        "total": 1,
+        "terminated": 0
+      }
+    },
+    {
+      "executable_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+      "files_manifest_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+      "grid": [
+        91,
+        25
+      ],
+      "job": {
+        "active": 0,
+        "total": 1,
+        "terminated": 0
+      }
+    }
+  ],
+  "core": "Independent Unicode 15 recovery parser, rows=25 columns=91, inspected via project_line. Whole writes and one UTF-8 byte per feed produced identical rows and replies.",
+  "replaced_scalars": 3,
+  "cases": [
+    {
+      "case": "mark-1",
+      "write_hex": "1b5b333b3148544630337c65cc817c5a1b5b366e",
+      "windterm_line": "TF03|é|Z",
+      "core_line": "TF03|é|Z",
+      "windterm_reply_hex": "1b5b333b3952",
+      "core_reply_hex": "1b5b333b3952"
+    },
+    {
+      "case": "mark-15",
+      "write_hex": "1b5b343b3148544630347c65cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc817c5a1b5b366e",
+      "windterm_line": "TF04|é́́́́́́́́́́́́́́|Z",
+      "core_line": "TF04|é́́́́́́́́́́́́́́|Z",
+      "windterm_reply_hex": "1b5b343b3952",
+      "core_reply_hex": "1b5b343b3952"
+    },
+    {
+      "case": "mark-16",
+      "write_hex": "1b5b353b3148544630357c65cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc817c5a1b5b366e",
+      "windterm_line": "TF05|é́́́́́́́́́́́́́́́|Z",
+      "core_line": "TF05|é́́́́́́́́́́́́́́́|Z",
+      "windterm_reply_hex": "1b5b353b3952",
+      "core_reply_hex": "1b5b353b3952"
+    },
+    {
+      "case": "mark-17",
+      "write_hex": "1b5b363b3148544630367c65cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc817c5a1b5b366e",
+      "windterm_line": "TF06|é́́́́́́́́́́́́́́́́|Z",
+      "core_line": "TF06|é́́́́́́́́́́́́́́́�|Z",
+      "windterm_reply_hex": "1b5b363b3952",
+      "core_reply_hex": "1b5b363b313052"
+    },
+    {
+      "case": "mark-24",
+      "write_hex": "1b5b373b3148544630377c65cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc817c5a1b5b366e",
+      "windterm_line": "TF07|é́́́́́́́́́́́́́́́́́́́́́́́|Z",
+      "core_line": "TF07|é́́́́́́́́́́́́́́́�́́́́́́́|Z",
+      "windterm_reply_hex": "1b5b373b3952",
+      "core_reply_hex": "1b5b373b313052"
+    },
+    {
+      "case": "mark-32",
+      "write_hex": "1b5b383b3148544630387c65cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc817c5a1b5b366e",
+      "windterm_line": "TF08|é́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́|Z",
+      "core_line": "TF08|é́́́́́́́́́́́́́́́�́́́́́́́́́́́́́́́|Z",
+      "windterm_reply_hex": "1b5b383b3952",
+      "core_reply_hex": "1b5b383b313052"
+    },
+    {
+      "case": "ech-han-leading",
+      "write_hex": "1b5b393b3148544630397ce7958c7c5a1b5b393b36481b5b581b5b366e",
+      "windterm_line": "TF09| 界|Z",
+      "core_line": "TF09|  |Z",
+      "windterm_reply_hex": "1b5b393b3652",
+      "core_reply_hex": "1b5b393b3652"
+    },
+    {
+      "case": "ech-han-trailing",
+      "write_hex": "1b5b31303b3148544631307ce7958c7c5a1b5b31303b37481b5b581b5b366e",
+      "windterm_line": "TF10| |Z",
+      "core_line": "TF10|  |Z",
+      "windterm_reply_hex": "1b5b31303b3752",
+      "core_reply_hex": "1b5b31303b3752"
+    },
+    {
+      "case": "ech-emoji-leading",
+      "write_hex": "1b5b31313b3148544631317cf09f99827c5a1b5b31313b36481b5b581b5b366e",
+      "windterm_line": "TF11| 🙂|Z",
+      "core_line": "TF11|  |Z",
+      "windterm_reply_hex": "1b5b31313b3652",
+      "core_reply_hex": "1b5b31313b3652"
+    },
+    {
+      "case": "ech-emoji-trailing",
+      "write_hex": "1b5b31323b3148544631327cf09f99827c5a1b5b31323b37481b5b581b5b366e",
+      "windterm_line": "TF12| |Z",
+      "core_line": "TF12|  |Z",
+      "windterm_reply_hex": "1b5b31323b3752",
+      "core_reply_hex": "1b5b31323b3752"
+    },
+    {
+      "case": "el-right-han-trailing",
+      "write_hex": "1b5b31333b3148544631337ce7958c7c5a1b5b31333b37481b5b4b1b5b366e",
+      "windterm_line": "TF13|",
+      "core_line": "TF13|",
+      "windterm_reply_hex": "1b5b31333b3752",
+      "core_reply_hex": "1b5b31333b3752"
+    },
+    {
+      "case": "overwrite-emoji-trailing",
+      "write_hex": "1b5b31343b3148544631347cf09f99827c5a1b5b31343b3748511b5b366e",
+      "windterm_line": "TF14|Q|Z",
+      "core_line": "TF14| Q|Z",
+      "windterm_reply_hex": "1b5b31343b3852",
+      "core_reply_hex": "1b5b31343b3852"
+    }
+  ]
+}
