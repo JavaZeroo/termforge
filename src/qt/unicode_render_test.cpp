@@ -7,6 +7,7 @@
 // same font. This is a local offscreen check only: it is not physical presentation,
 // not an OS IME, and it does not approve a new grapheme/width policy.
 #include "terminal_widget.hpp"
+#include "font_observation.hpp"
 #include <QApplication>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -14,16 +15,12 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFontDatabase>
-#include <QGlyphRun>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QRawFont>
 #include <QTemporaryDir>
 #include <QTest>
-#include <QTextLayout>
-#include <QTextLine>
 #include <QPainter>
 #include <algorithm>
 #include <cstdlib>
@@ -31,6 +28,7 @@
 #include <string>
 #include <vector>
 
+using termforge::qt::test::observe_glyphs;
 using termforge::qt::SessionModel;
 using termforge::qt::TerminalWidget;
 
@@ -134,35 +132,6 @@ std::string expected_echo(const std::string& received) {
 }
 QString cell_string(const termforge::Cell& cell) {
     return QString::fromUtf8(cell.text.data(), static_cast<qsizetype>(cell.text.size()));
-}
-struct GlyphObservation {
-    std::vector<QString> families;
-    int glyphs = 0;
-    int missing = 0;
-    qreal advance = 0;
-};
-// Parallel measurement of the same font/text pair the widget paints per cell.
-// It records the fallback faces actually chosen and any notdef glyph, but it is not
-// a hook inside QPainter and therefore claims no per-pixel glyph attribution.
-GlyphObservation observe_glyphs(const QString& text, const QFont& font) {
-    GlyphObservation observation;
-    if (text.isEmpty()) return observation;
-    QTextLayout layout(text, font);
-    layout.beginLayout();
-    QTextLine line = layout.createLine();
-    line.setLineWidth(4096.0);
-    layout.endLayout();
-    observation.advance = line.naturalTextWidth();
-    for (const QGlyphRun& run : layout.glyphRuns()) {
-        const QString family = run.rawFont().familyName();
-        if (std::find(observation.families.begin(), observation.families.end(), family) == observation.families.end())
-            observation.families.push_back(family);
-        const auto indexes = run.glyphIndexes();
-        observation.glyphs += static_cast<int>(indexes.size());
-        for (const quint32 index : indexes)
-            if (index == 0) ++observation.missing;
-    }
-    return observation;
 }
 struct InkBox {
     int count = 0;
@@ -357,7 +326,7 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
             const int cell_x_begin = margin + static_cast<int>(column) * cell_width;
             const int cell_x_end = cell_x_begin + span_px;
             const InkBox ink = measure_ink(image, cell_x_begin, cell_x_end, band_top, band_top + cell_height, background);
-            const GlyphObservation glyphs = observe_glyphs(glyph_text, terminal.font());
+            const auto glyphs = observe_glyphs(glyph_text, terminal.font());
             const bool missing = glyphs.missing > 0;
             const bool bundled_face = std::find(glyphs.families.begin(), glyphs.families.end(),
                                                 terminal.font().family()) != glyphs.families.end();

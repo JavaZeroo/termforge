@@ -18,6 +18,7 @@
 // depend on the implementation under test. Test-only: no product behavior,
 // default entry or query support is changed.
 #include "terminal_session.hpp"
+#include "font_observation.hpp"
 #include "tui_test_support.hpp"
 #include "../../experiments/conpty/session.hpp"
 #include "../../experiments/core/text_projection.hpp"

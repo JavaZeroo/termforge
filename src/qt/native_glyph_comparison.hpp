@@ -28,9 +28,8 @@ QImage client_glyph_strip(HWND window, const QRect& area) {
 }
 
 void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
-    require(qEnvironmentVariable("GITHUB_ACTIONS") == QStringLiteral("true") &&
-            QGuiApplication::platformName() == QStringLiteral("windows"),
-            "native glyph test requires the hosted Windows platform plugin");
+    require(QGuiApplication::platformName() == QStringLiteral("windows"),
+            "native glyph test requires the Windows platform plugin");
     termforge::qt::TerminalWidget terminal(model);
     const int margin = terminal.content_margin();
     const int width = terminal.cell_width(), height = terminal.cell_height();
@@ -56,6 +55,7 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
     require(!image.isNull(), "terminal client capture failed");
     std::vector<QByteArray> fingerprints;
     bool matches = true;
+    bool glyphs_available = true;
     for (const auto item : samples) {
         const auto sample = item.toObject();
         const int row = sample.value("row").toInt() - 1;
@@ -68,7 +68,8 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
         const int bottom = px(margin + (row + 1) * height) - top;
         const QRgb background = image.pixel(px(margin + 21 * width) - left, y);
         QByteArray rgb;
-        QJsonArray measured;
+        QJsonArray measured, shaped;
+        const auto& line = model.screen().visible_lines().at(row);
         for (int column = 4; column < 22; ++column) {
             const int x = px(margin + column * width) - left;
             const int right = px(margin + (column + 1) * width) - left;
@@ -87,6 +88,17 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
             if (column >= 5 && column < end) {
                 measured.append(ink);
                 matches &= (ink > 0) == (counts.at(column - 5).toInt(-1) > 0);
+                const auto& cell = line[column];
+                if (cell.width) {
+                    const auto text = QString::fromUtf8(cell.text.data(), static_cast<qsizetype>(cell.text.size()));
+                    const auto glyphs = termforge::qt::test::observe_glyphs(text, terminal.font());
+                    QJsonArray families;
+                    for (const auto& family : glyphs.families) families.append(family);
+                    shaped.append(QJsonObject{{"cell", column}, {"families", families}, {"missing", glyphs.missing},
+                                              {"glyphs", glyphs.glyphs}});
+                    if (counts.at(column - 5).toInt() > 0)
+                        glyphs_available &= glyphs.missing == 0 && glyphs.glyphs > 0;
+                }
             } else if (column == 4 || column == end || column == end + 1) {
                 matches &= ink > 0;  // '|', '|', 'Z' on the same reference row.
             } else {
@@ -94,7 +106,7 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
             }
         }
         fingerprints.push_back(QCryptographicHash::hash(rgb, QCryptographicHash::Sha256).toHex());
-        const QJsonObject observation{{"row", row + 1}, {"client_ink", measured},
+        const QJsonObject observation{{"row", row + 1}, {"client_ink", measured}, {"parallel_layout", shaped},
             {"rgb_sha256", QString::fromLatin1(fingerprints.back())}, {"dpi", static_cast<int>(GetDpiForWindow(window))},
             {"cell_dip", QJsonArray{width, height}}, {"dpr", dpr}};
         std::cerr << "native glyph " << QJsonDocument(observation).toJson(QJsonDocument::Compact).toStdString() << '\n';
@@ -107,4 +119,5 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples) {
                           fingerprints.at(6) != fingerprints.at(7);
     require(matches, "native terminal differs from original blank / ink cells or delimiters");
     require(distinct, "native terminal did not distinguish the CJK or emoji controls");
+    require(glyphs_available, "same-configuration text layout reports missing visible glyphs");
 }
