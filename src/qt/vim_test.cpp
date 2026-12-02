@@ -92,8 +92,7 @@ void check_edit_input(const std::string& bytes, const std::string& transport) {
     require(next == expected.size() && keys == "iTF_CANDIDATE_TUI", "incomplete Vim replies or edit input");
 }
 
-void check_recorded_probe(const QString& path) {
-    const auto record = QJsonDocument::fromJson(contents(path)).object().value("fixed_grid_recurrence").toObject();
+void check_recorded_probe(const QJsonObject& record) {
     const auto decoded = [&](const char* key) {
         const auto hex = record.value(key).toString().toLatin1();
         const auto data = QByteArray::fromHex(hex);
@@ -103,11 +102,22 @@ void check_recorded_probe(const QString& path) {
     const auto output = decoded("last_two_cpr_and_intervening_output_hex");
     const auto input = decoded("checked_outbound_input_hex");
     const auto actual = decoded("actual_reply_hex");
-    const auto offset = record.value("mismatched_byte_offset").toInt(-1);
-    require(offset >= 0 && input.substr(offset, actual.size()) == actual &&
-            vim_capability_reply(output) == actual && decoded("old_expected_hex") != actual,
+    const auto offset = record.value("final_reply_byte_offset").toInt(-1);
+    require(offset >= 0 && static_cast<size_t>(offset) <= input.size() &&
+            input.compare(offset, actual.size(), actual) == 0 && vim_capability_reply(output) == actual,
             "recorded cursor and the last query disagree");
     check_edit_input(input, output);
+}
+
+void check_recorded_probes(const QString& path) {
+    const auto records = QJsonDocument::fromJson(contents(path)).object();
+    const auto hosted = records.value("fixed_grid_recurrence").toObject();
+    const auto local = records.value("fixed_grid_local_capture").toObject();
+    require(hosted.value("old_expected_hex") == local.value("actual_reply_hex") &&
+            hosted.value("actual_reply_hex") != local.value("actual_reply_hex"),
+            "Vim probe references must exercise both observed cursor positions");
+    check_recorded_probe(hosted);
+    check_recorded_probe(local);
 }
 
 QJsonObject scenario(const QString& source, bool clipboard_paste) {
@@ -223,7 +233,7 @@ int main(int argc, char** argv) {
     const bool replay = arguments.size() == 3 && arguments[1] == "--probe-reference";
     if (arguments.size() != 2 && !paste && !replay) return 2;
     try {
-        if (replay) { check_recorded_probe(arguments.last()); return 0; }
+        if (replay) { check_recorded_probes(arguments.last()); return 0; }
         std::cout << QJsonDocument(scenario(arguments.last(), paste)).toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& error) {
