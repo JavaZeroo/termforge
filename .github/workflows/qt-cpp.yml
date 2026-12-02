@@ -64,3 +64,7 @@ jobs:
         run: cmake --build build/qt-cpp --config Release --target qt_mouse_diagnostic --parallel 2
       - name: Compare original gesture and the native input controls
         run: ctest --test-dir build/qt-cpp -C Release -R '^qt_mouse_diagnostic$' --no-tests=error --verbose
+      - name: Compare the native pointer through Qt, VT and Win32 input
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: ctest --test-dir build/qt-cpp -C Release -R '^qt_mouse_diagnostic$' --no-tests=error --verbose
