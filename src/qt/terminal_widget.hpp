@@ -233,10 +233,20 @@ class TerminalWidget final : public QWidget {
         const int visible = static_cast<int>(painted_page_->lines.size() - painted_row_offset_);
         if (visible <= 0) return std::nullopt;
         const int row = std::clamp(qFloor((point.y() - margin) / cell_height_), 0, visible - 1);
-        const int column = std::clamp(qFloor((point.x() - margin + (nearest ? cell_width_ / 2.0 : 0.0)) /
-                                            cell_width_), 0, static_cast<int>(painted_page_->mapping.columns()));
+        const size_t display_row = painted_row_offset_ + static_cast<size_t>(row);
+        const auto& line = painted_page_->lines[display_row];
+        const qreal cell_x = (point.x() - margin) / cell_width_;
+        const int cell = qFloor(cell_x);
+        int column = std::clamp(qFloor(cell_x + (nearest ? 0.5 : 0.0)),
+                                0, static_cast<int>(painted_page_->mapping.columns()));
+        // A two-cell glyph has two caret positions. The midpoint belongs to
+        // the trailing half on both press and drag, independent of direction.
+        if (cell >= 0 && static_cast<size_t>(cell) < line.size()) {
+            if (line[cell].width == 2) column = cell;
+            else if (line[cell].width == 0) column = cell + 1;
+        }
         return painted_page_->mapping.hit(TextDocument(model_.screen()),
-            painted_row_offset_ + static_cast<size_t>(row), static_cast<size_t>(column),
+            display_row, static_cast<size_t>(column),
             ViewAffinity::leading, painted_page_->mapping.layout_revision());
     }
     void extend_selection(QPointF point) {
