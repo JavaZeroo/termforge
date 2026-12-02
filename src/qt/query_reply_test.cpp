@@ -293,6 +293,8 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                     if (trace == CursorTrace::gated_grid) {
                         CONSOLE_SCREEN_BUFFER_INFO info{};
                         require(GetConsoleScreenBufferInfo(output, &info), "child console dimensions unavailable");
+                        write_binary("cursor-" + phase, std::to_string(info.dwCursorPosition.Y - info.srWindow.Top + 1) +
+                                     ";" + std::to_string(info.dwCursorPosition.X - info.srWindow.Left + 1));
                         write_binary("size-" + phase, std::to_string(info.srWindow.Right - info.srWindow.Left + 1) +
                                      "x" + std::to_string(info.srWindow.Bottom - info.srWindow.Top + 1));
                     } else {
