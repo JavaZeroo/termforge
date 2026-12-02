@@ -5,6 +5,7 @@
 #include "clipboard_writer.hpp"
 #include <QScopeGuard>
 #include "clipboard_reader.hpp"
+#include "cell_text_paint.hpp"
 #include "../../experiments/shell/paste.hpp"
 #include "../../experiments/core/display_cursor.hpp"
 #include "../../experiments/core/history_view.hpp"
@@ -1097,8 +1098,7 @@ class TerminalWidget final : public QWidget {
                 const QRectF area(margin + static_cast<int>(column) * cell_width_, margin + static_cast<int>(row) * cell_height_,
                                   cell_width_ * cell.width, cell_height_);
                 painter.save(); painter.setClipRect(area);
-                painter.drawText(area, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine,
-                                 QString::fromUtf8(cell.text.data(), static_cast<qsizetype>(cell.text.size())));
+                paint_cell_text(painter, area, cell.text);
                 if (cell.style.strikethrough)
                     painter.fillRect(QRectF(area.left(), area.center().y() - 0.5, area.width(), 1.0),
                                      ink);
