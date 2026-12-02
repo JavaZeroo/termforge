@@ -67,7 +67,8 @@
 | 自主 C++ 极窄/极短 resize 与软硬换行（#29 切片） | [固定验证记录](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/core/results/2026-11-01-resize-edges/README.md)、[验证身份](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/core/results/2026-11-01-resize-edges/validation.json)：以 ADR-0005 为字面 oracle，严格锁 1 列/1 行 resize 与 DECAWM 软换行、CR/LF 硬换行组合的内容裁剪/保留、已用行身份不复用、光标夹取、80×24 到 1×1 再回 80×24 与 60×12 到 100×30 交替、pending-wrap/origin/margin 交叉、非法尺寸原子性与逐字节/分块一致 | 参照只限现有实现 + ADR-0005，无新 WindTerm 原版运行；recovery 宽字替换、软续行淘汰后的真实 reflow、备用屏/滚动区全语义、Qt/固定 ConPTY、真实 DPI 与性能均不由此项验收；#29 整体不关闭 |
 | 原版固定拼音组合期间通过菜单放大（#155） | [查看 → 缩放 → 放大](research/r155-original-menu-zoom.md) | 真实字形行距 18→20 px、子进程网格 42×13→36×11；候选窗保持原位，随后空格提交「你好」。 |
 | Qt 固定拼音组合期间通过终端菜单放大（#155） | [物理右键、Zoom In 和空格提交](research/r155-qt-menu-zoom.md) | 96 DPI，11→12 pt、84×21→75×19；系统候选窗物理矩形保持原值，子进程收到一次「你好」及前后 Ctrl+C。 |
-| 八个正式 Qt 标签的原生 Copy→Paste→IME（#30/#155） | [切换、关闭和非零退出](research/r155-native-eight-tab-workflow.md) | 96 DPI 主屏，B 收到 🙂你好，八个 Job 归零；A 隐藏时收到拉丁提交，C 关闭与 D 非零退出后的同类提交未送到子进程，保留原版对照。 |
+| WindTerm 2.7.0 的原生组合、切换和关闭（#155） | [独立子进程与保留 Win32 句柄](research/r155-original-switch-close.md) | 切换交付带撇号拉丁文本、退出 23 后候选保留均与 Qt 一致。原版直接确认关闭后旧进程收到 nihao，Qt 旧进程文件为空。 |
+| 八个正式 Qt 标签的原生 Copy→Paste→IME（#30/#155） | [切换、关闭和非零退出](research/r155-native-eight-tab-workflow.md) | 96 DPI 主屏，B 收到 🙂你好，八个 Job 归零；A 隐藏时收到拉丁提交，C 关闭与 D 非零退出后的同类提交未送到子进程，实测与原版差异见上一项。 |
 | Qt 单会话原生 Ctrl+=（#155） | [修复后原生复验](research/r155-qt-font-zoom.md) | 96 DPI。取消组合后 11→12 pt、84×21→75×19；组合期间字号及画面相同，独立子进程精确收到预期字节。 |
 | WindTerm 2.7.0 固定拼音与字体放大（#155） | [N11 两轮 Esc 后对照与三个组合期快照](research/qt-ime-candidate-panel-reference-2026-11-01.md) | Ctrl+= 在取消组合后使六行文字的行距由 18 增至 20 px；组合时原版三个采集点相同。冻结 Qt 通过诊断 API 调整控件字号。 |
 | Qt 固定拼音候选窗与首项选择（#155） | [系统窗口的物理命中、边界与点击交付](research/r155-native-candidate-selection.md) | 96 DPI 下组合时四点命中 TextInputHost；实际点击首项向聚焦会话提交「你好」，独立子进程字节及 Job 已核对。 |
