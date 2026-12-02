@@ -47,6 +47,13 @@ class UnicodeTests(unittest.TestCase):
     def test_four_byte_scalar(self):
         self.expect("😀", ["😀    "], 2, details=[cell(0, 0, "😀", 2), cell(0, 1, "", 0)])
 
+    def test_flag_and_skin_tone_keep_both_wide_scalars(self):
+        for first, second in (("🇨", "🇳"), ("👍", "🏻"), ("👍", "🏽")):
+            with self.subTest(scalars=(first, second)):
+                self.expect(first + second, [first + second + "  "], 4,
+                            details=[cell(0, 0, first, 2), cell(0, 1, "", 0),
+                                     cell(0, 2, second, 2), cell(0, 3, "", 0)])
+
     def test_ambiguous_is_narrow(self):
         self.expect("α", ["α     "], 1, details=[cell(0, 0, "α")])
 
@@ -91,7 +98,7 @@ class UnicodeTests(unittest.TestCase):
         cases = [b"\x80", b"\xc0\xaf", b"\xe0\x80\xaf", b"\xed\xa0\x80", b"\xf4\x90\x80\x80",
                  b"\xf5\x80\x80\x80", b"\xe4A", b"\xe4\xb8", b"\xe4\x1b[0m",
                  "\u0301".encode(), "A\r\u0301".encode(), ("A" + "\u0301" * 17).encode(),
-                 "A\u200c".encode(), "A\ufe0e".encode(), "🇨🇳".encode(), "👍🏻".encode(),
+                 "A\u200c".encode(), "A\ufe0e".encode(),
                  b"\x1b[38;2;1;2;3m", b"\x1b[58;5;1m"]  # underline colour is still unimplemented
         for data in cases:
             for chunk in (1, 2, 3, 65536):
