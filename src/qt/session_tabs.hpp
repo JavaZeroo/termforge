@@ -54,7 +54,6 @@ class SessionTabs final : public QWidget {
     bool closing_ = false;
     bool completion_notified_ = false;
     bool retirement_failed_ = false;
-    int last_exit_status_ = 0;
     std::vector<QPointer<SessionPage>> retired_;
     void complete_if_finished() {
         if (destroying_) return;
@@ -69,23 +68,30 @@ class SessionTabs final : public QWidget {
         if (completion_notified_ || (!closing_ && tabs_.count() == 0)) return;
         if (!retired_.empty()) return;
         bool abnormal = retirement_failed_;
+        FILETIME latest_exit{};
+        int status = 0;
         for (int index = 0; index < tabs_.count(); ++index) {
             const auto* page = static_cast<SessionPage*>(tabs_.widget(index));
             // A failed launch remains visible until the user closes the window.
             if ((!closing_ && !page->launched()) || !page->model().finished()) return;
             // A finished cleanup failure is terminal; report failure, do not wait.
             abnormal = abnormal || !page->model().cleanup_verified() || (!closing_ && !page->model().natural_exit());
+            // Draining output and cleaning the Job can finish in a different
+            // order from the child exits. Compare the actual kernel exit times.
+            const auto exited = page->model().exit_time();
+            if (!closing_ && CompareFileTime(&exited, &latest_exit) >= 0) {
+                latest_exit = exited;
+                status = static_cast<int>(page->model().exit_code());
+            }
         }
         completion_notified_ = true;
-        const int normal_status = closing_ ? 0 : last_exit_status_;
-        if (on_all_exited) on_all_exited(abnormal ? 1 : normal_status);
+        if (on_all_exited) on_all_exited(abnormal ? 1 : status);
     }
     void session_changed(SessionPage* page) {
         if (destroying_) return;
         const int index = tabs_.indexOf(page);
         if (index >= 0 && page->model().finished() && page->launched()) {
             tabs_.setTabText(index, QStringLiteral("cmd — exited %1").arg(page->model().exit_code()));
-            last_exit_status_ = page->model().natural_exit() ? static_cast<int>(page->model().exit_code()) : 1;
         }
         complete_if_finished();
     }

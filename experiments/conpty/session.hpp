@@ -182,6 +182,12 @@ public:
         if (child_signaled && !GetExitCodeProcess(process_.get(), &exit_code)) fail("GetExitCodeProcess");
         return child_signaled;
     }
+    FILETIME child_exit_time() const {
+        FILETIME creation{}, exit{}, kernel{}, user{};
+        if (!GetProcessTimes(process_.get(), &creation, &exit, &kernel, &user))
+            fail("GetProcessTimes");
+        return exit;
+    }
     void cancel() {
         if (!TerminateJobObject(job_.get(), 91)) fail("TerminateJobObject");
     }

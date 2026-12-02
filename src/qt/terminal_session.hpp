@@ -56,6 +56,7 @@ private:
     COORD transport_size_{};
     bool accepting_resize_ = false;
     struct Completion {
+        FILETIME exit_time{};
         DWORD exit_code = STILL_ACTIVE;
         DWORD active_processes = MAXDWORD;
         unsigned long long output_bytes = 0;
@@ -102,7 +103,11 @@ private:
         try {
             if (startup_succeeded) {
                 while (!close_requested_.load(std::memory_order_acquire)) {
-                    if (session_->wait_exit(20)) { child_exited = true; break; }
+                    if (session_->wait_exit(20)) {
+                        completion_.exit_time = session_->child_exit_time();
+                        child_exited = true;
+                        break;
+                    }
                     std::optional<ResizeRequest> request;
                     bool native_resize_needed = false;
                     {
@@ -421,6 +426,7 @@ public:
     bool natural_exit() const { return finished_ && natural_exit_; }
     bool cleanup_verified() const { return finished_ && cleanup_verified_; }
     DWORD exit_code() const { return exit_code_; }
+    FILETIME exit_time() const { return finished_ ? completion_.exit_time : FILETIME{}; }
     DWORD active_processes_after() const { return finished_ ? completion_.active_processes : MAXDWORD; }
     unsigned long long received_bytes() const { return finished_ ? completion_.output_bytes : 0; }
     bool output_eof() const { return finished_ && completion_.output_eof; }
