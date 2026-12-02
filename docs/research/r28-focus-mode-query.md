@@ -10,4 +10,4 @@ WindTerm 2.7.0 在默认、开启和复位焦点模式后，对 `CSI ?1004$p` �
 
 conhost 在完整的公有 DECRQM 之后立即写入带会话标识的焦点状态事件，其中的值来自解析该条查询时的应用模式。事件和后续 VT 输出共用有序通道。Qt 的传输层沿用原生 resize 记录的标识校验机制，在事件处先提交此前的终端回复，再提交 DECRPM。通用 VT 解析器继续接收原始字节。子进程自行打印相同格式但不同标识的 OSC 时，传输层将其当作普通输出。[传输解码](../../experiments/conpty/ordered_metadata.hpp) · [Qt 会话](../../src/qt/terminal_session.hpp)
 
-`qt_focus_queries` 用同一真实子进程对照五阶段字节、拆成两次写入的查询和伪造记录。解码器回归覆盖逐字节分块、多条记录、普通输出中的不同标识，以及已匹配身份的截断和非法状态。独立的 Windows 前台窗口用例同时验证显式 VT 输入与 Win32 `FOCUS_EVENT`。固定格 Vim 和原 MSYS DLL 在 resize 后的首键验收分别跟踪。[正式回归](../../src/qt/focus_comparison.hpp)
+`qt_focus_queries` 用同一真实子进程对照五阶段字节、拆成两次写入的查询和伪造记录。解码器回归覆盖逐字节分块、多条记录、普通输出中的不同标识，以及已匹配身份的截断和非法状态。独立的 Windows 前台窗口用例同时验证显式 VT 输入与 Win32 `FOCUS_EVENT`。固定格 Vim 和原 MSYS DLL 在 resize 后的首键验收分别跟踪。[正式回归](../../src/qt/focus_comparison.hpp) · [termforge.6 真实接收字节及 Win32、缩放、固定格 Vim 回归](https://github.com/JavaZeroo/termforge/actions/runs/46845315378/job/143335984754)

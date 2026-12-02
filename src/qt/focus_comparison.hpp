@@ -237,4 +237,3 @@ int compare_focus_queries(const std::filesystem::path& exe, const std::filesyste
               << "\",\"cleanup_verified\":true}\n";
     return 0;
 }
-
