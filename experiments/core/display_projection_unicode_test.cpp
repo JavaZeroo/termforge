@@ -291,6 +291,84 @@ static void spilled_marks_at_margin(ParseMode mode, bool bytewise, bool autowrap
     check_document();
 }
 
+static void spill_after_wide_trail(ParseMode mode, bool bytewise) {
+    const std::string base = "\xe7\x95\x8c" + repeated("\xcc\x81", 4096);
+    const std::string spill = "\xcc\x82";
+    for (const bool resize : {false, true}) {
+        Parser parser(2, 5, 4, mode);
+        feed(parser, base + "\x1b[1;2H", bytewise);
+        if (resize) parser.screen.resize_columns_preserving(4);
+        feed(parser, spill + "Z", bytewise);
+        const auto& row = parser.screen.visible_lines()[0];
+        check(row[0].width == 2 && row[0].text == base && row[1].width == 0 &&
+              row[2].grapheme_fragment && row[2].text == spill && row[3].text == "Z" &&
+              parser.grapheme_overflows() == 1, "spill at addressed wide trail overwrote its own base");
+        const TextDocument doc(parser.screen);
+        check_copy(doc, {*doc.position(0, 0), *doc.position(0, 4)}, base + spill + "Z");
+    }
+}
+
+static void spill_below_scroll_region(ParseMode mode, bool bytewise) {
+    const std::string base = "e" + repeated("\xcc\x81", 4096);
+    const std::string spill = "\xcc\x82";
+    Parser parser(3, 1, 4, mode);
+    feed(parser, "\x1b[1;2rA\x1b[2;1HB\x1b[3;1H" + base + spill, bytewise);
+    const auto& screen = parser.screen;
+    check(screen.history_size() == 1 && screen.retained_line(0)[0].text == "A" &&
+          screen.retained_line(1)[0].text == "B" && screen.retained_line(2)[0].text == base &&
+          screen.retained_line(3)[0].text == spill && screen.retained_line(3)[0].grapheme_fragment &&
+          continues_into(screen.retained_line(2), screen.retained_line(3)) &&
+          screen.region_top() == 0 && screen.region_bottom() == 1 && parser.grapheme_overflows() == 1,
+          "spill below the scroll region failed to preserve content, order or margins");
+    const TextDocument doc(screen);
+    check_copy(doc, {*doc.position(2, 0), *doc.position(3, 1)}, base + spill);
+
+    Parser no_history(1, 1, 0, mode);
+    feed(no_history, base, bytewise);
+    const auto original_id = no_history.screen.retained_line(0).id;
+    feed(no_history, spill, bytewise);
+    const auto& last = no_history.screen.retained_line(0);
+    check(no_history.screen.history_size() == 0 && no_history.screen.discarded == 1 &&
+          last.id != original_id && last[0].grapheme_fragment && last[0].text == spill,
+          "one-cell viewport did not retire the source row at its configured history limit");
+}
+
+static void marks_on_addressed_blank(ParseMode mode, bool bytewise) {
+    Parser parser(2, 5, 4, mode);
+    const auto marks = repeated("\xcc\x81", 4096);
+    const std::string base = " " + marks, spill = "\xcc\x82";
+    feed(parser, "\x1b[1;2H" + marks, bytewise);
+    const TextDocument doc(parser.screen);
+    const auto range = [&](size_t end) { return TextRange{*doc.position(0, 0), *doc.position(0, end)}; };
+    check(doc.line(0).projection.text == base && doc.line(0).projection.spans.size() == 1 &&
+          parser.grapheme_overflows() == 0, "marks attached to an allocated blank were trimmed as unused padding");
+    check_copy(doc, range(1), base);
+    feed(parser, spill, bytewise);
+    check(doc.line(0).projection.spans.size() == 2 && parser.grapheme_overflows() == 1,
+          "addressed blank and its spill did not retain separate cell coordinates");
+    check_copy(doc, range(1), base);
+    check_copy(doc, range(2), base + spill);
+    check_copy(doc, {*doc.position(0, 1), *doc.position(0, 2)}, spill);
+}
+
+static void exhausted_mark_write_preserves_retained_width() {
+    Parser parser(2, 5, 4);
+    parser.feed("ABCDE");
+    auto rows = parser.screen.visible_lines();
+    rows[0].version = (std::numeric_limits<uint64_t>::max)();
+    parser.screen.publish({}, std::move(rows));
+    parser.screen.resize_columns_preserving(3);
+    parser.feed("\x1b[1;3H");
+    const Screen before = parser.screen;
+    bool rejected = false;
+    try { parser.feed("\xcc\x81"); }
+    catch (const std::overflow_error&) { rejected = true; }
+    check(rejected && before.visible_lines()[0].size() == 5 &&
+          parser.screen.content_revision() == before.content_revision() &&
+          parser.grapheme_overflows() == 0, "exhausted line version did not reject the mark atomically");
+    same_source(before, parser.screen);
+}
+
 static void source_window_does_not_publish_a_partial_logical_row() {
     Parser parser(3, 4, 0);
     parser.feed("\xc3\xa9" "e\xcc\x81" "\xe7\x95\x8c" "Z");
@@ -463,6 +541,9 @@ int main() {
                                        (bytewise ? "bytewise/" : "whole/");
             run(format + "fixed-mark-counts", [&] { fixed_mark_counts(mode, bytewise); });
             run(format + "shared-budget-reuse", [&] { shared_budget_reuse(mode, bytewise); });
+            run(format + "spill-after-wide-trail", [&] { spill_after_wide_trail(mode, bytewise); });
+            run(format + "spill-below-scroll-region", [&] { spill_below_scroll_region(mode, bytewise); });
+            run(format + "marks-on-addressed-blank", [&] { marks_on_addressed_blank(mode, bytewise); });
             for (const bool autowrap : {false, true})
                 run(format + (autowrap ? "wrap-on" : "wrap-off"),
                     [&] { spilled_marks_at_margin(mode, bytewise, autowrap); });
@@ -473,6 +554,7 @@ int main() {
     run("width-one", [] { invalid_atom_request(false); });
     run("invalid-imported-atoms", invalid_imported_atoms);
     run("imported-marks-share-future-capacity", imported_marks_share_future_capacity);
+    run("exhausted-mark-write", exhausted_mark_write_preserves_retained_width);
     for (const auto entry : {
         std::pair{InvalidSource::orphan_trail, "orphan-trail"},
         std::pair{InvalidSource::missing_trail, "missing-trail"},
