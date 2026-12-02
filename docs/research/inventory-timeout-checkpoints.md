@@ -44,3 +44,20 @@ PR 审查另发现初版父 runner 的 `job.close()` 异常会覆盖原 `Timeout
 python -m unittest research.ime.test_hosted_inventory.LifecycleCleanupFailures research.ime.test_hosted_inventory.FixtureCheckpoints -v
 python -m unittest research.ime.test_hosted_inventory.WorkerContract.test_failed_final_progress_cannot_return_complete -v
 ```
+
+## 2026-12-02 同类超时与报告出口
+
+Windows Server 2025 上的 `df43690` 再次命中相同的 10 秒期限，58 项测试中其余 57 项通过。父进程在 0.421 秒观察到就绪。夹具自己的时钟记录 AST 结束为 48 毫秒，`progress-failed` 为 478 毫秒，`worker-returned` 为 479 毫秒。截止时 PowerShell 仍在运行，CPython 3.12.10 在等待 stdout 读取线程结束时抛出超时。监督 Job 回收后从 2 个活动进程降至 0，清理成功。[原始作业](https://github.com/JavaZeroo/termforge/actions/runs/46869013201/job/143417906826) · [CPython 3.12.10 的 Windows 管道读取](https://github.com/python/cpython/blob/v3.12.10/Lib/subprocess.py#L1627-L1634)
+
+该次日志中的 `partial_stdout_bytes=0` 来自旧包装，它将异常未提供 stdout 的情况也记为零。旧夹具只执行工作脚本的 try/catch，最后自行通过 PowerShell 管道输出测试结果。工作脚本的 `report/emitted` 未在这条夹具路径上执行。旧工作脚本在另一条流上执行零字节写入并 flush，该检查点也无法确认 JSON 内容已写至这条流。本次自然失败只能定位到最后一个已记录边界之后，JSON 构造、序列化、实际写入和进程退出均没有分阶段观测。在同一 Git 提交上，本地 Windows 上的原 58 项复验全部通过。[原版夹具](https://github.com/JavaZeroo/termforge/blob/df43690/research/ime/test_hosted_inventory.py#L516) · [原版工作脚本](https://github.com/JavaZeroo/termforge/blob/df43690/research/ime/inventory_worker.ps1#L138)
+
+修订后，纯夹具在构造及序列化报告后分别记录阶段，与真实工作脚本共用 stdout 写入函数。该函数把实际 UTF-8 JSON 和原有 Windows 换行写入同一个流，flush 返回后才发出 `report/emitted`。夹具另记录该函数返回。父进程分别记录超时异常提供的字节数和清理后实际读完的字节数。前者缺失或后者未完全读完时，对应项为 `null`。
+
+| 受控验证 | 观测 |
+| --- | --- |
+| 正常完成最终进度写入失败的夹具 | 收到预期业务状态 `failed` 和三个进度状态。报告构造、序列化、发出与写入函数返回四个阶段完整。 |
+| 在 `progress-ended` 注入停顿 | 保留原超时。后续报告阶段尚未执行，完全排空后读到 0 字节。 |
+| 在真实报告 flush 和写入函数返回后注入停顿 | Windows 本地固定样本在期限到达时进程仍在运行，异常未提供 stdout，清理后实际读到 299 字节。原超时仍向上抛出，监督 Job 活动数归零。 |
+| 中文与非 BMP 字符的序列化 | 原 PowerShell 管道和新输出均产生同一行 UTF-8 JSON，确认无 BOM，换行为 CRLF。 |
+
+两个停顿均为合成控制，同一次测量保留 10 秒业务期限及 5 秒共享清理预算。此前自然超时在最后一个检查点后的具体停顿仍未定位。[固定夹具与反例](../../research/ime/test_hosted_inventory.py) · [#40](https://github.com/JavaZeroo/termforge/issues/40)

@@ -29,6 +29,15 @@ function Save-Progress([string]$Phase, [string]$State, $ErrorInfo = $null) {
     } else { [IO.File]::Move($temporary, $progressPath) }
 }
 
+function Write-ReportJson([string]$Json) {
+    # The emitted checkpoint refers to the stream carrying the report bytes.
+    $bytes = [Text.Encoding]::UTF8.GetBytes($Json + [Environment]::NewLine)
+    $stdout = [Console]::OpenStandardOutput()
+    $stdout.Write($bytes, 0, $bytes.Length)
+    $stdout.Flush()
+    Save-Progress 'report' 'emitted'
+}
+
 function Get-FileSha256([string]$LiteralPath) {
     # A hosted Windows PowerShell child may not resolve Get-FileHash through
     # its inherited module path. Stream through the CLR without loading a module.
@@ -135,12 +144,5 @@ try {
     $report.data.error = $failure
     Save-Progress $phase 'failed' $failure
 }
-$report | ConvertTo-Json -Depth 8 -Compress
-# #40: the report is written but the parent may never receive it when the pipe
-# stalls, so record that the final serialisation completed and was flushed.
-$stdout = [Console]::OpenStandardOutput()
-$bytes = [Text.Encoding]::UTF8.GetBytes('')
-$stdout.Write($bytes, 0, 0)
-$stdout.Flush()
-Save-Progress 'report' 'emitted'
+Write-ReportJson ($report | ConvertTo-Json -Depth 8 -Compress)
 if ($report.status -ne 'complete') { exit 1 }

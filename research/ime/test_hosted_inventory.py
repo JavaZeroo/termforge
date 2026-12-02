@@ -18,6 +18,7 @@ from research.ime import inventory_hosted as inventory
 FIXTURE_CHECKPOINT_STAGES = frozenset((
     "fixture-ready", "go-received", "ast-started", "ast-ended", "worker-entered",
     "progress-started", "progress-ended", "progress-failed", "worker-returned",
+    "report-built", "report-serialized", "report-emitted", "writer-returned",
 ))
 
 
@@ -298,7 +299,7 @@ class WorkerContract(unittest.TestCase):
     def powershell():
         return Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
 
-    def pure_script(self, body, lifecycle=False):
+    def pure_script(self, body, lifecycle=False, raw_output=False):
         # Only selected AST definitions/blocks execute. No fake CI environment,
         # module import, system inventory or language operations are permitted.
         prefix = r"""
@@ -340,7 +341,7 @@ if ($errors.Count) { throw 'Worker syntax errors' }
                 return self.run_lifecycle_fixture(command, Path(directory))
             result = subprocess.run(command, capture_output=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", errors="replace"))
-            return json.loads(result.stdout)
+            return result.stdout if raw_output else json.loads(result.stdout)
 
     def run_lifecycle_fixture(self, command, directory):
         timeout = 10
@@ -395,8 +396,10 @@ if ($errors.Count) { throw 'Worker syntax errors' }
             # child with complete checkpoints means the timeout happened after
             # the last recorded stage rather than during start-up.
             record["exit_at_timeout"] = process.poll() if process is not None else None
-            partial = getattr(error, "output", None) or b""
-            record["partial_stdout_bytes"] = len(partial) if isinstance(partial, (bytes, bytearray)) else 0
+            # On Windows communicate() may time out before its reader returns
+            # a buffer. That gives no byte count at the deadline.
+            partial = error.output
+            record["partial_stdout_bytes"] = len(partial) if isinstance(partial, (bytes, bytearray)) else None
             record["error"] = inventory.error_identity(error)
             raise
         except BaseException as error:
@@ -456,6 +459,7 @@ if ($errors.Count) { throw 'Worker syntax errors' }
                 except Exception as error:
                     cleanup_fault("process_reap_after_close", error)
             record["elapsed_seconds"] = time.monotonic() - started
+            record["drained_stdout_bytes"] = len(stdout) if record["streams_drained"] else None
             try:
                 record["checkpoint_observation"] = fixture_checkpoints(directory)
             except Exception as error:
@@ -504,18 +508,30 @@ $report = [ordered]@{status = 'failed'; data = [ordered]@{}}
 $script:states = @()
 $script:stateTimeline = @()
 function Save-Progress([string]$Phase, [string]$State, $ErrorInfo = $null) {
+    if ($Phase -ceq 'report' -and $State -ceq 'emitted') {
+        Save-FixtureCheckpoint 'report-emitted'
+        return
+    }
     Save-FixtureCheckpoint ('progress-' + $State)
     $script:states += $State
     $script:stateTimeline += [pscustomobject]@{state = $State; elapsed_milliseconds = $fixtureStopwatch.ElapsedMilliseconds}
     if ($State -eq 'ended') { __PAUSE_FINAL__ throw 'Synthetic final progress write failure' }
 }
+$writer = $ast.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq 'Write-ReportJson'}, $false)
+. ([scriptblock]::Create($writer.Extent.Text))
 $body = @($ast.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.TryStatementAst] })
 if ($body.Count -ne 1) { throw 'Expected one top-level worker operation boundary' }
 Save-FixtureCheckpoint 'worker-entered'
 . ([scriptblock]::Create($body[0].Extent.Text))
 Save-FixtureCheckpoint 'worker-returned'
-@{status=$report.status; error=$report.data.error; states=$script:states; state_timeline=@($script:stateTimeline);
-  ast_parse_milliseconds=$fixtureAstParseMilliseconds} | ConvertTo-Json -Depth 8 -Compress
+$fixtureReport = @{status=$report.status; error=$report.data.error; states=$script:states; state_timeline=@($script:stateTimeline);
+  ast_parse_milliseconds=$fixtureAstParseMilliseconds}
+Save-FixtureCheckpoint 'report-built'
+$json = $fixtureReport | ConvertTo-Json -Depth 8 -Compress
+Save-FixtureCheckpoint 'report-serialized'
+Write-ReportJson $json
+Save-FixtureCheckpoint 'writer-returned'
 """
         return body.replace("__PAUSE_FINAL__", "[Threading.Thread]::Sleep(20000);" if pause_final else "")
 
@@ -536,7 +552,8 @@ Save-FixtureCheckpoint 'worker-returned'
         self.assertEqual([row["state"] for row in result["state_timeline"]], result["states"])
         self.assertEqual([row["stage"] for row in result["process"]["checkpoint_observation"]["events"]],
             ["fixture-ready", "go-received", "ast-started", "ast-ended", "worker-entered",
-             "progress-started", "progress-ended", "progress-failed", "worker-returned"])
+             "progress-started", "progress-ended", "progress-failed", "worker-returned",
+             "report-built", "report-serialized", "report-emitted", "writer-returned"])
         self.assertEqual(result["process"]["checkpoint_observation"]["status"], "observed")
 
     def test_lifecycle_timeout_is_preserved_after_owned_cleanup(self):
@@ -570,8 +587,40 @@ Save-FixtureCheckpoint 'worker-returned'
         self.assertEqual(record["timeout_seconds"], 10)
         self.assertTrue(record["reaped"])
         self.assertTrue(record["streams_drained"])
+        self.assertEqual(record["drained_stdout_bytes"], 0)
         self.assertEqual(record["job_after"]["active"], 0)
         self.assertEqual(record["cleanup_errors"], [])
+
+    def test_report_writer_preserves_the_utf8_json_line(self):
+        sample = r"""
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$text = ([char]0x4e2d).ToString() + [char]::ConvertFromUtf32(0x1f642)
+$json = [ordered]@{text = $text} | ConvertTo-Json -Depth 8 -Compress
+"""
+        original = self.pure_script(sample + "\n$json", raw_output=True)
+        report = self.pure_script(sample + r"""
+$writer = $ast.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq 'Write-ReportJson'}, $false)
+. ([scriptblock]::Create($writer.Extent.Text))
+function Save-Progress([string]$Phase, [string]$State) {
+    if ($Phase -cne 'report' -or $State -cne 'emitted') { throw 'Unexpected report progress' }
+}
+Write-ReportJson $json
+""", raw_output=True)
+        self.assertEqual(report, original)
+        self.assertEqual(report, '{"text":"中🙂"}\r\n'.encode("utf-8"))
+
+    def test_report_reaches_stdout_before_the_emitting_process_exits(self):
+        body = self.failed_progress_body() + "\n[Threading.Thread]::Sleep(20000)\n"
+        with patch("builtins.print") as output, self.assertRaises(subprocess.TimeoutExpired):
+            self.pure_script(body, lifecycle=True)
+        record = json.loads(output.call_args.args[0])["lifecycle"]
+        stages = [row["stage"] for row in record["checkpoint_observation"]["events"]]
+        self.assertEqual(stages[-3:], ["report-serialized", "report-emitted", "writer-returned"])
+        self.assertIsNone(record["exit_at_timeout"])
+        self.assertGreater(record["drained_stdout_bytes"], 0)
+        self.assertIsNone(record["outcome"])
+        self.assertTrue(record["cleanup_complete"])
 
     def test_tip_inventory_enumerates_a_non_enumerated_cmdlet_collection(self):
         body = r"""
