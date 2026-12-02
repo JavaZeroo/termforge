@@ -77,4 +77,4 @@ jobs:
           python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
           --hosted-focus research/ui/fixtures/2026-12-02-focus.json
       - name: Verify control keys, fixed Vim, native resize and Win32 compatibility
-        run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_control_letters|qt_cpp_resize|qt_win32_resize_compat|qt_native_resize_map|qt_vim_fixed_grid)$' --no-tests=error --verbose
+        run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_control_letters|qt_cpp_resize|qt_terminal_modes_resize_repro|qt_win32_resize_compat|qt_native_resize_map|qt_vim_fixed_grid)$' --no-tests=error --verbose
