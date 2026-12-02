@@ -1,0 +1,44 @@
+{
+  "schema": "termforge-r30-wide-character-edits-reference-v1",
+  "reference": {"application":"WindTerm 2.7.0 Windows x64","executable_sha256":"7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0","distribution_files_sha256":"e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203","grid":[91,25],"transport":"Synthetic loopback Telnet, fresh private non-input desktop and profile","scope":"Reference observations only","independent_processes_per_group":2,"per_process_job":{"total":1,"active":0,"terminated":0}},
+  "rebuild": {"body_pattern":"Insert count copies of U+0301 directly after U+754C in each separate before/after text. body_sha256 is the exact UTF-8 after the 82-column case label.","setup":"CUP(row,1); ASCII TF + two-digit row + | + 77 periods; body; DSR 6. Source starts at column 83, the first of the last 9 actual terminal columns. Coordinates are 1-based.","edit":"CUP(row,edit_column); CSI + command; DSR 6. The separate controls omit only the edit sequence. Read WindTerm activeText.lineText after all peer replies. Labels delimit test-row excerpts where public lineText joins a soft wrap.","extra_dch2":"The final two cases run in a separate fresh session; the same two unedited bodies also occur in the baseline controls."},
+  "case_columns": ["case","row","input_body","input_mark_count","setup_cpr","edit_column","command","observed_body","observed_mark_count","edit_cpr","observed_body_sha256"],
+  "cases": [
+    ["ich-before-wide-0",3,"A界Z",0,[3,87],84,"@","A 界Z",0,[3,84],"8437b42a94396e420cc86cf7fb9943d42e721355c4778ac21ca2b3bb8c2c4e6f"],
+    ["ich-before-wide-17",4,"A界Z",17,[4,87],84,"@","A 界Z",17,[4,84],"2861ff0e5dd6d26a181fd8fdc2012f9726e0cd17d82ff8830b0ab7db5fe0364a"],
+    ["ich-before-wide-4096",5,"A界Z",4096,[5,87],84,"@","A 界Z",4096,[5,84],"1b9b903fbe92a1b2d18bbe5a93fd8322bc429ff8e911e5f1d22453090ebf7c73"],
+    ["dch-before-wide-0",6,"A界Z",0,[6,87],83,"P","界Z",0,[6,83],"6dd9e5810807c5cfe23dd53f0d6d742a8a2c09346968aac0f36a0d1c45ab9f3b"],
+    ["dch-before-wide-17",7,"A界Z",17,[7,87],83,"P","界Z",17,[7,83],"a4a5ac5b50341796522b30f89b3a94ab559a051c9c729eda2c53555a763068fc"],
+    ["dch-before-wide-4096",8,"A界Z",4096,[8,87],83,"P","界Z",4096,[8,83],"1db86d0aaf73bf1082077d8daea2fde72760fe255c92261f27870a2b8e584a7a"],
+    ["ich-on-trail",9,"A界Z",0,[9,87],85,"@","A 界Z",0,[9,85],"8437b42a94396e420cc86cf7fb9943d42e721355c4778ac21ca2b3bb8c2c4e6f"],
+    ["dch-on-lead",10,"A界Z",0,[10,87],84,"P","A界Z",0,[10,84],"6a849d62e9f1f7b10bc18a8e417e80b1ed91a37a0ab47f4158b72c7f0231466c"],
+    ["dch-on-trail",11,"A界Z",0,[11,87],85,"P","AZ",0,[11,85],"38318c00d873bcdbf1dd521e4c68bcf16945d7e63a97f0f9d92b1c9fcbb2338e"],
+    ["dch-both-halves",12,"A界Z",17,[12,87],84,"2P","AZ",0,[12,84],"38318c00d873bcdbf1dd521e4c68bcf16945d7e63a97f0f9d92b1c9fcbb2338e"],
+    ["ich-right-full",13,"ABCDEF界Z",17,[13,91],83,"@"," ABCDEF界",17,[13,83],"5a856f450099687b89cfce9cead0b750c6f90a3f00516619ef8685adb2d9d771"],
+    ["ich-right-half",14,"ABCDEFG界",17,[15,1],83,"@"," ABCDEFG",0,[14,83],"f1d22eaa9a411919ef1ec3a873643e3205ff10fd9103fec40cd67d8a17ae206f"],
+    ["ich-right-both",15,"ABCDEFG界",0,[15,91],83,"2@","  ABCDEFG",0,[15,83],"60f7ebe958167cbf388fd45dbed5160574c4064a500a0df6c5508765430b5ff2"],
+    ["ich-right-trail",16,"ABCDEFG界",0,[16,91],91,"@","ABCDEFG ",0,[16,91],"815f7738f32385faefb2f53a929a90ad191b0c073fafb06f06a783f393000343"],
+    ["dch-right-shift-pair",17,"ABCDEFG界",17,[18,1],83,"P","BCDEFG界",17,[17,83],"326a61cdc3c407693147ebdbf789bd9782508df883d1b02ab200c322830a7f14"],
+    ["dch-right-trail",18,"ABCDEFG界",0,[18,91],91,"P","ABCDEFG界",0,[18,91],"771840ca265be34f26126e71ce8df0a59394525a159ea91b796ae19e731f3d77"],
+    ["dch2-right-pair-0",3,"ABCDEFG界",0,[3,91],83,"2P","CDEFG界",0,[3,83],"6611aec32ab35e60f2d0c3a0e0b3f15016039fe2f91aff451f354f114e5f0595"],
+    ["dch2-right-pair-17",4,"ABCDEFG界",17,[5,1],83,"2P","CDEFG界",17,[4,83],"754adb573f7b15c0ce28035cfdfea4c41a5a9fe52783f08f4c85448cec80529d"]
+  ],
+  "rectangle_protocol": {"setup":"CUP(row,1); TF + two-digit row + | + A + 界 + 0 or 1 U+0301 + Z|K; DSR 6. One mark in ich-lead, dch-before, dch-entire.","commands":"control none; ich-lead CUP7 ICH1; ich-trail CUP8 ICH1; dch-before CUP6 DCH1; dch-lead CUP7 DCH1; dch-trail CUP8 DCH1; dch-entire CUP7 DCH2; ich-before CUP6 ICH1. Query CPR after edit.","observation":"After the replies and two matching snapshots separated by at least 400 ms, activeText.visibleRectFromPosition(lineStart + UTF-8 byte offset). Rects below are [character, x from this line start in pixels, reported rectangle width]. Column advance 8 pixels, line height 18. Reported glyph rectangle width is distinct from its column advance."},
+  "rectangle_columns": ["case","row","observed_body","edit_cpr","rects"],
+  "rectangles": [
+    ["control",3,"A界Z|K",[3,7],[["A",40,8],["界",48,13],["Z",64,8],["|",72,8],["K",80,8]]],
+    ["ich-lead",4,"A 界́Z|K",[4,7],[["A",40,8],[" ",48,8],["界",56,21],["Z",72,8],["|",80,8],["K",88,8]]],
+    ["ich-trail",5,"A 界Z|K",[5,8],[["A",40,8],[" ",48,8],["界",56,13],["Z",72,8],["|",80,8],["K",88,8]]],
+    ["dch-before",6,"界́Z|K",[6,6],[["界",40,21],["Z",56,8],["|",64,8],["K",72,8]]],
+    ["dch-lead",7,"A界Z|K",[7,7],[["A",40,8],["界",48,13],["Z",64,8],["|",72,8],["K",80,8]]],
+    ["dch-trail",8,"AZ|K",[8,8],[["A",40,8],["Z",48,8],["|",56,8],["K",64,8]]],
+    ["dch-entire",9,"AZ|K",[9,7],[["A",40,8],["Z",48,8],["|",56,8],["K",64,8]]],
+    ["ich-before",10," A界Z|K",[10,6],[[" ",40,8],["A",48,8],["界",56,13],["Z",72,8],["|",80,8],["K",88,8]]]
+  ],
+  "outside_margin_setup": "Wait for stable NAWS. DECOM off, DECAWM on, full margins, ED2; CUP(999,1), DSR6 finds row 25. Fill row r at col1 with TF + two-digit r + -ROW. Select DECSTBM 4;11 or full margins, CUP(25,91), DSR6; write contiguous EN then DSR6. Compare two matching public text+rectangle snapshots at least 700ms apart in each process. Rects are [x,y,width,height] in the editor viewport.",
+  "outside_margin": [
+    {"margins":[4,11],"replies":[[25,1],[25,91],[25,2]],"document_lines":25,"first_row_y":[0,18,36,54,72,90,108,126,144,162,180,198,216,234,252,270,288,306,324,342,360,378,396,414,432],"last_marker_text_without_gap":"NF25-ROW{82 spaces}E","E_rect":[867,432,8,18],"N_rect":[147,432,8,18],"rows_1_to_24_text_unchanged":true},
+    {"margins":[1,25],"replies":[[25,1],[25,91],[25,2]],"document_lines":26,"first_row_y":[-18,0,18,36,54,72,90,108,126,144,162,180,198,216,234,252,270,288,306,324,342,360,378,396,414],"last_marker_text_without_gap":"TF25-ROW{82 spaces}EN","E_rect":[867,414,8,18],"N_rect":[147,432,8,18],"rows_1_to_24_text_unchanged":true}
+  ],
+  "matching_group_sha256": {"r30-ied-baseline":"85cfea2a105a9ca741ac993bd3b5d8a3e9590cdb18655e5d3f5152a0f08ce073","r30-ichdch":"4fc52349c4b9a773a747335d73292ea9ee1c378f8818ab5b8582cc5cfcf7fbdc","r30-ied-two":"871661d8bf1c75b88009be81de397ae399707c466339f696ce874d1fc8c60c2b","r30-ied-byte-geometry":"8cb31e6727fa767f4c460a056a5ed070aaee03215910a21fe039d4416bec4e93","r30-bottom-partial":"2ea385ad2b63584d3a1994244be9e9a78eeaf38190cbbdc804b76c9755208d6e","r30-bottom-full":"93b73c19a8f4e3ea30f81068f9870bc936029c0a4c035fbbb3887a781925879d"}
+}
