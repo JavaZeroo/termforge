@@ -1,0 +1,534 @@
+{
+  "schema": "termforge-r155-qt-zoom-fix-v1",
+  "build": {
+    "source": "9309066a1605f33dd49c7ae5a189024b3330f2f8",
+    "tree": "7e605f7b8f38140fb886c46c4bd0b8ce5ff9281c",
+    "runner": "20261123.321.1"
+  },
+  "workflow_run": 46842952796,
+  "workflow_job": 143327923713,
+  "artifact_id": 15583999168,
+  "artifact_zip_sha256": "2710b70ab90f038d33a13e1626be9e428c3f0514f4e4bc8409181faee69319b0",
+  "runtime_file_count_verified": 30,
+  "differing_binary_hashes_from_pre_fix_build": {
+    "qt_native_ime_single_test.exe": "01c67236e5ec2a1737868ccef014e208108a434d7764a14e6c2ec8b04349530c",
+    "shell_input_client.exe": "78db562a66f4e1f3be6dd617265ee93306ca4c2f248264e7ee8d553c91275af2",
+    "conpty-backend/conpty.dll": "92ab6b08bd865e1bca01d6cdf39fe01b660fb0b8dbf4b760828ac37d5b712b23",
+    "conpty-backend/OpenConsole.exe": "5c17bb734925d3778ad4a7f6767c3bf5667020b9b7d198c25a836226ef9c2b44"
+  },
+  "native": {
+    "start_utc": "2026-12-02T08:44:22.0597681Z",
+    "end_utc": "2026-12-02T08:44:28.2621388Z",
+    "os": "Windows 11 x64 build 26300",
+    "qt": "6.10.3",
+    "primary_pixels": [
+      1024,
+      768
+    ],
+    "dpi": 96,
+    "driver_sha256": "dc8634aaafce0b9981d21ea82f1dcaf1fb99031c0ceac5f38d1774333eb1ba53",
+    "actions": [
+      {
+        "stage": "zoom-during",
+        "returned": 4,
+        "foreground_verified": true,
+        "action": "Ctrl+=",
+        "requested": 4
+      },
+      {
+        "stage": "zoom-after-cancel",
+        "returned": 4,
+        "foreground_verified": true,
+        "action": "Ctrl+=",
+        "requested": 4
+      }
+    ],
+    "snapshots": [
+      {
+        "foreground": true,
+        "cursor": {
+          "height": 22,
+          "width": 9,
+          "x": 10,
+          "y": 55
+        },
+        "resize_pending": false,
+        "columns": 84,
+        "image_sha256": "cda8c9a62d1e0744f97aef21a88578c73b4e2db68f116e956528707a1396e48c",
+        "terminal_focus": true,
+        "phase": "composing-before",
+        "dpr": 1,
+        "rows": 21,
+        "requested_font_points": 11,
+        "app_rect": [
+          114,
+          59,
+          910,
+          638
+        ],
+        "bands": [
+          [
+            122,
+            60,
+            532,
+            113
+          ],
+          [
+            133,
+            168,
+            771,
+            182
+          ],
+          [
+            133,
+            185,
+            771,
+            202
+          ]
+        ]
+      },
+      {
+        "foreground": true,
+        "cursor": {
+          "height": 22,
+          "width": 9,
+          "x": 10,
+          "y": 55
+        },
+        "resize_pending": false,
+        "columns": 84,
+        "image_sha256": "cda8c9a62d1e0744f97aef21a88578c73b4e2db68f116e956528707a1396e48c",
+        "terminal_focus": true,
+        "phase": "composing-after",
+        "dpr": 1,
+        "rows": 21,
+        "requested_font_points": 11,
+        "app_rect": [
+          114,
+          59,
+          910,
+          638
+        ],
+        "bands": [
+          [
+            122,
+            60,
+            532,
+            113
+          ],
+          [
+            133,
+            168,
+            771,
+            182
+          ],
+          [
+            133,
+            185,
+            771,
+            202
+          ]
+        ]
+      },
+      {
+        "foreground": true,
+        "cursor": {
+          "height": 22,
+          "width": 9,
+          "x": 10,
+          "y": 55
+        },
+        "resize_pending": false,
+        "columns": 84,
+        "image_sha256": "dfb93f5ee2aaca4ad416460e3f4c4f4643f2d38edd1c7642b3ca83ba391ad027",
+        "terminal_focus": true,
+        "phase": "cancelled-before",
+        "dpr": 1,
+        "rows": 21,
+        "requested_font_points": 11,
+        "app_rect": [
+          114,
+          59,
+          910,
+          638
+        ],
+        "bands": [
+          [
+            122,
+            60,
+            532,
+            113
+          ]
+        ]
+      },
+      {
+        "foreground": true,
+        "cursor": {
+          "height": 24,
+          "width": 10,
+          "x": 10,
+          "y": 57
+        },
+        "resize_pending": false,
+        "columns": 75,
+        "image_sha256": "f723d648166a65aaf8e3566543dd9893a11cfda64e82a9e1b3d8747c030fc77a",
+        "terminal_focus": true,
+        "phase": "cancelled-after",
+        "dpr": 1,
+        "rows": 19,
+        "requested_font_points": 12,
+        "app_rect": [
+          114,
+          59,
+          910,
+          638
+        ],
+        "bands": [
+          [
+            122,
+            60,
+            532,
+            113
+          ]
+        ]
+      }
+    ],
+    "fixed_pinyin_hkl": "8040804",
+    "commit_utf8": [
+      "e4bda0e5a5bd"
+    ],
+    "independent_receiver_hex": "03e4bda0e5a5bd03",
+    "receiver_file_sha256": "c5ae7e4f797ac1b573076ce43500b5733ae9b8a78ff24854b416ef81e33b6e94",
+    "natural_inner_exit": 0,
+    "natural_outer_exit": 0,
+    "inner_job_active": 0,
+    "outer_job_active": 0,
+    "presented_done": null
+  },
+  "original_separate_repeat": {
+    "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+    "child_sha256": "8981c132226ccf635608bf72fcea295e71ad285171cf66ba24ab836159aa17aa",
+    "driver_sha256": "26cfda29f151ed0c3ce3ffc88796176f8fc3272b96850cbd0f3a89b8acbfbba8",
+    "emitter_source_sha256": "e55b76b9b35b3fc67c4594c2d4b5a19d26e7719fb7f1417bdea97abb90a0662b",
+    "zoom_in_key_count": 64,
+    "send_input_each": [
+      4,
+      4
+    ],
+    "child_grid_by_action_count": [
+      [
+        42,
+        13
+      ],
+      [
+        36,
+        11
+      ],
+      [
+        30,
+        11
+      ],
+      [
+        30,
+        10
+      ],
+      [
+        26,
+        9
+      ],
+      [
+        22,
+        9
+      ],
+      [
+        19,
+        8
+      ],
+      [
+        16,
+        7
+      ],
+      [
+        16,
+        7
+      ],
+      [
+        14,
+        7
+      ],
+      [
+        12,
+        6
+      ],
+      [
+        10,
+        6
+      ],
+      [
+        10,
+        6
+      ],
+      [
+        8,
+        5
+      ],
+      [
+        8,
+        5
+      ],
+      [
+        8,
+        5
+      ],
+      [
+        8,
+        5
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        2
+      ]
+    ],
+    "sampled_frame_sha256": {
+      "baseline": "fee8810b48302b382cdefa92236dcaeb449c5222d2f409c27926435fb089f455",
+      "plus-1": "7bd62c5a3d5f11ef4b539365580df7608bd9a225f892215bb6991fe36f184548",
+      "plus-2": "6a46709e700ff5b872467bdf9c524b7fcca0dd2e48da650938cb8ae808c3cc19",
+      "plus-4": "901a06c2fe229e8b059ffa1ab30e32e27c6c8370f1875a3134a0fcd69bf1adc6",
+      "plus-8": "f4e2f7d6f5b265e68d98ce537f9887ed522747d802b8cc3155c2e267b9380c2d",
+      "plus-12": "920e5f2594fd1279668e3fdbbfe03a6504ca543d343c675bb2f0a59d09904bc9",
+      "plus-16": "499e05782a0f414bcd3f938388f2ce39c15a82db6fc7aba16f130caf43790c08",
+      "plus-24": "1ddd508d26f3d19a66795a40494293f597c319fb9362307a8b58d08f7765a4cc",
+      "plus-32": "5864d609a545f3c921719423d7cae1a99913a617a728dff29cb26377f1dee7a8",
+      "plus-40": "9b04d5f2b67a58f183d50c17953f26a6e24b38deb77c6564b130a7ef139aa4c9",
+      "plus-48": "ed5965c2217236dcdc62a1231aa950d0bc2ffee8220a46b25893bdcd15fdbc40",
+      "plus-56": "bd00d2608a267399dd9de3f3d51172a76d73ca68fccc21485f5d36c135a3e5b1",
+      "plus-64": "68263d0614cb20c7cab17b8992e72fcfee0f99a02514e2cc174b3fd44e0fbf75",
+      "reset": "44b8301c48dd79cd4c4d17feba915aa49f7ab83e1a6dc7a97470927018e995b6"
+    },
+    "visible_marker_line_pitch_first_three": [
+      18,
+      20,
+      21
+    ],
+    "final_ctrl_zero_grid": [
+      8,
+      2
+    ],
+    "inner_job": {
+      "active": 0,
+      "verified": true,
+      "termination": true,
+      "exit": 124
+    },
+    "outer_job": {
+      "status": "passed",
+      "active": 0,
+      "verified": true,
+      "termination": false,
+      "exit": 0
+    },
+    "natural_wait": 258
+  },
+  "additional_mixed_runtime_attempts": [
+    {
+      "stage": "before receiver ready",
+      "error": "Native receiver session did not start",
+      "cleanup_verified": true,
+      "complete_manifest": false
+    },
+    {
+      "stage": "before receiver ready",
+      "error": "Native receiver session did not start",
+      "cleanup_verified": true,
+      "complete_manifest": true
+    }
+  ]
+}
