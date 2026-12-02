@@ -904,8 +904,13 @@ public:
         // terminal (vendor/alacritty_terminal/src/term/mod.rs: goto(0, 0)).
         move(0, 0);
     }
-    void newline(bool automatic = false, size_t used_columns = 0) {
-        const int bottom = region_bottom();
+    void newline(bool automatic = false, size_t used_columns = 0, bool continue_marks = false) {
+        // Ordinary LF below the margins stops at the physical bottom. A mark
+        // continuation needs a distinct source row there: scroll the complete
+        // page once so the predecessor and successor remain in document order.
+        const bool full_page = continue_marks && row == height() - 1 && row > region_bottom();
+        const int top = full_page ? 0 : region_top();
+        const int bottom = full_page ? height() - 1 : region_bottom();
         auto& previous = lines[row];
         changed(previous);
         previous.ending = automatic ? LineEnding::soft_wrap : LineEnding::hard_break;
@@ -919,9 +924,9 @@ public:
         // rows below it must not disturb the region at all.
         if (row < bottom) { ++row; return; }
         if (row > bottom) { if (row + 1 < height()) ++row; return; }
-        if (region_top() > 0 || bottom < height() - 1) {
+        if (top > 0 || bottom < height() - 1) {
             // Scrolling inside the margins moves rows up and blanks the last one.
-            for (int r = region_top(); r < bottom; ++r) lines[r] = std::move(lines[r + 1]);
+            for (int r = top; r < bottom; ++r) lines[r] = std::move(lines[r + 1]);
             lines[bottom] = make_line(width(), Cell{}, next_id_);
             row = bottom;
             // A fresh row before retained rows below the region breaks the
@@ -942,14 +947,22 @@ public:
         if (cells < 0) throw InputError("unsupported Unicode scalar or sequence component");
         const bool mark = cells == 0;
         Style ink = style;
+        int destination = column;
+        bool pending = wrap_pending;
         if (mark) {
             if (last_row != row || last_column < 0) throw InputError("combining mark without adjacent base");
             auto& line = lines[last_row];
+            // Cropping a retained source tail changes visible document state.
+            // Reject exhausted revisions before materializing any cells.
+            require_content_revision();
+            if (line.version == (std::numeric_limits<uint64_t>::max)())
+                throw std::overflow_error("line version exhausted");
             materialize_columns(line);
             auto& base = line[last_column];
             if (line.has_mark_capacity(base)) {
                 changed(line);
                 line.append_mark(base, utf8);
+                base.written = true;
                 return;
             }
             // Keep the original zero-width scalar as the first mark of a
@@ -957,24 +970,32 @@ public:
             // must survive even when ordinary autowrap has been disabled.
             ink = base.style;
             cells = 1;
+            // CUP can place the protocol cursor on a wide trailing cell while
+            // the preceding attachment still belongs to its two-column lead.
+            // A continuation may only start after the complete footprint.
+            if (destination < last_column + base.width) {
+                destination = last_column + base.width;
+                if (destination == width()) { destination = width() - 1; pending = true; }
+            }
         }
         if (cells > width()) throw InputError("wide scalar cannot fit screen");
         // Insufficient room for a wide scalar keeps the existing pre-wrap
         // policy. The permission bit only gates consuming the delayed edge.
-        if (((autowrap_enabled_ || mark) && wrap_pending) || column + cells > width()) {
-            const auto used = static_cast<size_t>(wrap_pending ? width() : column);
-            column = 0; newline(true, used);
+        if (((autowrap_enabled_ || mark) && pending) || destination + cells > width()) {
+            const auto used = static_cast<size_t>(pending ? width() : destination);
+            newline(true, used, mark);
+            destination = 0;
         }
         auto& line = lines[row];
         changed(line);
         materialize_columns(line);
-        for (int c = column; c < column + cells; ++c) break_glyph(line, c);
-        line[column] = {utf8, cells, ink, mark ? size_t{1} : size_t{0}, true, false, mark};
+        for (int c = destination; c < destination + cells; ++c) break_glyph(line, c);
+        line[destination] = {utf8, cells, ink, mark ? size_t{1} : size_t{0}, true, false, mark};
         if (mark && grapheme_overflows_ != (std::numeric_limits<uint64_t>::max)()) ++grapheme_overflows_;
-        if (cells == 2) line[column + 1] = {"", 0, style, 0, true};
-        last_row = row; last_column = column;
-        if (column + cells == width()) { column = width() - 1; wrap_pending = true; }
-        else column += cells;
+        if (cells == 2) line[destination + 1] = {"", 0, style, 0, true};
+        last_row = row; last_column = destination;
+        if (destination + cells == width()) { column = width() - 1; wrap_pending = true; }
+        else column = destination + cells;
     }
     void erase_line(int mode) {
         if (mode > 2) throw InputError("unsupported erase mode");
