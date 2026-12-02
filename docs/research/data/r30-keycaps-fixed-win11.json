@@ -1,0 +1,777 @@
+{
+  "platform": "Windows 11 Pro x64 10.0.26100",
+  "dpi": 96,
+  "qt": "6.10.3 / windows",
+  "cell_px": [
+    9,
+    22
+  ],
+  "observer_build_run": 46866651833,
+  "source": "92ee6f207ddfeac94980cc4e2b56edeb4b69133d",
+  "tree": "97e476fe180cc947743215f172f43ffa4b145b3a",
+  "runtime_sha256": {
+    "concrt140.dll": "54716f0738af891f283d213b5c8d11b25896bb8ee3097d301eae718560cf974e",
+    "icuuc.dll": "59d134ddc15ae0594f0a328979f8201662fc82634ddb7c537b156e7cf871f5eb",
+    "msvcp140_1.dll": "206c931bf90fdad8816de3b5e2ef80b2bcaa9406c89ecc05fe6fddffe251e982",
+    "msvcp140_2.dll": "d50d7883f20d1dc6191768d3746f52dd9cac89c346ffaed5be1f110c2f34a838",
+    "msvcp140_atomic_wait.dll": "3d0cbfaa1bf3eecf5a3f4491d2960ee803cb994f30292c6adc4a07c498f60e2b",
+    "msvcp140_codecvt_ids.dll": "8a65c7596ef2e6938731f5a1058e7e40145b6d97967cc649231a076b9a608d78",
+    "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+    "qt_query_reply_test.exe": "c2a08025d97023290f19782b4069db97d0b149dd3bb756b2ecc7a1bf8e7d7132",
+    "Qt6Core.dll": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+    "Qt6Gui.dll": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+    "Qt6Network.dll": "203f8ddf83c015ce56752ebe7a1986472be7dbb95c20e13ac8e1d741d9ac93d1",
+    "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+    "vccorlib140.dll": "09f93d5ff96ae09767f3e1af3cdd43a5a58f2598654fc63089429bb6f9f4737f",
+    "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+    "vcruntime140_threads.dll": "40f39e8cee5f5a531b4010e18b807e8fe265b908dc58f959ecb7ebc6ea6cb11a",
+    "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+    "assets/fonts/RobotoMono-Regular.ttf": "af0bff7599c3df3831755c16e39b3c496df74b8c8d8a1161b14dc8461be17cb4",
+    "conpty-backend/conpty.dll": "6dfb3a21de9b37334929f6e4f0794e04ee82232362f65567e0c5be4161138b8f",
+    "conpty-backend/OpenConsole.exe": "f4611f8ceea08ec4814ac2e0a7d4dba6a40d604bf1deeb1e6807fc8e489fcb49",
+    "generic/qtuiotouchplugin.dll": "69498d05870aa583c31159f9350e3d8a598b895f6525de7b6fa382395ad27b9d",
+    "imageformats/qgif.dll": "ded464ef782f41862f391bc5b21c54d58f6aee670fc9f10a2d909ae5b0ba09a7",
+    "imageformats/qico.dll": "0c2abdf95d778bfed9863b8be817dc6cffe2dacdd1a85b2117b4b4ccb1a08e66",
+    "imageformats/qjpeg.dll": "cd965015cce4638361d7bc01193d92a041a227d46d0759ec25d2a1a8608a6b40",
+    "networkinformation/qnetworklistmanager.dll": "4bc26d5b613c507634fd10f07fe031fcbd4f02157d23b9eb1407de4dd6da8278",
+    "platforms/qoffscreen.dll": "a35f87f597b91121cfc0ef39dcb0a5e7ad2876850fbfaf6377edf80eaa067bfd",
+    "platforms/qwindows.dll": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36",
+    "styles/qmodernwindowsstyle.dll": "c279e7a97b21fcd7acdfde88cacb8baa119f563282e09c241acb3edee2bc9bbf",
+    "tls/qcertonlybackend.dll": "99d00b37bb2835c539366e4018a58e0ddad21e1c648a3f44f56335a0c1d34765",
+    "tls/qschannelbackend.dll": "b7035c3689b93f55b48112c3e85cf4b8550fefde3f7a044df2784c29330e6940"
+  },
+  "repeats_per_style_and_spelling": 2,
+  "native_cases_per_process": 12,
+  "per_process_job": {
+    "total": 4,
+    "active": 0,
+    "terminated": 0
+  },
+  "frames": {
+    "default": {
+      "plain": {
+        "png_sha256": "b17d8c32c176943f7adeb029ce5a1f6fd847f3c37f1c3b1e9ee09b68a6df869f",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b3752"
+      },
+      "vs16": {
+        "png_sha256": "b17d8c32c176943f7adeb029ce5a1f6fd847f3c37f1c3b1e9ee09b68a6df869f",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b3752"
+      },
+      "mark": {
+        "png_sha256": "5578340216ad94e741b70653c81e730f8482226fca79e1d1713f4543debbb2f7",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b3752"
+      },
+      "full": {
+        "png_sha256": "5578340216ad94e741b70653c81e730f8482226fca79e1d1713f4543debbb2f7",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b37521b5b31343b3752"
+      }
+    },
+    "reverse": {
+      "plain": {
+        "png_sha256": "41776f65b1b39c7bbbe9aa36d1c21b784a76298fc4787990a0019b7f02b9b389",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b3752"
+      },
+      "vs16": {
+        "png_sha256": "41776f65b1b39c7bbbe9aa36d1c21b784a76298fc4787990a0019b7f02b9b389",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b3752"
+      },
+      "mark": {
+        "png_sha256": "5f0e14fa1242354e03041140f2b0f70419bb1ac8ace9f859277294f0125ef35a",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b3752"
+      },
+      "full": {
+        "png_sha256": "5f0e14fa1242354e03041140f2b0f70419bb1ac8ace9f859277294f0125ef35a",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b37521b5b31343b3752"
+      }
+    },
+    "bright": {
+      "plain": {
+        "png_sha256": "c29347e27bbb9c33aabeb29223f729bf0d069109de0efb9e7cce16272a65722b",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b3752"
+      },
+      "vs16": {
+        "png_sha256": "c29347e27bbb9c33aabeb29223f729bf0d069109de0efb9e7cce16272a65722b",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b3752"
+      },
+      "mark": {
+        "png_sha256": "bddfd9c951eabfed672a48f1225d1a410811d6d1c1c762bf7d1b6ab293a4e33e",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b3752"
+      },
+      "full": {
+        "png_sha256": "bddfd9c951eabfed672a48f1225d1a410811d6d1c1c762bf7d1b6ab293a4e33e",
+        "client_received_hex": "1b5b333b37521b5b343b37521b5b353b37521b5b353b37521b5b353b37521b5b363b37521b5b373b37521b5b383b37521b5b383b37521b5b383b37521b5b393b37521b5b31303b37521b5b31313b37521b5b31313b37521b5b31313b37521b5b31323b37521b5b31333b37521b5b31343b37521b5b31343b37521b5b31343b3752"
+      }
+    }
+  },
+  "styles": {
+    "default": {
+      "background": "#1c1c1c",
+      "foreground": "#f8f8f2",
+      "adjacent_cells": [
+        {
+          "column": 4,
+          "ink": 42,
+          "rgb_sha256": "20eb0ba37477c84c10d95022eec6b313761e547a4f5cca534da9d89f74ec6524"
+        },
+        {
+          "column": 6,
+          "ink": 42,
+          "rgb_sha256": "20eb0ba37477c84c10d95022eec6b313761e547a4f5cca534da9d89f74ec6524"
+        },
+        {
+          "column": 7,
+          "ink": 44,
+          "rgb_sha256": "168c7e16c844003a69aa6c9b8e7737b7e99674770a7416de65ddb63dcede5baf"
+        }
+      ],
+      "keys": [
+        {
+          "base": "0",
+          "plain_rgb_sha256": "aee796d803e451828d7a53a68737abe2bfde1b0a5f326b4c0f9faf61062ac820",
+          "keycap_rgb_sha256": "eea1c0350f228d58fa54118e4ec69e2ad77132d64845fc0fe862b45de01a1181",
+          "central_strokes_rgb_sha256": "0727d460155418ce6b9dfc1258d1f268338f8b61d44b5cec82ce495262297fe8",
+          "source_copy_hex": {
+            "plain": "30",
+            "vs16": "30efb88f",
+            "mark": "30e283a3",
+            "full": "30efb88fe283a3"
+          },
+          "ink_pixels": [
+            70,
+            100
+          ]
+        },
+        {
+          "base": "1",
+          "plain_rgb_sha256": "2c15ca7eb0baed16fa44f2ae6d326a873d9497468ec804ef94872207f3d3830d",
+          "keycap_rgb_sha256": "e662b10b31b37b1e9928d5ff5e9229057c54875917e41024158419d3b13afebd",
+          "central_strokes_rgb_sha256": "86610230bcad4b00f375cc6656ce7f22608155f7cc91f78f56bfa104fa78ce65",
+          "source_copy_hex": {
+            "plain": "31",
+            "vs16": "31efb88f",
+            "mark": "31e283a3",
+            "full": "31efb88fe283a3"
+          },
+          "ink_pixels": [
+            26,
+            68
+          ]
+        },
+        {
+          "base": "2",
+          "plain_rgb_sha256": "6dfe4a3e5897e76102dd58bb85dbcb576aafb67e50eb6af69622d2812cfedf8d",
+          "keycap_rgb_sha256": "342994be2ac4bd690bc14d962f4f28503dda8866ea76405c95b12d282b160d4a",
+          "central_strokes_rgb_sha256": "cf01cbcd2cd5661e4e5dd394df3e9a0168054fd32fedcef5bf998c265a299c7e",
+          "source_copy_hex": {
+            "plain": "32",
+            "vs16": "32efb88f",
+            "mark": "32e283a3",
+            "full": "32efb88fe283a3"
+          },
+          "ink_pixels": [
+            49,
+            87
+          ]
+        },
+        {
+          "base": "3",
+          "plain_rgb_sha256": "ed403ddaaa77672a2bd092c63afd5e5d0909c1abc6d631bd34dee34f6d81d7ec",
+          "keycap_rgb_sha256": "6a7267e545f4c9d8474dc728356f62e1bf290d0677c67b800bc161accc5e447a",
+          "central_strokes_rgb_sha256": "c0ecb4ec98b3e4336a4ff3222848770809be2990972cc4958cd7c7d2b205ddaa",
+          "source_copy_hex": {
+            "plain": "33",
+            "vs16": "33efb88f",
+            "mark": "33e283a3",
+            "full": "33efb88fe283a3"
+          },
+          "ink_pixels": [
+            52,
+            90
+          ]
+        },
+        {
+          "base": "4",
+          "plain_rgb_sha256": "e2412cc9cefb22c951301d324fa3c5d56b9c249f4dbdcc8f3c06b7e16c796a3d",
+          "keycap_rgb_sha256": "be1bd281d6cae2911d919bd514273c700d963c94e2908d67217dcf8fe7eff8c5",
+          "central_strokes_rgb_sha256": "886954364649e01d64a103c120d10731c56a0e3a64ba3c78e1ccb820fb8f64b0",
+          "source_copy_hex": {
+            "plain": "34",
+            "vs16": "34efb88f",
+            "mark": "34e283a3",
+            "full": "34efb88fe283a3"
+          },
+          "ink_pixels": [
+            54,
+            93
+          ]
+        },
+        {
+          "base": "5",
+          "plain_rgb_sha256": "c5290d220fde995506d06d6d470f60344b571eab577e2e36c57d87940b4e35f3",
+          "keycap_rgb_sha256": "6a3ed1182260b2ddd40ac61d2a549450cbf7aa72feab603dfb9a486367fe524d",
+          "central_strokes_rgb_sha256": "608e2700b8b6be0678835a5036919ef16407a499f565c072d3dcd583223fbd30",
+          "source_copy_hex": {
+            "plain": "35",
+            "vs16": "35efb88f",
+            "mark": "35e283a3",
+            "full": "35efb88fe283a3"
+          },
+          "ink_pixels": [
+            51,
+            89
+          ]
+        },
+        {
+          "base": "6",
+          "plain_rgb_sha256": "f55b0e9f47cd62bfb55d7e28e8f041861d2824f376ceffb63e247a7a43273a3f",
+          "keycap_rgb_sha256": "ca5e2d8ad31c32da7d3684e171b4e677f5aaac3ff068f4283be4bb5202a291b9",
+          "central_strokes_rgb_sha256": "136addb4b5c8b0a0eef4731dd70a22f6673082ff66f6866bff5051b052e663ea",
+          "source_copy_hex": {
+            "plain": "36",
+            "vs16": "36efb88f",
+            "mark": "36e283a3",
+            "full": "36efb88fe283a3"
+          },
+          "ink_pixels": [
+            52,
+            89
+          ]
+        },
+        {
+          "base": "7",
+          "plain_rgb_sha256": "7a86d689e64d1418c5d914853f4d0d020d74177d1ca8e69989a11b5b35cbc658",
+          "keycap_rgb_sha256": "d4148e23beb5f8d40c42d944e35807afc8d713ea91be61dc34e5f75221aef3bf",
+          "central_strokes_rgb_sha256": "daee320cf07ea729f754ba15b2de0b0ab0029f7a0d73b4d02feae9d193b42f87",
+          "source_copy_hex": {
+            "plain": "37",
+            "vs16": "37efb88f",
+            "mark": "37e283a3",
+            "full": "37efb88fe283a3"
+          },
+          "ink_pixels": [
+            38,
+            78
+          ]
+        },
+        {
+          "base": "8",
+          "plain_rgb_sha256": "fc3fa1dd0baeb26a3a464d4967b59ccaf4c524829771fdb21a57b84d1d572bd7",
+          "keycap_rgb_sha256": "2668765f942a4d85d24cf97916bb3bcc1da4bcfeaf744f24cc8bef62ebd5c051",
+          "central_strokes_rgb_sha256": "8c15048de343a8e25183889ee11c86e78bf86acc242ab1fd09c503c96a2a6ca7",
+          "source_copy_hex": {
+            "plain": "38",
+            "vs16": "38efb88f",
+            "mark": "38e283a3",
+            "full": "38efb88fe283a3"
+          },
+          "ink_pixels": [
+            61,
+            99
+          ]
+        },
+        {
+          "base": "9",
+          "plain_rgb_sha256": "43180d1d5ccdba57e8587c02164a965788c0f2cfd01459fcd0e6837bbf79d863",
+          "keycap_rgb_sha256": "18c10a14e8390733e3987e6e7f71e3452dc1b9c03fca4591d16712fc1b9d4a1a",
+          "central_strokes_rgb_sha256": "549fd8b5819c2e4d675e81693550caa420b23dac68516011e7779192c3388df3",
+          "source_copy_hex": {
+            "plain": "39",
+            "vs16": "39efb88f",
+            "mark": "39e283a3",
+            "full": "39efb88fe283a3"
+          },
+          "ink_pixels": [
+            54,
+            91
+          ]
+        },
+        {
+          "base": "#",
+          "plain_rgb_sha256": "68691b5e9875f12f708697c9dc24c14eefeb8d40d808b0811245e47240296dc0",
+          "keycap_rgb_sha256": "0ba954ff5abf8d3433a246bd391a77f62f9a7b0016aebdd904a6a71144c9fe12",
+          "central_strokes_rgb_sha256": "c92baaf5bec11f466786008f14265454642e77902190f4aa814741089893e8f1",
+          "source_copy_hex": {
+            "plain": "23",
+            "vs16": "23efb88f",
+            "mark": "23e283a3",
+            "full": "23efb88fe283a3"
+          },
+          "ink_pixels": [
+            63,
+            101
+          ]
+        },
+        {
+          "base": "*",
+          "plain_rgb_sha256": "99c61b3b529ab4c120b45132d04447dc82923e1a52e37ae67e1fafaeac977c1f",
+          "keycap_rgb_sha256": "a803f26cbab94401e0720ee3da0e6c9f67fe63bb08cac6bc150de6ebf1567ec0",
+          "central_strokes_rgb_sha256": "cc901cc637955024d1364cc2e846c3ffa9e005033d62ca4cca5f6afb0eacf519",
+          "source_copy_hex": {
+            "plain": "2a",
+            "vs16": "2aefb88f",
+            "mark": "2ae283a3",
+            "full": "2aefb88fe283a3"
+          },
+          "ink_pixels": [
+            38,
+            77
+          ]
+        }
+      ]
+    },
+    "reverse": {
+      "background": "#f8f8f2",
+      "foreground": "#1c1c1c",
+      "adjacent_cells": [
+        {
+          "column": 4,
+          "ink": 42,
+          "rgb_sha256": "8bb2b08659993be2d45c3420e5b5d232a964b8142af05d19fea6b95f02118961"
+        },
+        {
+          "column": 6,
+          "ink": 42,
+          "rgb_sha256": "8bb2b08659993be2d45c3420e5b5d232a964b8142af05d19fea6b95f02118961"
+        },
+        {
+          "column": 7,
+          "ink": 44,
+          "rgb_sha256": "286c364e6a3b248cc126ca0c7b2d56a3178ee273dcdc17e665116e222502bc78"
+        }
+      ],
+      "keys": [
+        {
+          "base": "0",
+          "plain_rgb_sha256": "9dad0acdb44fb4aed541889c0234190de7371324e03a51266e62871adc7c0d86",
+          "keycap_rgb_sha256": "e98fa2554fe2ca690a5935b68fb4db1dc90b2becac46418e805be248a35f3ace",
+          "central_strokes_rgb_sha256": "e2b16f1eea6d0041a49bcda0bc4e053da0e996ac0ebaf887f0c6371e043e44df",
+          "source_copy_hex": {
+            "plain": "30",
+            "vs16": "30efb88f",
+            "mark": "30e283a3",
+            "full": "30efb88fe283a3"
+          },
+          "ink_pixels": [
+            70,
+            100
+          ]
+        },
+        {
+          "base": "1",
+          "plain_rgb_sha256": "89227e1b93d57c255746b852fe96e87429e47ae980ff15456b8b5ee4cb7ca3b8",
+          "keycap_rgb_sha256": "7b25295501cfe4e394b691f682ee40da1194fa5d472d355e45e2a48feb170452",
+          "central_strokes_rgb_sha256": "04c8466a970cdc38089f8661736ab4587c1aa3f799df870d5b763201fdb2d347",
+          "source_copy_hex": {
+            "plain": "31",
+            "vs16": "31efb88f",
+            "mark": "31e283a3",
+            "full": "31efb88fe283a3"
+          },
+          "ink_pixels": [
+            26,
+            68
+          ]
+        },
+        {
+          "base": "2",
+          "plain_rgb_sha256": "87525a8700c10ee148832d31d3f16a186ae5d5eadcede72a6127a2463c95da77",
+          "keycap_rgb_sha256": "b173bb94643cc60a79a187c5ae0cb0b3266505d5057d0a0e68ca871a17eec842",
+          "central_strokes_rgb_sha256": "32b21b6b2d4c651bb215bdfb03559c91f4ca4619a592880de94b4277b5b891eb",
+          "source_copy_hex": {
+            "plain": "32",
+            "vs16": "32efb88f",
+            "mark": "32e283a3",
+            "full": "32efb88fe283a3"
+          },
+          "ink_pixels": [
+            49,
+            87
+          ]
+        },
+        {
+          "base": "3",
+          "plain_rgb_sha256": "8a149eef9fa05335e2ee49e8dcf5fa82fc49253a96f444bd1311848c129d1631",
+          "keycap_rgb_sha256": "a2b52de6ea3807289f78bcefead58600782163788549c1633852a574447d8bfc",
+          "central_strokes_rgb_sha256": "704272bbfa628f66b9bd3cbbfe404d3b19f0e5ff0d743e0de02d491ed64504c3",
+          "source_copy_hex": {
+            "plain": "33",
+            "vs16": "33efb88f",
+            "mark": "33e283a3",
+            "full": "33efb88fe283a3"
+          },
+          "ink_pixels": [
+            52,
+            90
+          ]
+        },
+        {
+          "base": "4",
+          "plain_rgb_sha256": "d19859fd666f7f25986095c33145eb59b60ca685f2efef99dfd6b1ddb92f4d91",
+          "keycap_rgb_sha256": "6fc8b8163239d4e8563dc2cf935691522eb81ff2648077083aad017a6c274397",
+          "central_strokes_rgb_sha256": "cbea12a8fa969f8c5304de8e0c3b0eccef42f9d60b7c4353f56f758de36a70bc",
+          "source_copy_hex": {
+            "plain": "34",
+            "vs16": "34efb88f",
+            "mark": "34e283a3",
+            "full": "34efb88fe283a3"
+          },
+          "ink_pixels": [
+            54,
+            93
+          ]
+        },
+        {
+          "base": "5",
+          "plain_rgb_sha256": "dfd7cbfcef786bc9545d8aa002b3b8b1d3e194e5aa46fd734e6575b2d104a59b",
+          "keycap_rgb_sha256": "de1cf2fbff5e14bca43c26094e9a9ddb1bfb36e5c1fc97a52e75b59d0cb2144b",
+          "central_strokes_rgb_sha256": "217629fd3e7748e5eb76bba292cb430e91c96fe20083260c0c878043ea801376",
+          "source_copy_hex": {
+            "plain": "35",
+            "vs16": "35efb88f",
+            "mark": "35e283a3",
+            "full": "35efb88fe283a3"
+          },
+          "ink_pixels": [
+            51,
+            89
+          ]
+        },
+        {
+          "base": "6",
+          "plain_rgb_sha256": "12cc4efc19a9308b8c6130ccd8595075a5732ffffbf697533995beda3bdc7552",
+          "keycap_rgb_sha256": "a6bd197fa9dbb79e77a3da773fbe45b3775c468b9d674ae3e02605cc1307c916",
+          "central_strokes_rgb_sha256": "e04d9aca979323f55fa5a3eb4dd877617c196c7d935cb5b1703a58823f0e8d93",
+          "source_copy_hex": {
+            "plain": "36",
+            "vs16": "36efb88f",
+            "mark": "36e283a3",
+            "full": "36efb88fe283a3"
+          },
+          "ink_pixels": [
+            52,
+            89
+          ]
+        },
+        {
+          "base": "7",
+          "plain_rgb_sha256": "08a5daa481b88ffaf4577c8ce7941aed4f27281345505f2041246b0be6b2ea13",
+          "keycap_rgb_sha256": "3c037d3febd205107e85ce44c3d22ba050b0acc85f8478fbe25c600a9af0e723",
+          "central_strokes_rgb_sha256": "d0f3134d3426bed0bc25f727af0bf90acc0973b78af3f127ab98feeb60854706",
+          "source_copy_hex": {
+            "plain": "37",
+            "vs16": "37efb88f",
+            "mark": "37e283a3",
+            "full": "37efb88fe283a3"
+          },
+          "ink_pixels": [
+            38,
+            78
+          ]
+        },
+        {
+          "base": "8",
+          "plain_rgb_sha256": "98fba66abe28d1f33f4c2a4d86c7e35f00aea144c29e9a5873ddea60c8533770",
+          "keycap_rgb_sha256": "fac1a1cd7c7f4652196e65f472d17926a3ba7ce59378d5016da527fdcf56f6f1",
+          "central_strokes_rgb_sha256": "567451f7b602a2154e3330d67d2f9ba0990916f7f129201d3d21cf3ba261cb5a",
+          "source_copy_hex": {
+            "plain": "38",
+            "vs16": "38efb88f",
+            "mark": "38e283a3",
+            "full": "38efb88fe283a3"
+          },
+          "ink_pixels": [
+            61,
+            99
+          ]
+        },
+        {
+          "base": "9",
+          "plain_rgb_sha256": "197353a6b01308f9cca565953dea4a09db1b9ed20d0ddf656e9ca0d5572021ec",
+          "keycap_rgb_sha256": "8855d3b3b96a0843b6593c687d57d6751199a150420a46f0d90708baf6ccb4e2",
+          "central_strokes_rgb_sha256": "a75806cd42c0702db9d9c7927718df1c933553192011ba04059c1e32bcb2d2f2",
+          "source_copy_hex": {
+            "plain": "39",
+            "vs16": "39efb88f",
+            "mark": "39e283a3",
+            "full": "39efb88fe283a3"
+          },
+          "ink_pixels": [
+            54,
+            91
+          ]
+        },
+        {
+          "base": "#",
+          "plain_rgb_sha256": "031102d1f1c75ea3da6e17fbf807958ded1e7ec57604f612b1f07909edf8c382",
+          "keycap_rgb_sha256": "d38e905e6446aba6bd77fc23b5082a2d276a550bd2e964d6c6f0d6fc4fbf7a91",
+          "central_strokes_rgb_sha256": "a41d46ce63f0b70c686b2a9aa8e9a2ef6900b600fab5f38b38653f19b4d57049",
+          "source_copy_hex": {
+            "plain": "23",
+            "vs16": "23efb88f",
+            "mark": "23e283a3",
+            "full": "23efb88fe283a3"
+          },
+          "ink_pixels": [
+            63,
+            101
+          ]
+        },
+        {
+          "base": "*",
+          "plain_rgb_sha256": "e08d4f30868aa445f0807e45b6ddb3cad5d9702c0b018d72f512fb7b3ae53cbc",
+          "keycap_rgb_sha256": "9cbfaa326dcd653093bf9c40fc42034096220d63b63eae3650f16a5fd0f2308c",
+          "central_strokes_rgb_sha256": "fccdc903fddbcd493c0f09a6ab11651b7228ca530db0bfd5e8b2846ccef54b60",
+          "source_copy_hex": {
+            "plain": "2a",
+            "vs16": "2aefb88f",
+            "mark": "2ae283a3",
+            "full": "2aefb88fe283a3"
+          },
+          "ink_pixels": [
+            38,
+            77
+          ]
+        }
+      ]
+    },
+    "bright": {
+      "background": "#14181c",
+      "foreground": "#f7f9fa",
+      "adjacent_cells": [
+        {
+          "column": 4,
+          "ink": 42,
+          "rgb_sha256": "9219c392a0191576c34b02d9c7e5cef58c17510bffce8a43e8bf3cc9143fa48e"
+        },
+        {
+          "column": 6,
+          "ink": 42,
+          "rgb_sha256": "9219c392a0191576c34b02d9c7e5cef58c17510bffce8a43e8bf3cc9143fa48e"
+        },
+        {
+          "column": 7,
+          "ink": 44,
+          "rgb_sha256": "e7f6a430b19c59261220d98460a60126263158548c1d1b2bfc032486c93ccbe9"
+        }
+      ],
+      "keys": [
+        {
+          "base": "0",
+          "plain_rgb_sha256": "66c3ddfbc1e9275e60aa2838ef4db358524c4b7ae3546cfb843395fe05cdf794",
+          "keycap_rgb_sha256": "1e76d98a21c4a7ec3fce8d72a44a3f6037e110d8a9124f4d083f2e1a199c5cf2",
+          "central_strokes_rgb_sha256": "0f0f6a76a8637e9a7f2d8a8b777dab6b02dd4423ff25851efc20d9fb1893de2d",
+          "source_copy_hex": {
+            "plain": "30",
+            "vs16": "30efb88f",
+            "mark": "30e283a3",
+            "full": "30efb88fe283a3"
+          },
+          "ink_pixels": [
+            70,
+            100
+          ]
+        },
+        {
+          "base": "1",
+          "plain_rgb_sha256": "ddc91133b3ee2bcd9be08ddd4839a1b65a6d7db25a36612c7d4a33cbc7c25859",
+          "keycap_rgb_sha256": "92d929223a56744e27bb9f58f8dd3b2e671f8f73151ab215151b29d4fc5149ca",
+          "central_strokes_rgb_sha256": "354a2d0ca30365cc3c85e52db0432f6f9d221c95445f4c035c6ae24bd40b1456",
+          "source_copy_hex": {
+            "plain": "31",
+            "vs16": "31efb88f",
+            "mark": "31e283a3",
+            "full": "31efb88fe283a3"
+          },
+          "ink_pixels": [
+            26,
+            68
+          ]
+        },
+        {
+          "base": "2",
+          "plain_rgb_sha256": "498c3f984a543bad93b19a4b6ba493f576ce053ec89707834cc0b097ac4e4892",
+          "keycap_rgb_sha256": "7e6b3608fa44900bdf8d78c3716ee23d09dc7231196136bf9595f7a8f575ec8e",
+          "central_strokes_rgb_sha256": "728bbf4864cbe69431ab18053a4efd66748398a4cfe6b93304475adc2028c232",
+          "source_copy_hex": {
+            "plain": "32",
+            "vs16": "32efb88f",
+            "mark": "32e283a3",
+            "full": "32efb88fe283a3"
+          },
+          "ink_pixels": [
+            49,
+            87
+          ]
+        },
+        {
+          "base": "3",
+          "plain_rgb_sha256": "ef7722186bd91ea30749f57b080d8e2990a0382e5f40a3a215c38453804e5b2b",
+          "keycap_rgb_sha256": "a894a216e280c2e98d50f9cf827ef514d3ff4917e6df4dbaf6ef8634a4e5205f",
+          "central_strokes_rgb_sha256": "d0ce0cb739dd0d339ab5a53e3fff004137f165e6731793e567d008b14423279e",
+          "source_copy_hex": {
+            "plain": "33",
+            "vs16": "33efb88f",
+            "mark": "33e283a3",
+            "full": "33efb88fe283a3"
+          },
+          "ink_pixels": [
+            52,
+            90
+          ]
+        },
+        {
+          "base": "4",
+          "plain_rgb_sha256": "35128a824234c6174a2b874f5714d7ff8061d99782fecce00bdd8e327a6de840",
+          "keycap_rgb_sha256": "43e2f9654ad07e1a3710a243c37e2cf39f1e87a3ae5b5d87853aeedb93f89114",
+          "central_strokes_rgb_sha256": "9e965b986005ebd1170af2b97cbc55ac5a56195f5a85941b501c49671238e759",
+          "source_copy_hex": {
+            "plain": "34",
+            "vs16": "34efb88f",
+            "mark": "34e283a3",
+            "full": "34efb88fe283a3"
+          },
+          "ink_pixels": [
+            54,
+            93
+          ]
+        },
+        {
+          "base": "5",
+          "plain_rgb_sha256": "1566d41fbeb88c197326d4cdee319e4e477f849138ceabb53665d0a20762e9bd",
+          "keycap_rgb_sha256": "33208bad5bca41213bdf0cb178b69d6677b3cb9019e4bfaad46e553260410e98",
+          "central_strokes_rgb_sha256": "399fed84d5037a057291a23414b564d4fc5e2c02653a097a6d19af8aa10e90fe",
+          "source_copy_hex": {
+            "plain": "35",
+            "vs16": "35efb88f",
+            "mark": "35e283a3",
+            "full": "35efb88fe283a3"
+          },
+          "ink_pixels": [
+            51,
+            89
+          ]
+        },
+        {
+          "base": "6",
+          "plain_rgb_sha256": "86cdcefbb55c754b2d702c5ee92002ff52ac0fcbef82c55d4bb1e4092676cd8c",
+          "keycap_rgb_sha256": "e99a95c2b43009596d3c3990f18b508fda15efa080fd5ddd1d61cb491edeb2bc",
+          "central_strokes_rgb_sha256": "e8016812e3755dec51af3ed120ae5e90547d30e10c4a3965e49afc5cbd9eb011",
+          "source_copy_hex": {
+            "plain": "36",
+            "vs16": "36efb88f",
+            "mark": "36e283a3",
+            "full": "36efb88fe283a3"
+          },
+          "ink_pixels": [
+            52,
+            89
+          ]
+        },
+        {
+          "base": "7",
+          "plain_rgb_sha256": "948163273ed5853f0ce08ca7ec4bdaf441f5336291fea87fb347a7c72f41b344",
+          "keycap_rgb_sha256": "47a0b4d1b92ecedfbc3f1e7900acfd975e5ec1871d8f225f3f7b5bb3b3bb0e3b",
+          "central_strokes_rgb_sha256": "f7efa66f7d9efa01b157739b160b9d8deae939c1a19de57170a9e83f20efdfa9",
+          "source_copy_hex": {
+            "plain": "37",
+            "vs16": "37efb88f",
+            "mark": "37e283a3",
+            "full": "37efb88fe283a3"
+          },
+          "ink_pixels": [
+            38,
+            78
+          ]
+        },
+        {
+          "base": "8",
+          "plain_rgb_sha256": "8d78a5fe8ce6bb6eef2f3b4d0495821181c35034fe70cdf0f229c101579e99e9",
+          "keycap_rgb_sha256": "6f062cf6a211e6df7d4432ff7f5c32f26abad5deec8bc4427221c4aafe5d506b",
+          "central_strokes_rgb_sha256": "104afd3fc95ba7c4bc77a4584ad39b9abc13e283e9c684279c7a446ff2fce8f7",
+          "source_copy_hex": {
+            "plain": "38",
+            "vs16": "38efb88f",
+            "mark": "38e283a3",
+            "full": "38efb88fe283a3"
+          },
+          "ink_pixels": [
+            61,
+            99
+          ]
+        },
+        {
+          "base": "9",
+          "plain_rgb_sha256": "10c16d2853ea94de2fc33c7187f256306033419132a0a506cd2bc50c09f7fd3c",
+          "keycap_rgb_sha256": "3c48ec5451a34700204da0033860720d24e6ff8369f8ff1cf4aec37a65086898",
+          "central_strokes_rgb_sha256": "2ba844b45c0e5a24831d4fc9d507e78c0cfdcc7f8fef5ebf330a46d551f18815",
+          "source_copy_hex": {
+            "plain": "39",
+            "vs16": "39efb88f",
+            "mark": "39e283a3",
+            "full": "39efb88fe283a3"
+          },
+          "ink_pixels": [
+            54,
+            91
+          ]
+        },
+        {
+          "base": "#",
+          "plain_rgb_sha256": "41c81f86f11553f72cee2b97f3c12f91be94d1c47991e8a32b814f80fc498ae4",
+          "keycap_rgb_sha256": "066aacb2209ffae6cb6bd7212a60d4bd1260e7ebdd42d837e0b8d2db3e72112f",
+          "central_strokes_rgb_sha256": "daa0bc60d0bee49aa183a0031e2da97e687eaf0618c693efec271937e55a1dcf",
+          "source_copy_hex": {
+            "plain": "23",
+            "vs16": "23efb88f",
+            "mark": "23e283a3",
+            "full": "23efb88fe283a3"
+          },
+          "ink_pixels": [
+            63,
+            101
+          ]
+        },
+        {
+          "base": "*",
+          "plain_rgb_sha256": "3bfef8c24c32e196ad3c0974c69e0434d35635f5be5a5536163b2d7bb310baab",
+          "keycap_rgb_sha256": "068d4f290d11c19d355538e704df4be8822efda9cffb2ec1bb055ee3b37b71a7",
+          "central_strokes_rgb_sha256": "ef30b942c2d0f22e53d0ad6ec81264d67d5b75926afa0a659d5db1a9263ec908",
+          "source_copy_hex": {
+            "plain": "2a",
+            "vs16": "2aefb88f",
+            "mark": "2ae283a3",
+            "full": "2aefb88fe283a3"
+          },
+          "ink_pixels": [
+            38,
+            77
+          ]
+        }
+      ]
+    }
+  },
+  "pre_fix": {
+    "source": "c5951f792d5c593696a3a3edd76e06165bb70cd3",
+    "observer_build_run": 46859701881,
+    "changed_by_vs16": 12,
+    "different_two_keycaps": 12
+  },
+  "general_control": {
+    "reference": "2026-12-02-native-glyphs.json",
+    "identical_client_rgb_rows": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      13,
+      14
+    ],
+    "changed_keycap_row": 12,
+    "repeats": 2
+  }
+}
