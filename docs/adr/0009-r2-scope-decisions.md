@@ -82,9 +82,9 @@
 
 ## 决策 9　SGR 鼠标拖动保留实际按钮状态（2026-12-02）
 
-用户确认「统一使用正确的拖动状态（推荐）。VT 应用收到标准 SGR，Win32 程序读到左键持续按下；记录与 WindTerm 的字节差异。」适用于本次核对的无修饰左键按下、跨格拖动、松开。Qt 从窗口事件取得网格位置及实际按钮状态，通过现有会话输入队列发送。固定 ConPTY 使用已有 VT 或 Win32 输入路径。默认及关闭鼠标上报后，文字选择沿用本地行为。
+用户确认「统一使用正确的拖动状态（推荐）。VT 应用收到标准 SGR，Win32 程序读到左键持续按下；记录与 WindTerm 的字节差异。」适用于本次核对的无修饰左键按下、跨格拖动、松开。Qt 从窗口事件取得网格位置及实际按钮状态，通过现有会话输入队列发送。固定 ConPTY 使用已有 VT 或 Win32 输入路径。仅在跟踪与 SGR 格式同时开启时上报。默认、关闭跟踪或仅启用旧格式时保留本地选择。旧格式跨越第 95 列或行的完整手势仍归 #28，包含按住时扩宽网格。
 
-WindTerm 2.7.0 的两次实际前台会话均在已按下左键时从 (7,3) 移至 (10,3)，对端仍收到 \`CSI <32;10;3m\`，随后的松开为 \`CSI <3;10;3m\`。固定 ConPTY 读入原样字节时，Win32 记录的左键状态依次为 1、0、0。采用标准 SGR 后，Qt 发 \`CSI <32;10;3M\` 和 \`CSI <0;10;3m\`，Win32 依次得到 1、1、0。原 DLL 的 Vim 编辑中缩放合同仍归 #28。[原版系统鼠标两轮](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [同一实际 Qt 手势的 VT 与 Win32 对照](https://github.com/JavaZeroo/termforge/actions/runs/46856118243/job/143373000754) · [xterm SGR 格式](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Extended-coordinates)
+WindTerm 2.7.0 的两次实际前台会话均在已按下左键时从 (7,3) 移至 (10,3)，对端仍收到 `CSI <32;10;3m`，随后的松开为 `CSI <3;10;3m`。固定 ConPTY 读入原样字节时，Win32 记录的左键状态依次为 1、0、0。采用标准 SGR 后，Qt 发 `CSI <32;10;3M` 和 `CSI <0;10;3m`，Win32 依次得到 1、1、0。原 DLL 的 Vim 编辑中缩放合同仍归 #28。[原版系统鼠标两轮](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [同一实际 Qt 手势的 VT 与 Win32 对照](https://github.com/JavaZeroo/termforge/actions/runs/46856118243/job/143373000754) · [xterm SGR 格式](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Extended-coordinates)
 
 ## 实施边界
 

@@ -97,9 +97,8 @@ static void mouse_reporting_modes() {
         p.feed("\x1b[?1002l\x1b[?1000h");
         check(mouse.encode(0, 10, 3, false, true).empty(), "press/release tracking reported motion");
         p.feed("\x1b[?1006l");
-        check(mouse.encode(0, 7, 3, false, false) == "\x1b[M '#", "legacy mouse press differs");
-        check(mouse.encode(0, 10, 3, true, false) == "\x1b[M#*#", "legacy mouse release differs");
-        check(mouse.encode(0, 224, 3, false, false).empty(), "legacy column wrapped to another cell");
+        check(mouse.encode(0, 7, 3, false, false).empty(), "tracking alone produced a legacy press");
+        check(mouse.encode(0, 100, 3, true, false).empty(), "SGR-off release reached the input stream");
         p.feed("\x1b[?1006h\x1b" "c");
         check(!mouse.active() && !mouse.sgr, "RIS retained mouse mode");
         p.finish();
