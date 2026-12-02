@@ -2,7 +2,7 @@ name: R1 official reference behavior
 
 on:
   push:
-    branches: [codex/r28-focus-reference]
+    branches: [codex/r28-mouse-native-reference]
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Pinned package verification failed' }
           python -m pip install frida==17.5.1
           if ($LASTEXITCODE) { exit 1 }
-      - name: Check native foreground transitions and peer data twice
+      - name: Check the held left button and original SGR peer bytes twice
         run: |
           foreach ($i in 1,2) {
             python -m research.ui.focus_reference

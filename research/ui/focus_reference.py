@@ -14,11 +14,10 @@ try:msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
 except OSError:sys.exit('Original reference already running')
 # Preserve the existing Telnet decoder and reply only on a group delimiter.
 src=(root/'research/ui/r1_vt_fixture.py').read_text(encoding='utf8')
-src=src.replace('content = payload(self.state["columns"])','content = b"TF_FOCUS_DEFAULT\\r\\n"')
+src=src.replace('content = payload(self.state["columns"])', 'content = bytes.fromhex("1b5b333b3148") + b"TF_MOUSE_READY" + bytes.fromhex("1b5b31323b3148")')
 src=src.replace('                self.state["received_hex"] = received.hex()', '''                completed=received.count(124)
                 if completed != self.state.get("completed",0):
-                    if completed==1: connection.sendall(b"\\x1b[?1004hTF_FOCUS_APP\\r\\n")
-                    if completed==2: connection.sendall(b"\\x1b[?1004lTF_FOCUS_RESET\\r\\n")
+                    if completed==1: connection.sendall(bytes.fromhex("1b5b3f31303032681b5b3f31303036681b5b333b3148") + b"TF_MOUSE_TRACK" + bytes.fromhex("1b5b31323b3148"))
                     self.state["completed"]=completed
                 self.state["received_hex"] = received.hex()''')
 env={};exec(src,env);vt.Peer=env['Peer']
@@ -29,34 +28,40 @@ def drive(command,out,job,timeout):
     driver=original[original.index('// Scenario driver'):original.index('        else if(stage===3)')]
     driver=driver.replace('sample(\'initial\');','').replace('__SCENARIO_TIMEOUT_MS__','40000')
     driver+="""
-        else if(stage>=3 && stage<=5){
+        else if(stage>=3 && stage<=7){
             scan();
-            const expected=['TF_FOCUS_DEFAULT','TF_FOCUS_APP','TF_FOCUS_RESET'][stage-3];
-            if(!editor||engine===null)return;
-            const present=evalText('JSON.stringify((function(){var t=window.activeText;if(!t)return [];var lines=[];for(var i=0;i<6;i++)lines.push(t.lineText(i));return lines;})())');
-            if(!present||!JSON.parse(present).some(s=>typeof s==='string'&&s.includes(expected)))return;
-            if(!globalThis.fVisits)globalThis.fVisits=[];
-            const action=globalThis.fphase||0;
-            const mainH=ptr(winId(main).toString());
-            const appstate=fn(gui,'?applicationState@QGuiApplication@@SA?AW4ApplicationState@Qt@@XZ','int',[]);
-            const helper=ptr('__HELPER__');
+            if(!editor || !engine)return;
+            const mainH=ptr(winId(main).toString()), helper=ptr('__HELPER__');
             const fg=fn(user,'GetForegroundWindow','pointer',[])();
-            const activate=fn(user,'SetForegroundWindow','int',['pointer']);
-            const post=fn(user,'PostMessageW','int',['pointer','uint32','pointer','pointer']);
-            const needHelper=action===1;
-            if (needHelper ? !fg.equals(helper)||appstate()!==2 : !fg.equals(mainH)||appstate()!==4) {
-                if (!globalThis.fWait) globalThis.fWait=Date.now();
-                if(Date.now()-fWait>4000) throw Error('foreground gate stage '+stage+' phase '+action+' main='+fg.equals(mainH)+' helper='+fg.equals(helper)+' qt='+appstate());
-                if(action===0){activate(mainH);if(fg.equals(helper))post(helper,0x8001,mainH,ptr(0));}
-                due=Date.now()+80;return;
+            const state=fn(gui,'?applicationState@QGuiApplication@@SA?AW4ApplicationState@Qt@@XZ','int',[])();
+            if(!fg.equals(mainH)||state!==4){
+                if(stage!==3)throw Error('lost device foreground');
+                if(!globalThis.focusDue)globalThis.focusDue=Date.now()+4000;
+                if(Date.now()>focusDue)throw Error('foreground unavailable');
+                fn(user,'SetForegroundWindow','int',['pointer'])(mainH);
+                if(fg.equals(helper))fn(user,'PostMessageW','int',['pointer','uint32','pointer','pointer'])(helper,0x8001,mainH,ptr(0));
+                due=Date.now()+100;return;
             }
-            globalThis.fWait=0;
-            fVisits.push({mode:stage-3,phase:action,fg:fg.equals(mainH)?'terminal':'helper',qt:appstate()});
-            if(action===0){focus(editor,7);activate(helper);}
-            if(action===1){post(helper,0x8001,mainH,ptr(0));}
-            if(action<2){globalThis.fphase=action+1;due=Date.now()+300;return;}
-            globalThis.fphase=0;focus(editor,7);key(editor,124,0,'|');
-        } else if(stage===6){if((peerState()||{}).completed!==3)return;finished=true;send({kind:'complete',visits:fVisits});}
+            const marker=stage===3?'TF_MOUSE_READY':'TF_MOUSE_TRACK';
+            const r=JSON.parse(evalText('JSON.stringify((function(){var t=window.activeText;if(!t||t.lineText(2).indexOf("'+marker+'")!==0)return null;var s=t.lineStart(2),a=t.visibleRectFromPosition(s),b=t.visibleRectFromPosition(s+4);return {x:a.x,y:a.y,w:(b.x-a.x)/4,h:a.height};})())'));
+            if(!r)return;
+            if(r.w<=0||r.h<=0)throw Error('bad cell geometry');
+            const screen=(col)=>{const local=Memory.alloc(8),pt=Memory.alloc(8);local.writeS32(r.x+(col-1)*r.w+Math.floor(r.w/2));local.add(4).writeS32(r.y+Math.floor(r.h/2));mapGlobal(viewPort(),pt,local);return pt;};
+            const pressed=()=>!!(fn(user,'GetAsyncKeyState','int16',['int'])(1)&0x8000);
+            const verify=(pt)=>{const top=fn(user,'WindowFromPoint','pointer',['int64'])(pt.readS64());
+                if(top.isNull()||!fn(user,'GetAncestor','pointer',['pointer','uint32'])(top,2).equals(mainH))throw Error('mouse point is not owned by this target');};
+            const move=(pt)=>{verify(pt);if(!fn(user,'SetCursorPos','bool',['int','int'])(pt.readS32(),pt.add(4).readS32()))throw Error('pointer move failed');};
+            const position=(pt)=>{const cur=Memory.alloc(8); if(!fn(user,'GetCursorPos','bool',['pointer'])(cur)||cur.readS64().compare(pt.readS64())!==0)throw Error('wrong mouse position');};
+            const sendButton=(pt,flags)=>{verify(pt);position(pt);const input=Memory.alloc(40); input.writeByteArray(new Uint8Array(40));input.add(20).writeU32(flags);
+                if(fn(user,'SendInput','uint32',['uint32','pointer','int'])(1,input,40)!==1)throw Error('SendInput failed');};
+            if(!globalThis.mouseStates)globalThis.mouseStates=[];
+            mouseStates.push({stage,foreground:true,applicationState:state,leftDown:pressed()});
+            if(stage===3){if(pressed())throw Error('button already down');focus(editor,7);move(screen(7));key(editor,124,0,'|');}
+            if(stage===4){if(pressed())throw Error('button already down');sendButton(screen(7),2);}
+            if(stage===5){if(!pressed())throw Error('press missing');move(screen(10));}
+            if(stage===6){if(!pressed())throw Error('pointer moved with button released');sendButton(screen(10),4);}
+            if(stage===7){if(pressed())throw Error('button remained down');position(screen(10));key(editor,124,0,'|');}
+        } else if(stage===8){if((peerState()||{}).completed!==2)return;finished=true;send({kind:'complete',visits:mouseStates});}
         stage++;due=Date.now()+250;
     }catch(e){finished=true;send({kind:'failed',stage,error:String(e)});}finally{busy=false;}
 }});
@@ -90,10 +95,12 @@ if (!fn(user,'GetUserObjectInformationW','bool',['pointer','int','pointer','uint
 from research.ui import launch as owned
 from ctypes import wintypes as w
 import ctypes as c,os
-out=d/('focus-window-'+str(time.time_ns()))
+out=d/('native-mouse-'+str(time.time_ns()))
 prepare=owned.prepare;peers=[]
 def setup(source,where):
-    app=prepare(source,where); peer=vt.Peer(where);peers.append(peer)
+    app=prepare(source,where)
+    assert '"text.autoCopySelection": false' in (where/'app/global/wind.config').read_text(encoding='utf-8')
+    peer=vt.Peer(where);peers.append(peer)
     sessions=where/'profile/.wind/profiles/default.v10/terminal/user.sessions'
     sessions.write_text(json.dumps([{'session.group':'TermForge Lab','session.label':'TF_KEYS','session.protocol':'Telnet',
         'session.target':'127.0.0.1','session.port':peer.port,'session.uuid':'00000000-0000-4000-8000-000000000001'}]),encoding='utf8')
