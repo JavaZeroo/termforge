@@ -280,7 +280,7 @@ diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adapt
 +        page.Cursor().ResetDelayEOLWrap();
 +        page.Cursor().SetPosition(page.Buffer().ClampPositionWithinLine(position));
 +    }
-@@ -1993,0 +2019,7 @@ void AdaptDispatch::RequestMode(const DispatchTypes::ModeParams param)
+@@ -2018,0 +2044,7 @@ void AdaptDispatch::RequestMode(const DispatchTypes::ModeParams param)
 +        if (_api.IsConPTY())
 +        {
 +            auto& parser = _api.GetStateMachine();
