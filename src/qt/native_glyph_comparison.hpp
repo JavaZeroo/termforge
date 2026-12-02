@@ -53,6 +53,12 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
     const QRect area(left, top, px(margin + 22 * width) - left, px(margin + (last + 1) * height) - top);
     const auto image = client_glyph_strip(window, area);
     require(!image.isNull(), "terminal client capture failed");
+    const auto artifacts = qEnvironmentVariable("TERMFORGE_TEST_ARTIFACTS");
+    if (!artifacts.isEmpty()) {
+        require(QDir().mkpath(artifacts) &&
+                image.save(QDir(artifacts).filePath(QStringLiteral("native-glyph-frame.png"))),
+                "could not preserve the native glyph frame");
+    }
     std::vector<QByteArray> fingerprints;
     QJsonArray observations;
     bool matches = true;
