@@ -37,6 +37,7 @@
 #include <QContextMenuEvent>
 #include <QMouseEvent>
 #include "emoji_selection.hpp"
+#include "word_selection.hpp"
 #include <QResizeEvent>
 #include <QScrollBar>
 #include <QStyle>
@@ -256,12 +257,16 @@ class TerminalWidget final : public QWidget {
             display_row, static_cast<size_t>(column),
             ViewAffinity::leading, painted_page_->mapping.layout_revision());
     }
-    bool select_clicked_emoji(QPointF point) {
-        // A double click hits the glyph underneath the pointer. A drag hits
-        // a caret boundary, which can be on the next glyph in the same pixel.
+    bool select_clicked_word(QPointF point) {
+        // Emoji use the glyph underneath the pointer. Word selection starts
+        // at the text caret, which can be beyond that glyph in the same pixel.
         const TextDocument document(model_.screen());
         const auto position = selection_position(point, MouseHit::cell);
-        const auto range = position ? emoji_at(document, *position) : std::nullopt;
+        auto range = position ? emoji_at(document, *position) : std::nullopt;
+        if (!range) {
+            const auto caret = selection_position(point, MouseHit::nearest);
+            if (caret) range = word_at_caret(document, *caret);
+        }
         return range && selection_.set(document, *range);
     }
     void extend_selection(QPointF point) {
@@ -502,7 +507,7 @@ class TerminalWidget final : public QWidget {
         if (selecting_ && event->type() == QEvent::MouseButtonDblClick) {
             double_click_time_ = event->timestamp();
             double_click_point_ = event->position();
-            if (select_clicked_emoji(event->position())) {
+            if (select_clicked_word(event->position())) {
                 selection_anchor_.reset();
                 selecting_ = false;
                 update(); event->accept(); return;

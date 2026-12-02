@@ -1,41 +1,17 @@
 #pragma once
 
 #include "../../experiments/core/text_selection.hpp"
+#include "selection_glyph_cursor.hpp"
 #include <QRegularExpression>
 #include <deque>
 
 namespace termforge::qt {
-// Screen owns the cells and the soft-wrap links. Follow one glyph at a time
-// so selecting from a long wrapped line never requires copying the whole line.
-struct EmojiSelectionCursor {
-    size_t row, glyph;
-    DocumentLine line;
-
-    const TextSpan& span() const { return line.projection.spans[glyph]; }
-    QString text() const {
-        const auto& s = span();
-        return QString::fromUtf8(line.projection.text.data() + s.byte_begin,
-                                 static_cast<qsizetype>(s.byte_end - s.byte_begin));
-    }
-    bool step(const TextDocument& document, bool forward) {
-        if (forward && glyph + 1 < line.projection.spans.size()) { ++glyph; return true; }
-        if (!forward && glyph > 0) { --glyph; return true; }
-        if (forward ? !line.joins_next : (row == 0 || !document.meta(row - 1).joins_next)) return false;
-        row = forward ? row + 1 : row - 1;
-        line = document.line(row);
-        if (line.projection.spans.empty()) return false;
-        glyph = forward ? 0 : line.projection.spans.size() - 1;
-        return true;
-    }
-};
-
 inline std::optional<TextRange> emoji_at(const TextDocument& document, TextPosition position) {
-    const auto row = document.index_of(position.line_id);
-    if (!row) return std::nullopt;
-    EmojiSelectionCursor clicked{*row, 0, document.line(*row)};
-    const auto& spans = clicked.line.projection.spans;
-    while (clicked.glyph < spans.size() && spans[clicked.glyph].column_end <= position.column) ++clicked.glyph;
-    if (clicked.glyph == spans.size() || position.column < clicked.span().column_begin) return std::nullopt;
+    const auto located = glyph_cursor(document, position);
+    if (!located) return std::nullopt;
+    const auto& clicked = *located;
+    if (clicked.glyph == clicked.line.projection.spans.size() || position.column < clicked.span().column_begin)
+        return std::nullopt;
 
     // Screen's combining marks already belong to the base cell, but ZWJ,
     // regional indicators and skin tones each have a physical cell. Include
@@ -52,7 +28,7 @@ inline std::optional<TextRange> emoji_at(const TextDocument& document, TextPosit
         return emoji_base.match(text).hasMatch() ? Kind::emoji : Kind::other;
     };
     struct Part { QString text; Kind kind; TextPosition begin, end; };
-    const auto part = [&](const EmojiSelectionCursor& cursor) {
+    const auto part = [&](const SelectionGlyphCursor& cursor) {
         const auto s = cursor.text();
         return Part{s, kind(s), *document.position(cursor.row, cursor.span().column_begin),
                     *document.position(cursor.row, cursor.span().column_end)};
