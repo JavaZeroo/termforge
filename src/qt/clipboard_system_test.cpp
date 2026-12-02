@@ -48,9 +48,11 @@ std::u16string read_cf(HWND owner) {
     const auto* text = static_cast<const char16_t*>(GlobalLock(memory));
     if (!text) throw std::runtime_error("independent GlobalLock failed");
     const size_t units = GlobalSize(memory) / sizeof(char16_t);
-    std::u16string result;
-    for (size_t i = 0; i < units && text[i]; ++i) result.push_back(text[i]);
+    const auto* end = std::find(text, text + units, u'\0');
+    const bool terminated = end != text + units;
+    std::u16string result(text, end);
     GlobalUnlock(memory);
+    require(terminated, "CF_UNICODETEXT has no terminating UTF-16 NUL");
     return result;
 }
 void write_cf(HWND owner, const std::u16string& text) {
@@ -453,7 +455,8 @@ int main(int argc, char** argv) {
                 std::make_unique<termforge::qt::SystemClipboardWriter>(terminal, reinterpret_cast<quintptr>(hwnd)));
         } else {
             hwnd = reinterpret_cast<HWND>(terminal.winId());
-            require(hwnd != nullptr, "Windows QPA did not provide a native widget HWND");
+            require(QGuiApplication::platformName() == QStringLiteral("windows") && IsWindow(hwnd),
+                    "Windows QPA did not provide a native widget HWND");
         }
         // This CI runner may not expose a usable system clipboard at all. Record
         // that environment boundary explicitly instead of turning it into a
@@ -532,6 +535,34 @@ int main(int argc, char** argv) {
                 "evicted selection was not reported invalid");
         require(read_cf(hwnd) == u"TF-COPY-SENTINEL", "evicted selection overwrote CF");
 
+        if (windows_qpa) {
+            QTest::keyClick(&terminal, Qt::Key_End, Qt::ControlModifier | Qt::ShiftModifier);
+            require(model.send(std::string(1, 'e')), "emoji fixture command rejected");
+            const std::string marker = "TF06|\xf0\x9f\x99\x82|Z";
+            int emoji_row = -1;
+            await([&] {
+                const int row_in_page = find_row(terminal, marker);
+                emoji_row = row_in_page - static_cast<int>(terminal.painted_row_offset());
+                return emoji_row >= 0;
+            }, model, lifecycle, "emoji marker not visible");
+            auto* native_window = terminal.windowHandle();
+            require(native_window != nullptr, "emoji double click requires the terminal's native window");
+            const std::u16string expected_emoji{0xd83d, 0xde42};
+            const auto copy_half = [&](int column) {
+                // Clear the previous selection on Z before testing each half independently.
+                QTest::mouseClick(native_window, Qt::LeftButton, Qt::NoModifier, point(terminal, emoji_row, 8));
+                require(!terminal.has_selection(), "single click did not clear the previous selection");
+                write_cf(hwnd, u"TF-EMOJI-COPY-SENTINEL");
+                QTest::mouseDClick(native_window, Qt::LeftButton, Qt::NoModifier, point(terminal, emoji_row, column));
+                QTest::keyClick(&terminal, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+                return read_cf(hwnd) == expected_emoji;
+            };
+            const bool left = copy_half(5);
+            const bool right = copy_half(6);
+            require(left && right, std::string("wide emoji double-click CF_UNICODETEXT mismatch: left=")
+                    + (left ? "exact" : "different") + ", right=" + (right ? "exact" : "different"));
+        }
+
         require(model.send(std::string(1, 'q')), "quit rejected");
         await([&] { return model.finished(); }, model, lifecycle, "child did not exit");
         require(model.exit_code() == 37 && model.cleanup_verified(), "child cleanup was not verified");
@@ -539,6 +570,7 @@ int main(int argc, char** argv) {
         std::cout << "{\"schema\":\"termforge-qt-clipboard-system-v1\",\"status\":\"passed\","
                      "\"keyboard_cf\":true,\"menu_cf\":true,\"empty_sentinel\":true,"
                      "\"occupied_failure\":true,\"release_success\":true,\"eviction_invalid\":true,"
+                     "\"emoji_double_click_both_halves_cf\":" << (windows_qpa ? "true" : "null") << ","
                      "\"cf_verified\":true,\"qpa\":\"" << (windows_qpa ? "windows" : "offscreen") << "\","
                      "\"offscreen_only\":" << (windows_qpa ? "false" : "true") << ","
                      "\"clipboard_owner\":\"" << (injected_owner ? "injected-hidden-win32-window" : "product-widget-native-hwnd") << "\","

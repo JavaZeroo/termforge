@@ -64,6 +64,10 @@ inline int selection_child(const std::wstring& record_path = {}) {
             tf_conpty::fail("ReadFile(selection child input)");
         if (received) { received.put(key); received.flush(); }
         if (key == 'q') return 37;
+        if (key == 'e') {
+            selection_write(output.get(), "\r\nTF06|\xf0\x9f\x99\x82|Z\r\nSEL>");
+            continue;
+        }
         if (key == 'o') {
             selection_numbered(output.get(), 121, 125);
             selection_write(output.get(), "SEL_APPEND\r\nSEL>");
