@@ -244,7 +244,8 @@ std::string native_style_grid(HANDLE output) {
 
 enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes, retained_emoji };
 
-int query_child(const std::filesystem::path& result, CursorTrace trace = CursorTrace::single_query) {
+int query_child(const std::filesystem::path& result, CursorTrace trace = CursorTrace::single_query,
+                bool wait_for_copy = false) {
     try {
         const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
         const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -301,6 +302,12 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                     write_binary("done-" + phase, "");
                 }
                 ++count;
+            }
+            if (wait_for_copy) {
+                write_binary("copy-ready", "");
+                const auto deadline = GetTickCount64() + product_finish_timeout_ms;
+                while (!std::filesystem::exists("copy-done") && GetTickCount64() < deadline) Sleep(2);
+                require(std::filesystem::exists("copy-done"), "live clipboard check did not finish");
             }
             // The parent validates the exact phase count for the selected reference.
             return phases.eof() && count > 0 ? 0 : 5;
@@ -977,6 +984,12 @@ QJsonArray long_mark_samples(const QJsonObject& reference) {
 void check_long_mark_copy(SessionModel& model, const QJsonArray& samples, bool system_clipboard) {
     termforge::qt::TerminalWidget terminal(model);
     prepare_mouse_grid(terminal);
+    if (system_clipboard) {
+        terminal.activateWindow();
+        terminal.setFocus();
+        require(QTest::qWaitFor([&] { return terminal.hasFocus(); }, child_reply_timeout_ms) && model.running(),
+                "clipboard shortcut requires a focused, running session");
+    }
     termforge::qt::SystemClipboardReader reader;
     for (const auto entry : samples) {
         const auto sample = entry.toObject();
@@ -998,6 +1011,8 @@ void check_long_mark_copy(SessionModel& model, const QJsonArray& samples, bool s
         if (system_clipboard) {
             const DWORD before = GetClipboardSequenceNumber();
             QTest::keyClick(&terminal, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+            require(terminal.last_copy().status == termforge::qt::ClipboardWrite::Status::ok,
+                    "live clipboard shortcut did not report a successful write");
             const auto actual = reader.read(terminal.winId());
             require(GetClipboardSequenceNumber() != before && actual.status == termforge::qt::ClipboardRead::Status::ok &&
                     actual.text == expected.toStdU16String(), "system clipboard differs from the complete selected input");
@@ -1091,10 +1106,20 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     write_binary(directory / "sources.hex", sources);
     SessionModel model;
     model.enable_transport_capture();
-    require(model.resize(91,25) && model.start(exe.wstring(), (unicode || words || native_glyphs || long_marks) ? L"--query-writes-child" : L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
+    const auto child = system_mark_copy ? L"--live-copy-child" :
+                       (unicode || words || native_glyphs || long_marks) ? L"--query-writes-child" : L"--cursor-child";
+    require(model.resize(91,25) && model.start(exe.wstring(), child, directory.wstring(), termforge::qt::tui_test::observe_input),
             "device-query child did not start");
     QElapsedTimer timer;
     timer.start();
+    if (system_mark_copy) {
+        const auto ready = directory / "copy-ready";
+        require(QTest::qWaitFor([&] { return model.finished() || std::filesystem::exists(ready); },
+                                product_finish_timeout_ms) && model.running() && std::filesystem::exists(ready),
+                "child did not reach the live clipboard check");
+        check_long_mark_copy(model, samples, true);
+        write_binary(directory / "copy-done", "");
+    }
     while (!model.finished() && timer.elapsed() < static_cast<qint64>(product_finish_timeout_ms)) QTest::qWait(5);
     require(model.finished() && model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 &&
             model.output_eof() && model.cleanup_verified() && model.active_processes_after() == 0,
@@ -1127,7 +1152,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     }
     if (long_marks) {
         require(model.screen().grapheme_overflows() == 1, "expected only the final row to spill");
-        check_long_mark_copy(model, samples, system_mark_copy);
+        if (!system_mark_copy) check_long_mark_copy(model, samples, false);
     }
     if (unicode) compare_unicode_mouse(model, record);
     if (words) compare_word_mouse(model, record);
@@ -1172,6 +1197,7 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && (std::string_view(argv[1]) == "--cursor-child" || std::string_view(argv[1]) == "--ris-child")) return query_child("replies.hex", CursorTrace::fixed_grid);
     if (argc == 2 && std::string_view(argv[1]) == "--query-writes-child") return query_child("replies.hex", CursorTrace::streamed_writes);
+    if (argc == 2 && std::string_view(argv[1]) == "--live-copy-child") return query_child("replies.hex", CursorTrace::streamed_writes, true);
     if (argc == 2 && std::string_view(argv[1]) == "--retained-emoji-child") return query_child("replies.hex", CursorTrace::retained_emoji);
     if (argc == 2 && std::string_view(argv[1]) == "--saved-cursor-child") return query_child("replies.hex", CursorTrace::saved_resize);
     if (argc == 2 && std::string_view(argv[1]) == "--content-child") return query_child("replies.hex", CursorTrace::content);
