@@ -153,22 +153,142 @@ static void exact_fit_pages_preserve_atoms() {
     same_source(before, parser.screen);
 }
 
-static void maximum_parser_cell_bytes_are_preserved() {
+static std::string repeated(std::string_view scalar, size_t count) {
+    std::string bytes;
+    bytes.reserve(scalar.size() * count);
+    while (count--) bytes.append(scalar);
+    return bytes;
+}
+
+static void check_copy(const TextDocument& document, TextRange range, const std::string& expected) {
+    TextSelection selection;
+    check(selection.set(document, range), "source range could not be selected");
+    const auto copy = selection.copy(document, expected.size());
+    check(copy.status == SelectionCopyStatus::ok && copy.text == expected, "selection changed original UTF-8");
+    const auto short_copy = selection.copy(document, expected.size() - 1);
+    check(short_copy.status == SelectionCopyStatus::limit_exceeded && short_copy.text.empty(),
+          "bounded copy returned a truncated sequence");
+}
+
+static void check_find(const TextDocument& document, const std::string& query, TextRange expected) {
+    TextSearch search;
+    const auto generation = search.start(document, query);
+    for (size_t step = 0; step < 1000 && search.status() == SearchStatus::running; ++step)
+        search.step(document, generation, 128);
+    const auto result = search.match(document, 0);
+    check(search.status() == SearchStatus::complete && search.matches().size() == 1 && result &&
+          result->range.begin == expected.begin && result->range.end == expected.end,
+          "literal Find did not return the complete source cells across marks");
+}
+
+static void fixed_mark_counts(ParseMode mode, bool bytewise) {
+    for (const size_t count : {1, 16, 17, 32, 4096}) {
+        Parser parser(2, 6, 0, mode);
+        const auto atom = "e" + repeated("\xcc\x81", count);
+        feed(parser, "A" + atom + "Z", bytewise);
+        dsr(parser, "\x1b[1;4R");
+        const auto& cell = parser.screen.visible_lines()[0][1];
+        check(cell.text == atom && cell.width == 1 && cell.marks == count && !cell.grapheme_fragment &&
+              parser.grapheme_overflows() == 0 && parser.diagnostics().replaced_scalars == 0,
+              "fixed combining input did not remain on one original base");
+        HistoryViewport viewport;
+        const auto page = viewport.project(parser.screen, 6, 2, {0, 0}, 2);
+        check(same_cell(cell, page.snapshot.lines[0][1]), "projection rejected or rewrote a long base");
+        const TextDocument document(parser.screen);
+        const TextRange base{*document.position(0, 1), *document.position(0, 2)};
+        check_copy(document, base, atom);
+        check_find(document, "e\xcc\x81", base);
+    }
+}
+
+static void long_four_byte_scalars() {
     Parser parser(2, 4, 0);
-    // Existing Unicode-15 core representation: U+20000 plus 16 U+1D185 marks.
-    // 4 + 16*4 = 68 bytes. This is a storage bound, not an original-policy claim.
-    std::string atom = "\xf0\xa0\x80\x80";
-    for (int i = 0; i < 16; ++i) atom += "\xf0\x9d\x86\x85";
+    const auto atom = "\xf0\xa0\x80\x80" + repeated("\xf0\x9d\x86\x85", 4096);
     parser.feed(atom + "Z");
-    check(atom.size() == 68 && parser.screen.visible_lines()[0][0].marks == 16,
-          "maximum parser Cell fixture differs");
-    const Screen before = parser.screen;
     HistoryViewport viewport;
     const auto page = viewport.project(parser.screen, 4, 2, {0, 0}, 2);
-    check(page.snapshot.lines[0][0].text == atom && page.snapshot.lines[0][0].marks == 16 &&
-          page.snapshot.lines[0][0].width == 2 && page.snapshot.lines[0][1].width == 0 &&
-          page.snapshot.lines[0][2].text == "Z", "valid maximum-sized Cell was truncated or rejected");
-    same_source(before, parser.screen);
+    const auto& row = page.snapshot.lines[0];
+    check(atom.size() == 16388 && row[0].text == atom && row[0].marks == 4096 &&
+          row[0].width == 2 && row[1].width == 0 && row[2].text == "Z",
+          "supplementary base or marks lost UTF-8 or their wide footprint");
+}
+
+// A full physical row budget is different from a fixed limit per glyph. Each
+// cell can still store its reserved marks after a neighboring cell used the pool.
+static void shared_budget_reuse(ParseMode mode, bool bytewise) {
+    Parser parser(2, 8, 0, mode);
+    const auto capacity = Line::reserved_marks_per_cell + Line::shared_mark_limit;
+    const auto full = repeated("\xcc\x81", capacity);
+    const auto reserve = repeated("\xcc\x82", Line::reserved_marks_per_cell);
+    feed(parser, "A" + full + "B" + reserve + "\xcc\x83", bytewise);
+    const auto& row = parser.screen.visible_lines()[0];
+    check(row[0].text == "A" + full && row[1].text == "B" + reserve && row[2].text == "\xcc\x83" &&
+          row[2].grapheme_fragment && row[2].marks == 1 && row[2].width == 1 &&
+          parser.grapheme_overflows() == 1, "shared budget allocation did not preserve the next cell's reserve");
+    feed(parser, "\x1b[1;1HX\x1b[1;4HD" + full, bytewise);
+    check(parser.screen.visible_lines()[0][3].text == "D" + full && parser.grapheme_overflows() == 1,
+          "overwriting a base did not release its shared marks");
+    feed(parser, "\x1b[2K\rE" + full, bytewise);
+    check(parser.screen.visible_lines()[0][0].text == "E" + full && parser.grapheme_overflows() == 1,
+          "erasing the row did not release its shared marks");
+    parser.feed("\x1b[?1049h\x1b[?1049l\x1b" "c");
+    check(parser.grapheme_overflows() == 1 && parser.diagnostics().replaced_scalars == 0,
+          "switching buffers or resetting duplicated or forgot a recorded fragment");
+}
+
+static void spilled_marks_at_margin(ParseMode mode, bool bytewise, bool autowrap) {
+    Parser parser(3, 6, 4, mode);
+    if (!autowrap) parser.feed("\x1b[?7l");
+    const auto capacity = Line::reserved_marks_per_cell + Line::shared_mark_limit;
+    const auto base = "\xe7\x95\x8c" + repeated("\xcc\x81", capacity - 1) + "\xcc\x82";
+    const auto first = "\xcc\x83" + repeated("\xcc\x81", capacity - 2) + "\xcc\x84";
+    const std::string second = "\xcc\x85";
+    feed(parser, "ABCD\x1b[31m" + base + first + second + "Z", bytewise);
+    dsr(parser, "\x1b[2;4R");
+    const auto& upper = parser.screen.visible_lines()[0];
+    const auto& lower = parser.screen.visible_lines()[1];
+    check(upper[4].text == base && upper[4].marks == capacity && upper[4].width == 2 &&
+          upper[5].width == 0 && continues_into(upper, lower), "the margin spill lost its wide base or soft join");
+    check(lower[0].text == first && lower[0].marks == capacity && lower[0].width == 1 &&
+          lower[1].text == second && lower[1].marks == 1 && lower[1].width == 1 &&
+          lower[0].grapheme_fragment && lower[1].grapheme_fragment &&
+          lower[0].written && lower[1].written && lower[0].style.fg == 1 && lower[1].style.fg == 1 &&
+          lower[2].text == "Z" && parser.grapheme_overflows() == 2 && parser.diagnostics().replaced_scalars == 0,
+          "fragment storage, style, suffix or counter differs");
+
+    auto check_document = [&] {
+        const TextDocument document(parser.screen);
+        const auto begin = *document.position(0, 4), next = *document.position(1, 0);
+        const auto one = *document.position(1, 1), two = *document.position(1, 2);
+        check_copy(document, {begin, two}, base + first + second);
+        check_copy(document, {next, two}, first + second);
+        check_find(document, "\xcc\x82\xcc\x83", {begin, one});
+        check_find(document, "\xcc\x84\xcc\x85", {next, two});
+        HistoryViewport viewport;
+        // Wider projection puts both separately budgeted source rows together.
+        const auto page = viewport.project(parser.screen, 10, 2, {0, 0}, 2);
+        const auto& joined = page.snapshot.lines.at(0);
+        check(joined[4].text == base && joined[5].width == 0 && joined[6].text == first &&
+              joined[7].text == second && joined[8].text == "Z", "joined projection lost fragment text");
+        one_span(page.snapshot.mapping.project(document, {begin, two}, viewport.layout_revision()), 0, 4, 8);
+        auto job = viewport.begin_projection(parser.screen, 10, 1);
+        const auto partial = viewport.step_projection(parser.screen, job, 1);
+        check(!partial.page && partial.status == ProjectionStepStatus::yielded,
+              "incremental projection published half of the soft-wrapped marked row");
+        const auto complete = viewport.step_projection(parser.screen, job, 1);
+        check(complete.page && complete.page->snapshot.lines.size() == 1,
+              "incremental projection did not finish the joined row");
+        for (size_t column = 0; column < joined.size(); ++column)
+            check(same_cell(joined[column], complete.page->snapshot.lines[0].at(column)),
+                  "incremental projection changed a joined cell");
+        one_span(complete.page->snapshot.mapping.project(document, {begin, two}, viewport.layout_revision()), 0, 4, 8);
+        check(parser.grapheme_overflows() == 2, "read-only projection counted a new spill");
+    };
+    check_document();
+    parser.screen.resize(3, 8);
+    parser.feed("\x1b[3;1H\n\n");
+    check(parser.screen.history_size() == 2, "fixture did not move both source rows into history");
+    check_document();
 }
 
 static void source_window_does_not_publish_a_partial_logical_row() {
@@ -251,14 +371,35 @@ static void invalid_imported_source(InvalidSource kind) {
     });
 }
 
+static void check_invalid_import_views(HistoryViewport& viewport, const Screen& screen) {
+    rejects_without_publication(viewport, screen, [&] {
+        (void)viewport.project(screen, 8, 2, {0, 0}, 2);
+    });
+    auto job = viewport.begin_projection(screen, 8, 2);
+    rejects_without_publication(viewport, screen, [&] {
+        (void)viewport.step_projection(screen, job, 2);
+    });
+}
+
 static void invalid_imported_atoms() {
     // publish() is also an import boundary. A byte cap alone must not accept
     // malformed UTF-8, multiple bases, or metadata incompatible with the atom.
+    const auto capacity = Line::reserved_marks_per_cell + Line::shared_mark_limit;
+    const auto too_many = repeated("\xcc\x81", capacity + 1);
     const std::vector<Cell> atoms = {
         {"AB", 1}, {"A", 1, {}, 1}, {"e\xcc\x81", 1},
         {"\xc3", 1}, {"\x80", 1}, {"\xed\xa0\x80", 1},
         {"\xc0\xaf", 1}, {"\xf4\x90\x80\x80", 1},
-        {"\xcc\x81", 1}, {"\n", 1}, {"A", 2}
+        {"\xcc\x81", 1}, {"\n", 1}, {"A", 2},
+        {"x" + too_many, 1, {}, capacity + 1, true},
+        {too_many, 1, {}, capacity + 1, true, false, true},
+        {"\xcc\x81", 1, {}, 2, true, false, true},
+        {"\xcc\x81", 1, {}, 1, false, false, true},
+        {"\xcc\x81", 1, {}, 1, true, true, true},
+        {"\xcc\x81", 1, {}, 1, true, false, true, true},
+        {"\xcc\x81", 2, {}, 1, true, false, true},
+        {"\xcc\x81" "A", 1, {}, 2, true, false, true},
+        {"\xcc", 1, {}, 1, true, false, true}
     };
     for (const auto& atom : atoms) {
         Parser parser(2, 8, 0);
@@ -270,10 +411,38 @@ static void invalid_imported_atoms() {
         if (atom.width == 2) rows[0][1] = {"", 0};
         ++rows[0].version;
         parser.screen.publish({}, std::move(rows));
-        rejects_without_publication(viewport, parser.screen, [&] {
-            (void)viewport.project(parser.screen, 8, 2, {0, 0}, 2);
-        });
+        check_invalid_import_views(viewport, parser.screen);
     }
+}
+
+static void imported_marks_share_future_capacity() {
+    Parser parser(2, 8, 0);
+    parser.feed("AB");
+    auto rows = parser.screen.visible_lines();
+    const auto capacity = Line::reserved_marks_per_cell + Line::shared_mark_limit;
+    const auto full = repeated("\xcc\x81", capacity);
+    // Two individually valid cells can originate in two separately budgeted
+    // source rows and meet in one row imported from a remap.
+    rows[0][0] = {"A" + full, 1, {}, capacity, true};
+    rows[0][1] = {full, 1, {}, capacity, true, false, true};
+    ++rows[0].version;
+    parser.screen.publish({}, std::move(rows));
+    HistoryViewport viewport;
+    const TextDocument document(parser.screen);
+    check_copy(document, {*document.position(0, 0), *document.position(0, 2)}, "A" + full + full);
+    auto job = viewport.begin_projection(parser.screen, 8, 2);
+    const auto step = viewport.step_projection(parser.screen, job, 2);
+    check(step.page && step.page->snapshot.lines[0][0].text == "A" + full &&
+          step.page->snapshot.lines[0][1].text == full &&
+          step.page->snapshot.lines[0][1].grapheme_fragment && parser.grapheme_overflows() == 0,
+          "projection rejected or recounted an imported valid fragment");
+
+    const auto reserve = repeated("\xcc\x82", Line::reserved_marks_per_cell);
+    parser.feed("\x1b[1;3HC" + reserve + "\xcc\x83");
+    const auto& row = parser.screen.visible_lines()[0];
+    check(row[0].text == "A" + full && row[1].text == full && row[2].text == "C" + reserve &&
+          row[3].text == "\xcc\x83" && row[3].grapheme_fragment && parser.grapheme_overflows() == 1,
+          "imported row lost stored bytes or ignored the exhausted shared budget for future input");
 }
 
 int main() {
@@ -287,18 +456,30 @@ int main() {
             run(std::string(mode == ParseMode::strict ? "strict/" : "recovery/") +
                 (bytewise ? "bytewise" : "whole"), [&] { complete_atoms_and_mapping(mode, bytewise); });
     run("exact-fit-pages", exact_fit_pages_preserve_atoms);
-    run("68-byte-parser-atom", maximum_parser_cell_bytes_are_preserved);
+    run("four-byte-scalars", long_four_byte_scalars);
+    for (const auto mode : {ParseMode::strict, ParseMode::recovery}) {
+        for (const bool bytewise : {false, true}) {
+            const std::string format = std::string(mode == ParseMode::strict ? "strict/" : "recovery/") +
+                                       (bytewise ? "bytewise/" : "whole/");
+            run(format + "fixed-mark-counts", [&] { fixed_mark_counts(mode, bytewise); });
+            run(format + "shared-budget-reuse", [&] { shared_budget_reuse(mode, bytewise); });
+            for (const bool autowrap : {false, true})
+                run(format + (autowrap ? "wrap-on" : "wrap-off"),
+                    [&] { spilled_marks_at_margin(mode, bytewise, autowrap); });
+        }
+    }
     run("source-window-resume", source_window_does_not_publish_a_partial_logical_row);
     run("mid-trail-start", [] { invalid_atom_request(true); });
     run("width-one", [] { invalid_atom_request(false); });
-    run("11-invalid-imported-atoms", invalid_imported_atoms);
+    run("invalid-imported-atoms", invalid_imported_atoms);
+    run("imported-marks-share-future-capacity", imported_marks_share_future_capacity);
     for (const auto entry : {
         std::pair{InvalidSource::orphan_trail, "orphan-trail"},
         std::pair{InvalidSource::missing_trail, "missing-trail"},
         std::pair{InvalidSource::nonempty_trail, "nonempty-trail"},
         std::pair{InvalidSource::marked_trail, "marked-trail"},
         std::pair{InvalidSource::lead_at_end, "lead-at-end"},
-        std::pair{InvalidSource::overlong_text, "69-byte-import"},
+        std::pair{InvalidSource::overlong_text, "multiple-base-scalars"},
         std::pair{InvalidSource::clipped, "candidate-clipped"},
         std::pair{InvalidSource::fragment, "candidate-fragment"},
         std::pair{InvalidSource::spacer, "candidate-spacer"}})
