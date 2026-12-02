@@ -664,6 +664,7 @@ if(TERMFORGE_BUILD_QT_SHELL)
     termforge_qt_test_target(qt_clipboard_system_test clipboard_system_test.cpp qt-clipboard-bin)
 
     termforge_qt_test_target(qt_query_reply_test query_reply_test.cpp qt-query-reply-bin)
+    target_link_libraries(qt_query_reply_test PRIVATE gdi32)
     termforge_qt_smoke(qt_query_reply qt_query_reply_test 45)
     termforge_qt_smoke(qt_device_status qt_query_reply_test 35 ARGS --device-status-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-11-27-device-queries.json")

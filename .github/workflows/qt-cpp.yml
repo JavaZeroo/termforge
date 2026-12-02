@@ -158,6 +158,14 @@ jobs:
         run: >-
           python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
           --hosted-focus research/ui/fixtures/2026-12-02-focus.json
+      - name: Compare native Windows terminal glyph ink in two fresh processes
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: |
+          foreach ($attempt in 1..2) {
+            python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe --native-glyph-reference research/ui/fixtures/2026-12-02-native-glyphs.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Run hosted-only Qt system clipboard copy
         run: python src/qt/run_smoke.py build/qt-cpp/qt-clipboard-bin/Release/qt_clipboard_system_test.exe --hosted-copy
       - name: Run hosted Windows QPA product-writer clipboard copy
