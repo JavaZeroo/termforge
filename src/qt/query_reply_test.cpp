@@ -932,6 +932,31 @@ void compare_word_mouse(SessionModel& model, const QJsonObject& reference) {
     check(17, 1, "con"); check(18, 1, "tinue");
 }
 
+QJsonArray long_mark_samples(const QJsonObject& reference) {
+    const auto cases = reference.value("long_mark_reference").toObject().value("cases").toArray();
+    constexpr int counts[] = {64, 128, 256, 512, 1024, 4096};
+    require(cases.size() == 6, "long combining-mark reference incomplete");
+    QJsonArray samples;
+    for (int i = 0; i < cases.size(); ++i) {
+        const auto item = cases[i].toObject();
+        const int row = i + 3;
+        require(item.value("row").toInt() == row && item.value("mark_count").toInt() == counts[i],
+                "invalid long combining-mark sample");
+        const QByteArray text = "TF0" + QByteArray::number(row) + "|e" +
+                                QByteArray("\xcc\x81").repeated(counts[i]) + "|Z";
+        require(text.size() == item.value("line_utf8_bytes").toInt() &&
+                QCryptographicHash::hash(text, QCryptographicHash::Sha256).toHex() ==
+                    item.value("line_utf8_sha256").toString().toLatin1(),
+                "reconstructed UTF-8 differs from WindTerm lineText");
+        const QByteArray request = "\x1b[" + QByteArray::number(row) + ";1H" + text + "\x1b[6n";
+        samples.append(QJsonObject{{"row", row}, {"line_text", QString::fromUtf8(text)},
+                                   {"cursor_column", 7}, // Selection ends just before |Z.
+                                   {"writes_hex", QJsonArray{QString::fromLatin1(request.toHex())}},
+                                   {"replies_hex", QJsonArray{item.value("reply_hex")}}});
+    }
+    return samples;
+}
+
 int compare_device_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
                            const std::filesystem::path& reference, std::string_view scenario, const char* frame = nullptr) {
     const auto root = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
@@ -951,7 +976,8 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     };
     const bool unicode = scenario == "unicode-cells", words = scenario == "word-clicks";
     const bool native_glyphs = scenario == "native-glyphs";
-    const auto samples = words ? QJsonArray{} : record.value("samples").toArray();
+    const bool long_marks = scenario == "long-marks";
+    const auto samples = long_marks ? long_mark_samples(record) : record.value("samples").toArray();
     if (words) {
         const auto rows = record.value("api_rows").toArray();
         require(rows.size() == 12, "word reference lines missing");
@@ -964,8 +990,8 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
         sources += hex("\x1b[25;1H\x1b[6n") + "\n";
         expected_input = "\x1b[25;1R";
         expected_lines = hex(expected_input) + "\n";
-    } else if (unicode || native_glyphs) {
-        require(samples.size() == 12, "incomplete Unicode reference");
+    } else if (unicode || native_glyphs || long_marks) {
+        require(samples.size() == (long_marks ? 6 : 12), "incomplete Unicode reference");
         for (const auto entry : samples) {
             const auto row = entry.toObject();
             std::string request;
@@ -1011,7 +1037,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     write_binary(directory / "sources.hex", sources);
     SessionModel model;
     model.enable_transport_capture();
-    require(model.resize(91,25) && model.start(exe.wstring(), (unicode || words || native_glyphs) ? L"--query-writes-child" : L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
+    require(model.resize(91,25) && model.start(exe.wstring(), (unicode || words || native_glyphs || long_marks) ? L"--query-writes-child" : L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
             "device-query child did not start");
     QElapsedTimer timer;
     timer.start();
@@ -1040,7 +1066,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
         const auto begin = document.position(row, 5), limit = document.position(row, end);
         termforge::TextSelection selection;
         require(begin && limit && selection.set(document, {*begin, *limit}), "sample selection failed");
-        const auto copy = selection.copy(document, 128);
+        const auto copy = selection.copy(document, expected.size());
         // Each line contains a five-byte ASCII label, the sample, then "|Z".
         require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == expected.substr(5, expected.size() - 7),
                 "selection at the reference cursor boundaries changed the sample text");
@@ -1098,10 +1124,11 @@ int main(int argc, char** argv) {
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
     const bool native_glyphs = (argc == 3 || argc == 4) && std::string_view(argv[1]) == "--native-glyph-reference";
+    const bool long_marks = argc == 3 && std::string_view(argv[1]) == "--long-mark-reference";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !focus_query && !focus && !words && !unicode && !native_glyphs && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !focus_query && !focus && !words && !unicode && !long_marks && !native_glyphs && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--long-mark-reference FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1124,6 +1151,7 @@ int main(int argc, char** argv) {
 
         if (focus_query) return compare_focus_queries(exe, directory, argv[2]);
         if (focus) return compare_focus(exe, directory, argv[2]);
+        if (long_marks) return compare_device_queries(exe, directory, argv[2], "long-marks");
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
         if (native_glyphs) return compare_device_queries(exe, directory, argv[2], "native-glyphs",
                                                          argc == 4 ? argv[3] : nullptr);

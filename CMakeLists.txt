@@ -672,6 +672,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
     termforge_qt_smoke(qt_query_reply qt_query_reply_test 45)
     termforge_qt_smoke(qt_device_status qt_query_reply_test 35 ARGS --device-status-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-11-27-device-queries.json")
+    termforge_qt_smoke(qt_unicode_long_marks qt_query_reply_test 35 ARGS --long-mark-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-combining-erase.json")
     termforge_qt_smoke(qt_unicode_cells qt_query_reply_test 35 ARGS --unicode-cell-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-unicode-cells.json")
     termforge_qt_smoke(qt_unicode_emoji qt_query_reply_test 35 ARGS --unicode-cell-reference
