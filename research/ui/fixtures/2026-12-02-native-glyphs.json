@@ -1,0 +1,28 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "columns": 91,
+  "rows": 25,
+  "matching_sessions_per_trace": 2,
+  "dpi": 96,
+  "cell_px": [
+    8,
+    18
+  ],
+  "samples": [
+    {"row": 3, "line_text": "TF03|A|Z", "cursor_column": 7, "writes_hex": ["1b5b333b3148544630337c411b5b366e", "7c5a"], "replies_hex": ["1b5b333b3752"], "ink_pixels": [46], "rgb_sha256": "ecf7ac4aa87aeffd2959aee167c32706470b464bc7b5c57c4f985cdad7a73b07"},
+    {"row": 4, "line_text": "TF04| |Z", "cursor_column": 7, "writes_hex": ["1b5b343b3148544630347c", "20", "1b5b366e", "7c5a"], "replies_hex": ["1b5b343b3752"], "ink_pixels": [0], "rgb_sha256": "6bdb86096570ca3e79aab508b3b08db24a3dbd467f656f10a613c162f4d1e4cd"},
+    {"row": 5, "line_text": "TF05|Z|Z", "cursor_column": 7, "writes_hex": ["1b5b353b3148544630357c5a1b5b366e", "7c5a"], "replies_hex": ["1b5b353b3752"], "ink_pixels": [41], "rgb_sha256": "83ca851fa5f5fdcff439c57051b82343a3f72c8c022ae791ae773e0498c83fa5"},
+    {"row": 6, "line_text": "TF06|汉|Z", "cursor_column": 8, "writes_hex": ["1b5b363b3148544630367ce6b1891b5b366e", "7c5a"], "replies_hex": ["1b5b363b3852"], "ink_pixels": [22, 13], "rgb_sha256": "67aea5d25a6d588398cc6623d10b4c68e619cca81a5832657eece75e69f1f0f8"},
+    {"row": 7, "line_text": "TF07|字|Z", "cursor_column": 8, "writes_hex": ["1b5b373b3148544630377c", "e5", "ad", "97", "1b5b366e", "7c5a"], "replies_hex": ["1b5b373b3852"], "ink_pixels": [28, 12], "rgb_sha256": "73814eb1ef111a60ac015143f11291f71d4de653fa228d1c7a1117e2a2d599cd"},
+    {"row": 8, "line_text": "TF08|终|Z", "cursor_column": 8, "writes_hex": ["1b5b383b3148544630387ce7bb881b5b366e", "7c5a"], "replies_hex": ["1b5b383b3852"], "ink_pixels": [28, 14], "rgb_sha256": "f40a85b5459e604a013c18c9d86019e22753740fc618f567af8778e73d18da70"},
+    {"row": 9, "line_text": "TF09|🙂|Z", "cursor_column": 8, "writes_hex": ["1b5b393b3148544630397cf09f99821b5b366e", "7c5a"], "replies_hex": ["1b5b393b3852"], "ink_pixels": [65, 89], "rgb_sha256": "cfa5c366f7dcc4d2d9f129c20d78af54822424c0cda52f65d515a9a588871c44"},
+    {"row": 10, "line_text": "TF10|😀|Z", "cursor_column": 8, "writes_hex": ["1b5b31303b3148544631307c", "f0", "9f", "98", "80", "1b5b366e", "7c5a"], "replies_hex": ["1b5b31303b3852"], "ink_pixels": [65, 89], "rgb_sha256": "80832c62b906bf44c185a7df645fbd1d59f53a738ed775f94e6d63a981819a7e"},
+    {"row": 11, "line_text": "TF11|👩‍💻|Z", "cursor_column": 11, "writes_hex": ["1b5b31313b3148544631317cf09f91a91b5b366e", "e2808d1b5b366e", "f09f92bb1b5b366e", "7c5a"], "replies_hex": ["1b5b31313b3852", "1b5b31313b3952", "1b5b31313b313152"], "ink_pixels": [66, 91, 0, 69, 94], "rgb_sha256": "ea8cf8b0b8327edb041885f45fda6a86409a95f40e9a37f36aa5472e00286c99"},
+    {"row": 12, "line_text": "TF12|1️⃣|Z", "cursor_column": 7, "writes_hex": ["1b5b31323b3148544631327c31efb88fe283a31b5b366e", "7c5a"], "replies_hex": ["1b5b31323b3752"], "ink_pixels": [53], "rgb_sha256": "23ff481ff44b7ae9ed91e853b34c5c04af5962a9ad9779f9a7dd4e9781eb0854"},
+    {"row": 13, "line_text": "TF13|‍|Z", "cursor_column": 7, "writes_hex": ["1b5b31333b3148544631337c", "e2", "80", "8d", "1b5b366e", "7c5a"], "replies_hex": ["1b5b31333b3752"], "ink_pixels": [0], "rgb_sha256": "6bdb86096570ca3e79aab508b3b08db24a3dbd467f656f10a613c162f4d1e4cd"},
+    {"row": 14, "line_text": "TF14|�|Z", "cursor_column": 7, "writes_hex": ["1b5b31343b3148544631347cefbfbd1b5b366e", "7c5a"], "replies_hex": ["1b5b31343b3752"], "ink_pixels": [64], "rgb_sha256": "c574b3bd031d49c074e8cd424653b29e921e254d6c76c5bce8cc3bf65aa0fa89"}
+  ]
+}
