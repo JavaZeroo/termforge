@@ -261,6 +261,60 @@ static QJsonObject navigation_keys(const QString& receiver, const QString& direc
     return {{"case", "navigation-keys"}, {"received_hex", QString::fromLatin1(actual.toHex())},
             {"modified_insert_rejected", true}, {"exit_code", 0}, {"job_active", 0}};
 }
+
+static QJsonObject modified_keys(const QString& receiver, const QString& directory, const QJsonObject& record,
+                                 const QString& filename) {
+    const auto cases = record.value("cases").toArray(), stages = record.value("stages").toArray();
+    require(!cases.isEmpty() && stages.size() == 3, "invalid modified-key reference");
+    const QString path = directory + QLatin1Char('/') + filename;
+    size_t trace_start;
+    { std::lock_guard lock(cursor_trace_mutex); trace_start = cursor_writes.size(); }
+    SessionModel model;
+    TerminalWidget terminal(model);
+    focus(terminal);
+    const auto args = QStringLiteral("--modified-keys \"") + path + QLatin1Char('"');
+    require(model.start(receiver.toStdWString(), args.toStdWString(), directory.toStdWString(), trace_cursor_write),
+            "modified-key receiver could not start");
+    constexpr const char* markers[]{"TF_CURSOR_DEFAULT", "TF_CURSOR_APP", "TF_CURSOR_RESET"};
+    QByteArray expected;
+    for (int stage = 0; stage < stages.size(); ++stage) {
+        await([&] { return has_text(model.screen(), markers[stage]); }, "modified-key stage did not become ready");
+        require(model.application_cursor_keys() == (stage == 1), "child DECCKM request did not reach Qt");
+        const auto oracle = stages.at(stage).toObject().value("received_hex").toArray();
+        require(oracle.size() == cases.size(), "missing modified-key observations");
+        for (int i = 0; i < cases.size(); ++i) {
+            const auto sample = cases.at(i).toObject();
+            const int key = sample.value("qt_key").toInt(-1), mods = sample.value("qt_modifiers").toInt(-1);
+            require(key > 0 && mods >= 0 && sample.value("text").isString() && oracle.at(i).isString(),
+                    "missing public keyboard event or peer bytes");
+            QKeyEvent press(QEvent::KeyPress, key, Qt::KeyboardModifiers::fromInt(mods),
+                            sample.value("native_scan").toInt(), sample.value("native_vk").toInt(),
+                            sample.value("native_modifiers").toInt(), sample.value("text").toString());
+            QApplication::sendEvent(&terminal, &press);
+            if (key == Qt::Key_F && press.modifiers() == (Qt::ControlModifier | Qt::ShiftModifier)) {
+                auto* query = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
+                require(terminal.find_visible_for_test() && query && query->hasFocus(), "Find shortcut lost local focus");
+                QTest::keyClick(query, Qt::Key_Escape);
+                require(terminal.hasFocus() && !terminal.find_visible_for_test(), "Find did not return focus");
+            }
+            // A delivered '.' after every action delimits keys with no peer bytes.
+            QTest::keyClicks(&terminal, QStringLiteral("."));
+            expected += QByteArray::fromHex(oracle.at(i).toString().toLatin1()) + '.';
+        }
+        QTest::keyClicks(&terminal, QStringLiteral("|"));
+        expected += '|';
+    }
+    finish(model);
+    const auto child = received(path);
+    std::lock_guard lock(cursor_trace_mutex);
+    const auto written = QByteArray::fromStdString(cursor_writes.substr(trace_start));
+    std::cerr << "modified keys expected=" << expected.toHex().constData()
+              << " written=" << written.toHex().constData() << " child=" << child.toHex().constData() << '\n';
+    require(written == expected + '\x04' && child == expected,
+            "modified-key bytes differ between the WindTerm peer, Qt writes and ReadConsoleW");
+    return {{"case", "modified-keys"}, {"stages", 3}, {"keys_per_stage", cases.size()},
+            {"received_hex", QString::fromLatin1(child.toHex())}, {"exit_code", 0}, {"job_active", 0}};
+}
 static QJsonObject tab_and_close_isolation(const QString& receiver, const QString& directory) {
     const auto argument = [&](const QString& name) {
         return (QStringLiteral("\"") + directory + QLatin1Char('/') + name + QLatin1Char('"')).toStdWString();
@@ -354,8 +408,9 @@ int main(int argc, char** argv) {
         const auto args = app.arguments();
         QString reference;
         if (args.size() != 1) {
-            require(args.size() == 3 && (args[1] == "--cursor-reference" || args[1] == "--control-reference") && !args[2].isEmpty(),
-                    "usage: qt_unicode_input_test [--cursor-reference FILE|--control-reference FILE]");
+            require(args.size() == 3 && (args[1] == "--cursor-reference" || args[1] == "--control-reference" ||
+                    args[1] == "--modified-key-reference") && !args[2].isEmpty(),
+                    "usage: qt_unicode_input_test [--cursor-reference FILE|--control-reference FILE|--modified-key-reference FILE]");
             reference = args[2];
         }
         const auto artifacts = qEnvironmentVariable("TERMFORGE_TEST_ARTIFACTS");
@@ -365,6 +420,16 @@ int main(int argc, char** argv) {
         if (!artifacts.isEmpty()) workspace.setAutoRemove(false);
         const auto receiver = QCoreApplication::applicationDirPath() + QStringLiteral("/shell_input_client.exe");
         require(QFile::exists(receiver), "independent receiver is missing");
+        if (args.value(1) == "--modified-key-reference") {
+            const auto record = QJsonDocument::fromJson(received(reference)).object();
+            const auto extension = record.value("ascii_extension").toObject();
+            require(record.value("cases").toArray().size() == 22 && extension.value("cases").toArray().size() == 6,
+                    "incomplete modified-key observation set");
+            const QJsonArray runs{modified_keys(receiver, workspace.path(), record, QStringLiteral("modified-keys.bin")),
+                                  modified_keys(receiver, workspace.path(), extension, QStringLiteral("alt-text.bin"))};
+            std::cout << QJsonDocument(runs).toJson(QJsonDocument::Compact).constData() << '\n';
+            return 0;
+        }
         if (args.value(1) == "--control-reference") {
             const auto result = cursor_modes(receiver, workspace.path(), reference, true);
             std::cout << QJsonDocument(result).toJson(QJsonDocument::Compact).constData() << '\n';

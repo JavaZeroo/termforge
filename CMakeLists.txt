@@ -615,6 +615,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
 
     termforge_qt_smoke(qt_control_letters qt_unicode_input_test 35 ARGS --control-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-control-letters.json")
+    termforge_qt_smoke(qt_modified_keys qt_unicode_input_test 35 ARGS --modified-key-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-modified-keys.json")
 
     # External fixed-Pinyin driver runs this entry only inside the isolated Windows VM.
     termforge_qt_test_target(qt_native_ime_single_test ime_native_single_test.cpp qt-native-ime-bin

@@ -1,0 +1,23 @@
+{
+  "schema": "termforge-r30-modified-keys-before-v1",
+  "environment": "Windows 11 x64 26100.9711, Windows QPA, new private non-input desktop for each process",
+  "product_source": "7e9af042836a36a3fa9ea5ff359a198dc5478d15",
+  "comparison_source": "945bf76c58fce79e82f924e2a0d78e7fb54efaac",
+  "keyPressEvent_identical_source_sha256": "246be63602ebdbe40fcf35706fd6ad87067f5064836caa451da3f76e264b061d",
+  "package_manifest_sha256": "be7f24c41ab4b82126ec9874b7dd68f995708059449d031ea8afe7e29c09caf2",
+  "product_exe_sha256": "93f68644d1296d190e7b088690a9140705e9d3d41c2e9bd97eab41f559c3d5a7",
+  "fixed_conpty_dll_sha256": "9b0144f092895303d46e817b103e39a7d26ba98418dfb90b037c1955e907e2a6",
+  "openconsole_exe_sha256": "69b4ef280792462cfa41d4931145cc056a8c0cc5d1782d8ee67b83cabb1cd079",
+  "receiver_exe_sha256": "08a51f1e13ccf6d95372d74d976411931d39eb3caba351d1b7f7f59a8d0a5218",
+  "input": "Start the verified staged executable, its default cmd, and a separate VT-input ReadConsoleW child. Post native down/up messages to that product window using the left modifier and extended arrow scan where applicable. Set and restore only the private GUI thread keyboard state. After every action send an unmodified X key (78 hex) so an empty result has a positive fence.",
+  "endpoints": "Observe successful writes to the input pipe passed to the bundled ConPTY create function. The child independently records ASCII code units from ReadConsoleW until six fences. Compare bytes after receiver startup and before the subsequent cmd exit.",
+  "mode": "DECCKM default",
+  "keys": ["plain-a", "alt-a", "plain-up", "ctrl-up", "shift-up", "alt-up"],
+  "windterm_reference": "../../../research/ui/fixtures/2026-12-02-modified-keys.json",
+  "windterm_peer_hex_per_key": ["61", "61", "1b5b41", "1b5b313b3541", "1b5b313b3241", "1b5b313b3341"],
+  "runs": [
+    {"qt_writes_hex":"6178781b5b4178781b5b417878","child_hex":"6178781b5b4178781b5b417878","exit":0,"job_total":4,"job_active":0,"job_terminated":0,"desktop_closed":true},
+    {"qt_writes_hex":"6178781b5b4178781b5b417878","child_hex":"6178781b5b4178781b5b417878","exit":0,"job_total":4,"job_active":0,"job_terminated":0,"desktop_closed":true}
+  ],
+  "observed_hex_per_key": ["61", "", "1b5b41", "", "1b5b41", ""]
+}
