@@ -1,7 +1,7 @@
 # Qt 终端候选框与官方 WindTerm 2.7.0 的固定时间点对照（N11）
 
 [#155](https://github.com/JavaZeroo/termforge/issues/155) 的候选框剩余验收：在隔离 Windows 11 固定微软拼音下，
-把 TermForge 冻结源（Qt，5fab30b）与官方纯 WindTerm 2.7.0，在同一条输入轨迹、同一组固定采集点做候选框几何对照。
+把 TermForge 冻结源（Qt，5fab30b）与官方纯 WindTerm 2.7.0，按固定采集点对照候选框几何；字体阶段两侧的触发入口分别记录。
 原始 OS 截图、采集器与受控端身份、本地账户/口令/PID 只留私有，本页只发布脱敏几何结论与哈希。
 
 采集时间约 2026-11-01（Asia/Shanghai）；环境即 [docs/research/r2-win11-display-environment.md](r2-win11-display-environment.md) 的同一台自有 KVM/QEMU Windows 11 x64 guest。
@@ -9,10 +9,10 @@
 ## 采集协议（N11）
 
 - 合成会话：每个产品各自打开一个 cmd 会话，运行一个最小的受控输出程序（打印就绪行后等待外部触发）。
-- 输入轨迹：`SendInput` 依次 `N I H A O`（触发固定微软拼音的 `ni'hao` 组合），随后受控输出 6 行纯文本、窗口 resize +96/+48、一次 Ctrl+= 字体放大，最后 Escape 取消。
+- 输入轨迹：`SendInput` 依次 `N I H A O`（触发固定微软拼音的 `ni'hao` 组合），随后受控输出 6 行纯文本、窗口 resize +96/+48，随后进入字体阶段，最后 Escape 取消。原版通过 Ctrl+= 触发 Text.ZoomIn；冻结 Qt 的控制器写入 font.request，要求诊断入口把控件由 11 pt 调至 18 pt。
 - 固定时间点：每个阶段（组合期 / 输出后 / resize 后 / 字体后）各采集即时与延后两张全屏图；延后为即时采集返回后 ≥250 ms（实测 252–269 ms）。250 ms 只是采集方法，不是通过门槛。
 - 候选框几何：同一采集器 `n11-capture.cs` 对全屏 BitBlt 图做确定性「密集亮度带」检测（行 ≥300 个 ≥240 RGB、其中存在 ≥200px 窗口 ≥75% 亮、连续 ≥14 行成带，再以种子 flood-fill 取精确亮区）。候选面板在组合期表现为窗口标题带下方新增的 2 条亮带。
-- 身份：Qt 侧 `side=termforge-frozen-5fab30b`（`qt_ime_input_test.exe`，TextInputHost 渲染候选窗），WindTerm 侧 `side=official-windterm-2.7.0`（`WindTerm.exe`）。
+- 身份：Qt 侧 `side=termforge-frozen-5fab30b`（`qt_ime_input_test.exe`），WindTerm 侧 `side=official-windterm-2.7.0`（`WindTerm.exe`）。
 
 ## 采集样本与几何结果
 
@@ -32,9 +32,9 @@
 
 1. **输出后候选框不移动 = 原版一致。** 输出后即时与延后两个点，Qt 与 WindTerm 2.7.0 都把候选框保持在与组合期相同的位置。N10（#155 评论）观察到的「输出后固定延后点仍在旧位置」在官方 WindTerm 2.7.0 上同样成立，不是 TermForge 特有缺陷。
 2. **resize 后候选框会更新，两产品一致（仅时序有差异）。** Qt 3/3 即时更新；WindTerm 1/3 即时、2/3 在延后点才更新（WindTerm 自身逐次不一致，属帧/调度时序，非产品行为差异）。两者都在延后点前到达新位置，不存在「持续不更新」。
-3. **字体放大阶段不可直接对照。** Qt 侧 Ctrl+= 产生了可见变化（前后 PNG 不同）但候选框未动；WindTerm 侧同样的合成 Ctrl+= 没有产生任何可见变化（前后 PNG 逐字节相同），即官方 WindTerm 2.7.0 在该合成输入下未触发字体放大。因此「字体变化后候选框不更新」只在 Qt 侧实测，WindTerm 侧因放大未触发而未验证/不可比，保持未知。
+3. **字体阶段两侧采用不同操作。** 冻结 Qt 通过诊断 `font.request` 将控件请求从 11 pt 调至 18 pt，三轮的网格均从 114×27 变为 68×17，候选亮带保持原位。原版保持前台、系统在组合期间接受 Ctrl+= 的四条 SendInput 事件后，三轮的前、即时、延后截图分别逐字节相同。第 1、2 轮（编号从 0 起）还在 Esc 后对同一快捷键做了阳性对照，两轮的六行实际文字行距均由 18 增至 20 物理像素。[原始帧哈希与行框量测](data/r155-n11-font-control.json)
 
-总判断：N10 的「输出/字体变化后候选框仍在旧位置」在输出阶段与官方 WindTerm 2.7.0 一致（原版一致），不构成需要改产品行为的缺陷；字体阶段因原版放大未触发而保持未知。resize 阶段两产品都更新（原版自身有延后帧），不存在 TermForge 独有滞后。
+输出和 resize 的固定采集点支持两侧的几何结论。已校准 WindTerm 2.7.0 单屏 96 DPI 下 Esc 后的字体放大快捷键。组合期间使用同一按键没有触发可见放大；原版在保持组合且字号实际改变时的候选位置仍待验证。
 
 ## 归档（全部私有，仅哈希公开）
 
@@ -54,7 +54,7 @@
 ## 已知边界与开放项
 
 - WindTerm 3 次的 `controller-record` 状态为 `failed`：失败点都在收尾关闭阶段（自动化 Ctrl+W / WM_CLOSE / 对话框确认 / SC_CLOSE 之后官方 WindTerm 2.7.0 未在预算内退出），四个几何配对在失败前都已完整采集，不影响候选框几何结论；这本身是 WindTerm 2.7.0 的自动化关闭行为，不是候选框差异。
-- 字体阶段原版放大未触发（未知，需换触发方式或确认官方 WindTerm 的 Text.ZoomIn 快捷键映射）。
+- 原版默认 `wind.keymaps` 的 `Text.ZoomIn` 绑定 Ctrl+=。两轮控制的 SendInput 均提交 4/4 条事件；隔离终端的六行合成输出可用[行框复算脚本](../../research/ui/measure_ime_reference_zoom.ps1)测量。第一行合成标记的量测框分别为 [404,219,553,229) 和 [420,221,595,233)；其余五个相邻行距由 18 px 变为 20 px。第 0 轮没有该控制，不计入两轮结果。组合中的内部按键路由仍未知。
 - resize 阶段 WindTerm 的即时/延后不一致（2/3 延后更新）未定位到具体成因，只归为时序差异。
 - 候选框「身份/关联」仍非本页结论：本页只用密集亮度带作几何位置，不含窗口句柄的候选框归属证明。
 
