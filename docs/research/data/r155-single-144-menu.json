@@ -1,0 +1,510 @@
+{
+  "schema": "termforge-r155-single144-menu-v1",
+  "date": "2026-12-02",
+  "display": {
+    "method": "normal Windows 11 Display Settings / 150%",
+    "during_workloads": [
+      {
+        "primary": true,
+        "rect": [
+          0,
+          0,
+          1600,
+          1200
+        ],
+        "dpi": 144,
+        "window_dpi": 144
+      }
+    ],
+    "independent_readback_after_restore": [
+      {
+        "primary": true,
+        "rect": [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "dpi": 96,
+        "window_dpi": 96
+      },
+      {
+        "primary": false,
+        "rect": [
+          1024,
+          0,
+          2048,
+          768
+        ],
+        "dpi": 120,
+        "window_dpi": 120
+      }
+    ],
+    "temporary_environment_tasks_remaining": 0
+  },
+  "workloads": {
+    "orig": {
+      "driver_sha256": "aa77ad3f2eda59e89b199a477341a9cb89b786c98afabf84018ad4588a33b1eb",
+      "phase_count": 6,
+      "supervisor_start_utc": "2026-12-02T10:57:05.1093994Z",
+      "supervisor_end_utc": "2026-12-02T10:57:21.5072438Z",
+      "menu_actions": [
+        {
+          "label": "View",
+          "xy": [
+            480,
+            176
+          ],
+          "name": "查看",
+          "rect": [
+            456,
+            157,
+            504,
+            196
+          ]
+        },
+        {
+          "label": "Zoom",
+          "xy": [
+            622,
+            817
+          ],
+          "name": "缩放",
+          "rect": [
+            457,
+            796,
+            788,
+            838
+          ]
+        },
+        {
+          "label": "Zoom In",
+          "xy": [
+            906,
+            817
+          ],
+          "name": "放大",
+          "rect": [
+            789,
+            796,
+            1024,
+            838
+          ]
+        }
+      ],
+      "phases": [
+        {
+          "phase": "baseline",
+          "screen_png_sha256": "03ee7d8853a4a5fda1f3fe655bdfdad472e74bce902844f16262012615cb7f43",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt5152QWindowIcon",
+          "uia_focus_class": "ScintillaEditBase",
+          "candidate_physical_rects": [],
+          "child_grid": [
+            47,
+            14
+          ],
+          "live_receiver_utf16le": ""
+        },
+        {
+          "phase": "composition",
+          "screen_png_sha256": "2d96f4dc1cdad9b6e0318dd5150cfec1f3267518f3a2eee59c6ea40a993ada56",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt5152QWindowIcon",
+          "uia_focus_class": "ScintillaEditBase",
+          "candidate_physical_rects": [
+            [
+              594,
+              457,
+              1587,
+              567
+            ]
+          ],
+          "child_grid": [
+            47,
+            14
+          ],
+          "live_receiver_utf16le": "",
+          "first_four_marker_top_y": [
+            304,
+            331,
+            358,
+            385
+          ],
+          "marker_pitch": 27
+        },
+        {
+          "phase": "view-open",
+          "screen_png_sha256": "4a024808cd533fcce9ea767c76d05d43e9fd969fec318c0af6cb08a4abab6fd9",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt5152QWindowIcon",
+          "uia_focus_class": "ScintillaEditBase",
+          "candidate_physical_rects": [
+            [
+              594,
+              457,
+              1587,
+              567
+            ]
+          ],
+          "child_grid": [
+            47,
+            14
+          ],
+          "live_receiver_utf16le": ""
+        },
+        {
+          "phase": "zoom-open",
+          "screen_png_sha256": "ac8fb11d982b32e8ec96ea8a64a76153abe0c876217602a6c69ab126d15b871a",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt5152QWindowIcon",
+          "uia_focus_class": "ScintillaEditBase",
+          "candidate_physical_rects": [
+            [
+              594,
+              457,
+              1587,
+              567
+            ]
+          ],
+          "child_grid": [
+            47,
+            14
+          ],
+          "live_receiver_utf16le": ""
+        },
+        {
+          "phase": "after-zoom-in",
+          "screen_png_sha256": "7294827414a8c7977e60724566ede39899d8db57ffc1ac8c5915bb11b5fb184c",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt5152QWindowIcon",
+          "uia_focus_class": "ScintillaEditBase",
+          "candidate_physical_rects": [
+            [
+              594,
+              457,
+              1587,
+              567
+            ]
+          ],
+          "child_grid": [
+            39,
+            12
+          ],
+          "live_receiver_utf16le": "",
+          "first_four_marker_top_y": [
+            305,
+            335,
+            365,
+            395
+          ],
+          "marker_pitch": 30
+        },
+        {
+          "phase": "space-after-menu",
+          "screen_png_sha256": "f6b39b403b8c91297f5b17cfd8e2a9dcc78e102e7a41a9d1de8a8baa501b534d",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt5152QWindowIcon",
+          "uia_focus_class": "ScintillaEditBase",
+          "candidate_physical_rects": [],
+          "child_grid": [
+            39,
+            12
+          ],
+          "live_receiver_utf16le": "604f7d59"
+        }
+      ],
+      "cleanup": {
+        "RootExitCode": 124,
+        "TerminationRequested": true,
+        "RootReaped": true,
+        "CleanupVerified": true,
+        "JobAfterActive": 0
+      },
+      "product": {
+        "version": "WindTerm 2.7.0 x64",
+        "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+        "reader_cs_sha256": "36a584cc59ec680dbcf67363e5923ab8e4b631715d372c3655cfbd348f0c3b93",
+        "glyph_roi_xyxy": [
+          635,
+          296,
+          880,
+          447
+        ],
+        "glyph_measurement": "inside ROI, count pixels with min RGB >= 130 and max-min <=36; group rows having 5+ selected pixels with gap <=6; first 4 row tops"
+      },
+      "actual_receiver": {
+        "encoding": "UTF-16LE",
+        "file_hex": "604f7d59",
+        "sha256": "ce1c98cf9051e2fa438dbba0b2544cb1869c0f4ea1e027adf8184e48d63e9008"
+      }
+    },
+    "qt": {
+      "driver_sha256": "da3ddf4772c39a86dafea066136e150e6e287f122e8a134b0aca535a06683f8e",
+      "phase_count": 6,
+      "supervisor_start_utc": "2026-12-02T10:56:46.9138499Z",
+      "supervisor_end_utc": "2026-12-02T10:56:59.6197686Z",
+      "menu_actions": [
+        {
+          "xy": [
+            792,
+            632
+          ],
+          "label": "terminal-context"
+        },
+        {
+          "label": "Zoom In",
+          "xy": [
+            871,
+            726
+          ],
+          "name": "Zoom In",
+          "rect": [
+            796,
+            709,
+            946,
+            743
+          ]
+        }
+      ],
+      "phases": [
+        {
+          "phase": "baseline",
+          "screen_png_sha256": "493b10ceb463fdd86415a393db18d651ed6c93fbfbc6f28aa37a3f040682a822",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt6103QWindowIcon",
+          "uia_focus_class": "QWidget",
+          "candidate_physical_rects": [],
+          "dpr": 1.5,
+          "font_points": 11,
+          "grid": [
+            84,
+            21
+          ],
+          "cursor_qt_logical": {
+            "height": 22,
+            "width": 9,
+            "x": 10,
+            "y": 55
+          },
+          "observed_commits_hex": [],
+          "latest_preedit_hex": null
+        },
+        {
+          "phase": "composing",
+          "screen_png_sha256": "8d88b903f7dfd00a00cc2ec36c2ded5c4efcc5d535ded8c26568009dc5a56241",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt6103QWindowIcon",
+          "uia_focus_class": "QWidget",
+          "candidate_physical_rects": [
+            [
+              216,
+              247,
+              1209,
+              357
+            ]
+          ],
+          "dpr": 1.5,
+          "font_points": 11,
+          "grid": [
+            84,
+            21
+          ],
+          "cursor_qt_logical": {
+            "height": 22,
+            "width": 9,
+            "x": 10,
+            "y": 55
+          },
+          "observed_commits_hex": [],
+          "latest_preedit_hex": "6e692768616f",
+          "marker_screen_ink_bbox_exclusive": [
+            232,
+            217,
+            392,
+            236
+          ]
+        },
+        {
+          "phase": "popup-open",
+          "screen_png_sha256": "f63ea935e5b27949b9130372557ac0803c8504b120e8dd459daba09dab1938ac",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt6103QWindowIcon",
+          "uia_focus_class": "QWidget",
+          "candidate_physical_rects": [
+            [
+              216,
+              247,
+              1209,
+              357
+            ]
+          ],
+          "dpr": 1.5,
+          "font_points": 11,
+          "grid": [
+            84,
+            21
+          ],
+          "cursor_qt_logical": {
+            "height": 22,
+            "width": 9,
+            "x": 10,
+            "y": 55
+          },
+          "observed_commits_hex": [],
+          "latest_preedit_hex": "6e692768616f"
+        },
+        {
+          "phase": "zoom-selected",
+          "screen_png_sha256": "6d492d6b8b4e7399aff134d07627689bcc18573012a19c7f4988bee9c601340a",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt6103QWindowIcon",
+          "uia_focus_class": "QWidget",
+          "candidate_physical_rects": [
+            [
+              216,
+              247,
+              1209,
+              357
+            ]
+          ],
+          "dpr": 1.5,
+          "font_points": 12,
+          "grid": [
+            75,
+            19
+          ],
+          "cursor_qt_logical": {
+            "height": 24,
+            "width": 10,
+            "x": 10,
+            "y": 57
+          },
+          "observed_commits_hex": [],
+          "latest_preedit_hex": "6e692768616f",
+          "marker_screen_ink_bbox_exclusive": [
+            232,
+            219,
+            409,
+            238
+          ]
+        },
+        {
+          "phase": "after-space",
+          "screen_png_sha256": "de899c240c3bbee4ba565486e11f45caf3ed548698b5c3b6fc9bd0cfa817f844",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt6103QWindowIcon",
+          "uia_focus_class": "QWidget",
+          "candidate_physical_rects": [],
+          "dpr": 1.5,
+          "font_points": 12,
+          "grid": [
+            75,
+            19
+          ],
+          "cursor_qt_logical": {
+            "height": 24,
+            "width": 10,
+            "x": 10,
+            "y": 57
+          },
+          "observed_commits_hex": [
+            "e4bda0e5a5bd"
+          ],
+          "latest_preedit_hex": "6e692768616f"
+        },
+        {
+          "phase": "ctrl-after",
+          "screen_png_sha256": "de899c240c3bbee4ba565486e11f45caf3ed548698b5c3b6fc9bd0cfa817f844",
+          "native_dpi": 144,
+          "physical_display_count": 1,
+          "foreground_main": true,
+          "same_native_focus_as_composition": true,
+          "native_focus_class": "Qt6103QWindowIcon",
+          "uia_focus_class": "QWidget",
+          "candidate_physical_rects": [],
+          "dpr": 1.5,
+          "font_points": 12,
+          "grid": [
+            75,
+            19
+          ],
+          "cursor_qt_logical": {
+            "height": 24,
+            "width": 10,
+            "x": 10,
+            "y": 57
+          },
+          "observed_commits_hex": [
+            "e4bda0e5a5bd"
+          ],
+          "latest_preedit_hex": "6e692768616f"
+        }
+      ],
+      "cleanup": {
+        "RootExitCode": 0,
+        "TerminationRequested": false,
+        "RootReaped": true,
+        "CleanupVerified": true,
+        "JobAfterActive": 0
+      },
+      "product": {
+        "source": "764d083fe77908c46041b7818fb94c20be34d1cc",
+        "tree": "fde664117198d38942e17133859d9fb944bdce11",
+        "qpa": "windows",
+        "qt": "6.10.3",
+        "manifest": "r155-qt-menu-zoom.json build.runtime_sha256",
+        "runtime_files_checked": 30,
+        "run": 46848461216,
+        "job": 143346683428,
+        "artifact": 15588445635,
+        "artifact_sha256": "b65dc4f3195bc4de0cbb84acd3426d3217914a03237f843a233269fda8f8de61",
+        "glyph_roi_xyxy": [
+          226,
+          208,
+          500,
+          244
+        ],
+        "glyph_measurement": "inside ROI, bbox of pixels with max RGB >135 and min RGB >100"
+      },
+      "actual_receiver": {
+        "encoding": "UTF-8",
+        "file_hex": "03e4bda0e5a5bd03",
+        "sha256": "c5ae7e4f797ac1b573076ce43500b5733ae9b8a78ff24854b416ef81e33b6e94"
+      }
+    }
+  }
+}
