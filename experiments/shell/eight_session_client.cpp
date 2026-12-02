@@ -153,7 +153,7 @@ private:
     std::string background_prefix_;
 };
 
-int run(const std::wstring& root) {
+int run(const std::wstring& root, bool native_ime, int eot_status) {
     BOOL owned = FALSE;
     if (!IsProcessInJob(GetCurrentProcess(), nullptr, &owned) || !owned)
         throw std::runtime_error("eight-session receiver requires its owned Session Job");
@@ -175,6 +175,11 @@ int run(const std::wstring& root) {
         throw std::runtime_error("console mode/encoding setup failed");
     const std::wstring path = root + L"\\" + std::wstring(nonce.begin(), nonce.end()) + L".bin";
     Receiver receiver(output.get(), path);
+    if (native_ime) {
+        constexpr char selection[] = "TF08|\xf0\x9f\x99\x82|Z\r\n";
+        if (!write_bytes(output.get(), selection, sizeof(selection) - 1))
+            throw std::runtime_error("selection marker write failed");
+    }
     const std::string prefix = "TF8_BG pid=" + std::to_string(pid) + " nonce=" + nonce;
     receiver.set_prefix(prefix);
     {
@@ -212,16 +217,17 @@ int run(const std::wstring& root) {
             const std::string done = "TF8_DONE pid=" + std::to_string(pid) + " nonce=" + nonce + "\r\n";
             if (!write_bytes(output.get(), done.data(), done.size()))
                 throw std::runtime_error("done marker write failed");
-            return 0;
+            return eot_status;
         }
     }
 }
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc != 2) return 2;
+    const std::wstring mode = argc == 3 ? argv[2] : L"";
+    if (argc != 2 && (argc != 3 || (mode != L"--native-ime" && mode != L"--native-ime-error"))) return 2;
     try {
-        return run(argv[1]);
+        return run(argv[1], !mode.empty(), mode == L"--native-ime-error" ? 23 : 0);
     } catch (const std::exception& error) {
         std::fprintf(stderr, "TermForge eight-session receiver: %s\n", error.what());
         return 11;
