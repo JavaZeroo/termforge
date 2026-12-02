@@ -180,6 +180,15 @@ jobs:
           }
       - name: Run hosted-only Qt system clipboard copy
         run: python src/qt/run_smoke.py build/qt-cpp/qt-clipboard-bin/Release/qt_clipboard_system_test.exe --hosted-copy
+      - name: Measure native keycaps and their delimiters against the same-position plain frame
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: |
+          foreach ($frame in 'baseline','variants','baseline','variants') {
+            Write-Output "Keycap frame $frame"
+            python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe --native-glyph-reference research/ui/fixtures/2026-12-02-keycap-glyphs.json $frame
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Run hosted Windows QPA product-writer clipboard copy
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows

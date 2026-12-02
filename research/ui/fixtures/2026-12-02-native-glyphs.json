@@ -7,6 +7,7 @@
   "rows": 25,
   "matching_sessions_per_trace": 2,
   "dpi": 96,
+  "distinct_rgb_rows": [[6,7], [6,8], [7,8], [9,10]],
   "cell_px": [
     8,
     18
