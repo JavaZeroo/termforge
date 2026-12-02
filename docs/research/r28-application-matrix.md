@@ -8,6 +8,7 @@
 |---|---|---|
 | More.com 10.0.26100.1，`more.com pager.txt`，英文提示，100 行 CRLF 文件 | 80×24 进入，空格翻页，第二页缩窄到 60×24，回车前进一行，q 退出。四次核对正文和分页提示，缩窄后核对 `CSI 24;18R`。原 cmd 计算得到 750。 | 正式 Qt 路径通过。[版本、哈希与完整网格](tui-more-trajectory-2026-11-02.md) |
 | Vim 9.1 patches 1–532，Git for Windows 2.46.0，`vim -Nu NONE -n -i NONE`，固定原版 MSYS DLL、terminfo | 固定 80×24 进入备用屏，`i` 编辑，Esc 后 `:wq`。核对五次 CPR、一次 DA2、17 字节文件、退出码 0、主屏内容和历史、原 cmd 的 750。 | 正式 Qt 路径通过。[固定输入与重复实测](tui-vim-trajectory-2026-11-02.md#固定-8024-的正式-qt-用例) |
+| 同一 Vim 和 DLL，固定 80×24，UTF-8 编辑配置 | 在 Windows QPA 的备用屏输入正文，再按 Ctrl+Shift+V 从系统剪贴板粘贴“中-Z”。核对一对括号、UTF-8 实写、Vim 网格和绘制、Esc 与保存。精确文件 22 B，退出后主屏、回看、粘贴模式恢复，原 cmd 返回 750，监督 Job 的 5 个进程全部退出。 | 正式固定 ConPTY 通过。此 UTF-8 用例设置 LC_ALL=C.UTF-8 与 Vim 的 encoding/fileencoding，原有固定尺寸用例继续保留 LC_ALL=C。[真实粘贴、文件字节及回收](https://github.com/JavaZeroo/termforge/actions/runs/46856402715/job/143373985897) |
 | 同一 Vim 和 DLL，编辑中 80×24 → 60×12 | 首键、完整正文、精确保存、退出和主屏恢复须在同一轮连续完成。 | 重复验证在缩放后停止。原 DLL 的支持要求保留。[正式失败样本](https://github.com/JavaZeroo/termforge/actions/runs/45829541052/job/139942396030) |
 
 其他 TUI 尚无本矩阵所需的冻结身份及正式全程轨迹。cmd 在上述两项中用于启动及验证退出恢复。PowerShell 等其他 shell 的生命周期由其责任项记录。历史 Alacritty、系统 ConPTY、同源码修补 MSYS DLL 各有独立配置身份。[当前能力](../FEATURES.md) · [应用运行库对照](vim-msys-runtime-prototype.md)
@@ -34,4 +35,4 @@
 
 研究修订先在锁内消费已处理前缀，再释放锁发送信号。同源码未修补重建复现，修补后原方法四轮通过，DLL 哈希随之改变。仅升级到 MSYS 3.6.10 和整包升级到 Git for Windows 2.56.1/Vim 9.2 均另有失败样本。当前没有已证实的宿主侧根因修复可在保留原 DLL 哈希和 Win32 输入语义的条件下解除此项。按键重发、等待时间或偶然通过无法证明应用收到了原输入。[同源码对照](vim-msys-runtime-prototype.md) · [用户保留的原 DLL 合同](https://github.com/JavaZeroo/termforge/issues/28)
 
-#27 的屏幕切换和 #29 的尺寸回归已进入正式 Qt 套件。与 #30 的文字操作在同一 TUI 中仍须按已冻结动作验证。最终开发包按 #35 另行复验。[正式 Qt 同提交回归](https://github.com/JavaZeroo/termforge/actions/runs/46847724338/job/143344192429)
+#27 的屏幕切换和 #29 的尺寸回归已进入正式 Qt 套件。与 #30 的联合动作已覆盖上述 UTF-8 Vim 粘贴；Vim 编辑中缩放的流水线继续使用原 DLL 合同。最终开发包按 #35 另行复验。[正式 Qt 同提交回归](https://github.com/JavaZeroo/termforge/actions/runs/46847724338/job/143344192429)
