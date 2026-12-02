@@ -184,6 +184,31 @@ static void tab_input_isolation(const std::wstring& cmd, const std::wstring& dir
     await([&] { return completed.has_value(); }, second->model(), "last cmd exit did not complete the tab window");
     require(*completed == 41, "tab window lost its last cmd exit status");
 }
+static void tab_exit_notification_order(const std::wstring& cmd, const std::wstring& directory) {
+    termforge::qt::SessionTabs window(cmd, L"/D /Q", directory);
+    auto* early = window.current_session();
+    auto* late = window.new_session(cmd, L"/D /Q", directory);
+    std::optional<int> status;
+    window.on_all_exited = [&](int code) { status = code; };
+
+    // Hold the two GUI notifications while the real processes exit in a known
+    // order. The earlier child's notification can be the one that sees both
+    // sessions finished, even when the other child determines the exit code.
+    auto early_changed = std::exchange(early->model().on_changed, {});
+    auto late_changed = std::exchange(late->model().on_changed, {});
+    require(early->model().send(std::string("exit 23\r")), "earlier cmd rejected exit");
+    await([&] { return early->model().finished(); }, early->model(), "earlier cmd did not finish");
+    require(early->model().natural_exit() && early->model().exit_code() == 23 && late->model().running(),
+            "earlier cmd did not exit independently");
+    require(late->model().send(std::string("exit 37\r")), "last cmd rejected exit");
+    await([&] { return late->model().finished(); }, late->model(), "last cmd did not finish");
+    require(late->model().natural_exit() && late->model().exit_code() == 37, "last cmd exit code differs");
+    early->model().on_changed = std::move(early_changed);
+    late->model().on_changed = std::move(late_changed);
+    early->model().on_changed();
+    late->model().on_changed();
+    require(status == 37, "window used the GUI notification instead of the last child exit");
+}
 static void tab_failure_and_window_close(const std::wstring& cmd, const std::wstring& directory) {
     termforge::qt::SessionTabs window(cmd, L"/D /Q /K \"prompt TF_QT_WINDOW$G\"", directory);
     window.show();
@@ -455,6 +480,7 @@ int main(int argc, char** argv) {
         require(!closing_model.natural_exit() && closing_model.cleanup_verified(),
                 "manual close was reported as natural exit or failed cleanup");
         tab_input_isolation(std::wstring(directory) + L"\\cmd.exe", workspace.path().toStdWString());
+        tab_exit_notification_order(std::wstring(directory) + L"\\cmd.exe", workspace.path().toStdWString());
         tab_failure_and_window_close(std::wstring(directory) + L"\\cmd.exe", workspace.path().toStdWString());
         window.close();
         QApplication::setQuitOnLastWindowClosed(false);
