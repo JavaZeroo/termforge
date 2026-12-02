@@ -14,10 +14,12 @@ namespace tf_conpty {
 class Backend {
 public:
     enum class GlyphWidth { Default, Console };
+    enum class FocusQueries { PassThrough, Ordered };
 private:
     struct Api {
         HMODULE module = nullptr;
         decltype(&::CreatePseudoConsole) create = ::CreatePseudoConsole;
+        bool ordered_focus_queries = false;
         decltype(&::ResizePseudoConsole) resize = ::ResizePseudoConsole;
         HRESULT (WINAPI* resize_with_map)(HPCON, COORD, const uint8_t*) = nullptr;
         decltype(&::ClosePseudoConsole) close = ::ClosePseudoConsole;
@@ -78,7 +80,8 @@ private:
         return value;
     }
     static Backend load_side_by_side(const std::filesystem::path& directory, GlyphWidth width,
-                                     const char* dll_sha256, const char* host_sha256) {
+                                     const char* dll_sha256, const char* host_sha256,
+                                     FocusQueries focus_queries = FocusQueries::PassThrough) {
         if (sizeof(void*) != 8 || !directory.is_absolute())
             throw std::runtime_error("ConPTY reviewed backend requires x64 and an absolute directory");
         const auto canonical = std::filesystem::canonical(directory);
@@ -91,6 +94,14 @@ private:
                                     LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!api->module) throw std::runtime_error("ConPTY reviewed backend load failed");
         api->create = reinterpret_cast<decltype(api->create)>(GetProcAddress(api->module, "ConptyCreatePseudoConsole"));
+        if (focus_queries == FocusQueries::Ordered) {
+            const auto create = reinterpret_cast<decltype(api->create)>(
+                GetProcAddress(api->module, "ConptyCreatePseudoConsoleWithOrderedFocusQueries"));
+            if (create) {
+                api->create = create;
+                api->ordered_focus_queries = true;
+            }
+        }
         api->resize = reinterpret_cast<decltype(api->resize)>(GetProcAddress(api->module, "ConptyResizePseudoConsole"));
         api->resize_with_map = reinterpret_cast<decltype(api->resize_with_map)>(
             GetProcAddress(api->module, "ConptyResizePseudoConsoleWithMap"));
@@ -118,13 +129,13 @@ public:
             "feeef341d891643c62d30b6b07800bc70f0bc148f44cb8c3bee84aa557ae805a",
             "3d66b23d0a71bb8eed2b77edc8b9df9bf54ce6c8fb74c863a30e760997f80586");
     }
-    static Backend configured() {
+    static Backend configured(FocusQueries focus_queries = FocusQueries::PassThrough) {
 #ifdef TERMFORGE_CONPTY_SIDEBYSIDE
         wchar_t image[32768]{};
         const auto count = GetModuleFileNameW(nullptr, image, 32768);
         if (!count || count >= 32768) throw std::runtime_error("ConPTY backend executable location unavailable");
         auto backend = load_side_by_side(std::filesystem::path(image).parent_path() / L"conpty-backend",
-                                         GlyphWidth::Console, TERMFORGE_CONPTY_DLL_SHA256, TERMFORGE_CONPTY_HOST_SHA256);
+                                         GlyphWidth::Console, TERMFORGE_CONPTY_DLL_SHA256, TERMFORGE_CONPTY_HOST_SHA256, focus_queries);
 #ifdef TERMFORGE_CONPTY_REQUIRE_RESIZE_MAP
         if (!backend.supports_resize_map()) throw std::runtime_error("ConPTY native resize map API missing");
 #endif
@@ -144,6 +155,7 @@ public:
     void close(HPCON console) const { api_->close(console); }
     bool side_by_side() const { return api_->module != nullptr; }
     bool supports_resize_map() const { return api_->resize_with_map != nullptr; }
+    bool uses_ordered_focus_queries() const { return api_->ordered_focus_queries; }
     DWORD creation_flags() const { return creation_flags_; }
 };
 } // namespace tf_conpty

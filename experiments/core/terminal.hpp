@@ -19,7 +19,7 @@ struct RecoveryDiagnostics {
     size_t max_sequence_bytes = 0, max_parameters = 0, max_utf8_bytes = 0;
 };
 class Parser {
-    enum class State { ground, escape, escape_ignore, csi, csi_ignore, string_body, string_escape };
+    enum class State { ground, escape, escape_ignore, csi, csi_ignore, focus_query_final, string_body, string_escape };
     State state = State::ground;
     const ParseMode mode;
     RecoveryDiagnostics stats;
@@ -36,6 +36,7 @@ class Parser {
     // Bit 0: DECCKM application cursor keys; bit 1: DECTCEM cursor visible.
     uint32_t mode_bits_ = 1u << 1;
     bool bracketed_paste_ = false;
+    bool conpty_focus_snapshots_ = false;
     void dispatch(unsigned char final) {
         if (csi_prefix == '>') {
             // Secondary device attributes observed in the fixed WindTerm peer.
@@ -314,6 +315,14 @@ class Parser {
                 return;
             }
             if (sequence_bytes > 32) ignore_sequence(State::csi_ignore);
+            if (state == State::focus_query_final) {
+                if (c == 'p') {
+                    pending_replies.emplace_back(params[1] == 1 ? "\x1b[?1004;1$y" : "\x1b[?1004;2$y");
+                    reset_sequence();
+                    return;
+                }
+                ignore_sequence(State::csi_ignore);
+            }
             if (c >= 0x40 && c <= 0x7E) {
                 if (state == State::csi) {
                     try { dispatch(c); }
@@ -332,6 +341,9 @@ class Parser {
                     params.push_back(0);
                     stats.max_parameters = (std::max)(stats.max_parameters, params.size());
                 }
+            } else if (conpty_focus_snapshots_ && c == '$' && csi_prefix == '?' && params.size() == 2 &&
+                       params[0] == 1004 && (params[1] == 1 || params[1] == 2)) {
+                state = State::focus_query_final;
             } else ignore_sequence(State::csi_ignore);
             return;
         }
@@ -359,6 +371,7 @@ public:
     std::vector<std::string> take_replies() { return std::exchange(pending_replies, {}); }
     uint32_t mode_bits() const { return mode_bits_; }
     bool bracketed_paste() const { return bracketed_paste_; }
+    void use_conpty_focus_snapshots(bool enabled) { conpty_focus_snapshots_ = enabled; }
     bool application_cursor_keys() const { return (mode_bits_ & (1u << 0)) != 0; }
     bool cursor_visible() const { return (mode_bits_ & (1u << 1)) != 0; }
     size_t buffered_input_bytes() const { return params.size() * sizeof(int) + encoded.size(); }

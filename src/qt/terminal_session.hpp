@@ -287,7 +287,8 @@ public:
         if (lifecycle_.joinable()) lifecycle_.join();
     }
     bool start(const std::wstring& executable, const std::wstring& arguments,
-               const std::wstring& working_directory = {}, InputQueue::TraceHook input_trace = nullptr) {
+               const std::wstring& working_directory = {}, InputQueue::TraceHook input_trace = nullptr,
+               tf_conpty::Backend::FocusQueries focus_queries = tf_conpty::Backend::FocusQueries::Ordered) {
         if (started_) {
             remember_error(QStringLiteral("This terminal session has already been started"));
             notify(); return false;
@@ -295,7 +296,9 @@ public:
         started_ = true;
         bool succeeded = false;
         try {
-            session_ = std::make_unique<tf_conpty::Session>(tf_conpty::Backend::configured());
+            auto backend = tf_conpty::Backend::configured(focus_queries);
+            parser_.use_conpty_focus_snapshots(backend.uses_ordered_focus_queries());
+            session_ = std::make_unique<tf_conpty::Session>(std::move(backend));
             if (std::string_view(session_->backend_identity()) == "system")
                 throw std::runtime_error("The Qt product entry requires the fixed bundled ConPTY backend");
             apply_native_maps_ = session_->supports_resize_map() && !native_map_token_;

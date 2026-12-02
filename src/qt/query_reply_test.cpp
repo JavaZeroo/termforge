@@ -823,6 +823,8 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
     const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
+    const bool legacy_focus = argc == 3 && std::string_view(argv[1]) == "--focus-query-legacy";
+    const bool ordered_focus = argc == 3 && std::string_view(argv[1]) == "--focus-query-ordered";
     if (argc == 3 && std::string_view(argv[1]) == "--query-child") {
         return query_child(std::filesystem::path(argv[2]));
     }
@@ -840,7 +842,7 @@ int main(int argc, char** argv) {
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !focus && !unicode && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+    if (argc != 1 && !focus && !legacy_focus && !ordered_focus && !unicode && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
         std::cerr << "usage: qt_query_reply_test [--hosted-focus FILE|--unicode-cell-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
@@ -862,7 +864,8 @@ int main(int argc, char** argv) {
         const std::filesystem::path exe(executable);
         const std::filesystem::path directory(workspace.path().toStdWString());
 
-        if (focus) {
+        if (focus) return compare_focus(exe, directory, argv[2]);
+        if (legacy_focus || ordered_focus) {
             const auto reference = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(argv[2]))).object();
             const auto stages = reference.value("mode_query").toObject().value("stages").toArray();
             require(stages.size() == 5, "missing mode query samples");
@@ -871,13 +874,17 @@ int main(int argc, char** argv) {
                 const auto phase = item.toObject().value("sent_hex").toString().toLatin1();
                 const auto bytes = QByteArray::fromHex(phase);
                 require(bytes.toHex() == phase && bytes.endsWith("\x1b[6n"), "invalid mode query input");
-                sources += bytes.left(bytes.size() - 4).toHex().toStdString() + "\n";
+                sources += phase.toStdString() + "\n";
             }
+            sources += hex("\x1b[8;12H\x1b[?1004h\x1b[?10") + "\n" + hex("04$p\x1b[6n") + "\n";
+            // An application cannot select a snapshot by copying the transport's private spelling.
+            sources += hex("\x1b[9;13H\x1b[?1004;2$p\x1b[6n") + "\n";
             write_binary(directory / "sources.hex", sources);
             SessionModel session;
             session.enable_transport_capture();
-            require(session.resize(91, 25) && session.start(exe.wstring(), L"--cursor-child", directory.wstring(),
-                    termforge::qt::tui_test::observe_input), "mode query child did not start");
+            const auto route = ordered_focus ? tf_conpty::Backend::FocusQueries::Ordered : tf_conpty::Backend::FocusQueries::PassThrough;
+            require(session.resize(91, 25) && session.start(exe.wstring(), L"--unicode-child", directory.wstring(),
+                    termforge::qt::tui_test::observe_input, route), "mode query child did not start");
             wait_for_focus([&] { return session.finished(); }, "mode query child did not finish");
             require(session.natural_exit() && session.exit_code() == 0 && session.output_eof() &&
                     session.cleanup_verified() && session.active_processes_after() == 0, "mode query receiver lifecycle");
@@ -886,13 +893,24 @@ int main(int argc, char** argv) {
             std::string row;
             while (std::getline(file,row)) received.append(QString::fromStdString(row));
             for (auto item : stages) original.append(item.toObject().value("received_hex"));
-            require(received.size() == 5, "mode query synchronization incomplete");
+            require(received.size() == 7, "mode query synchronization incomplete");
+            std::string child_bytes_hex;
+            for (const auto item : received) child_bytes_hex += item.toString().toStdString();
+            require(child_bytes_hex == hex(termforge::qt::tui_test::input_bytes()), "host writes differ from child input");
+            const auto literal = received.takeAt(6);
+            const auto split = received.takeAt(5);
+            require(literal == QString::fromStdString(hex("\x1b[9;13R")), "child-supplied snapshot selected a reply");
+            require(split == QString::fromStdString(hex(ordered_focus ? "\x1b[?1004;1$y\x1b[8;12R" : "\x1b[8;12R")),
+                    "fragmented query result changed");
             QJsonObject sample{{"scenario", "focus-mode-query-observation"}, {"child_received_hex", received},
                   {"windterm_received_hex", original}, {"matches_original", received == original},
+                  {"ordered", ordered_focus}, {"fragmented_hex", split}, {"literal_control_hex", literal},
                   {"host_transport_hex", QString::fromStdString(hex(termforge::qt::tui_test::input_bytes()))},
                   {"console_output_hex", QString::fromStdString(hex(session.transport_capture()))}};
             std::cout << QJsonDocument(sample).toJson(QJsonDocument::Compact).toStdString() << '\n';
-            return 0;
+            const QJsonArray baseline{"1b5b333b3752","1b5b343b3852","1b5b353b3952",
+                                      "1b5b306e1b5b363b313052","1b5b306e1b5b373b313152"};
+            return received == (ordered_focus ? original : baseline) ? 0 : 1;
         }
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");

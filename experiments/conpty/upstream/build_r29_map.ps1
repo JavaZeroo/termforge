@@ -90,12 +90,16 @@ try {
     $sourceHashes = [ordered]@{
         'src/buffer/out/textBuffer.cpp' = 'dc25f6e18843c2edad5c74ca32a16e376d3c03b227fc2a35cda3735c4b3061ad'
         'src/buffer/out/textBuffer.hpp' = '27dd2ed20e7b19508b0e4a2adfc9490b10e3515aef7dcb62d751472c029afd0a'
+        'src/host/ConsoleArguments.cpp' = '238fad43ee223c48ebd28046b90eaadc2733bfe1f9ec1dba00675d72a86e70b3'
+        'src/host/ConsoleArguments.hpp' = '2f544bf77104ef74a9538298b4c1c3ec97db28097dd4a72e3c87886534fed81d'
         'src/host/PtySignalInputThread.cpp' = '285f07b9881b9bc08009093c42969ffc7e9b45124f70c81653a578447e579ecb'
         'src/host/PtySignalInputThread.hpp' = '97326cdf181b11aa9129030e6090b11d2107c4872bda100e69d0ab0bb8e048db'
+        'src/host/_stream.cpp' = 'dfbb3225b3c41ecf3f996fb2baf66dd596fb2b57f09f7352ce556a27f37c7d92'
         'src/host/screenInfo.cpp' = 'fced7e15d63ce8e7cf791d09fd1ba57a46a7bf65430e8770a372340650b483b0'
         'src/host/screenInfo.hpp' = 'a6ea94d71190d758429a8684887d5a60809cee1b5da4c7364facebfe9cfb003c'
         'src/terminal/adapter/adaptDispatch.cpp' = '8a3efbcb63c1023dc138e49aed90eeb36ac75f67de1a348ab969440894813560'
         'src/terminal/adapter/adaptDispatch.hpp' = 'db406433e54c4b8857da7aa686ee4cc481e419b4f5b735b742dca5804e00939f'
+        'src/terminal/parser/stateMachine.hpp' = '20631079abec931887f45a6acc4602c5e3b88c01ab841cc8bdf6bd0ea70952b0'
         'src/winconpty/dll/winconpty.def' = 'c91709c990b832ec64e121ffa12541bf5a3b3f69a7ef26b67a80893a5608d02b'
         'src/winconpty/winconpty.cpp' = '37db0407bb0193d4ce26e5a8aa96fbed24b63e9e07f56ca201cbc3f840670c0c'
     }
