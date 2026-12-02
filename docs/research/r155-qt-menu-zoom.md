@@ -1,6 +1,6 @@
 # Qt 在微软拼音组合期间通过终端菜单放大
 
-在隔离 Windows 11 x64 build 26300、Qt 6.10.3、单屏 96 DPI 下，输入一次 NIHAO，右键打开终端菜单，再用鼠标点击 Zoom In。控件从 11 pt 放大到 12 pt，系统候选窗保持在原来的物理位置。直接按空格提交「你好」，独立的 ReadConsoleW 子进程收到完整输入。[正式控件与固定后端的构建](https://github.com/JavaZeroo/termforge/actions/runs/46848461216/job/143346683428) · [六次观测及运行身份](data/r155-qt-menu-zoom.json)
+在隔离 Windows 11 x64 build 26300 的 96 DPI 主屏上，通过 Qt 6.10.3 终端输入一次 NIHAO，右键打开终端菜单，再用鼠标点击 Zoom In。控件从 11 pt 放大到 12 pt，系统候选窗保持在原来的物理位置。直接按空格提交「你好」，独立的 ReadConsoleW 子进程收到完整输入。[正式控件与固定后端的构建](https://github.com/JavaZeroo/termforge/actions/runs/46848461216/job/143346683428) · [六次观测及运行身份](data/r155-qt-menu-zoom.json)
 
 | 采集时点 | 字号与模型网格 | 输入法光标宽×高 | 系统候选窗物理矩形（右下不含） | 已观察到的 Qt 提交 |
 |---|---|---|---|---|
