@@ -119,6 +119,7 @@ class TerminalWidget final : public QWidget {
     // Uncommitted input-method composition. Commits go to the session as UTF-8;
     // cancelling is simply an empty preedit, so no partial text is ever written.
     QString preedit_;
+    bool input_method_closing_ = false;
     // Whole wheel detents only; the remainder is retained like the Win32
     // history path. A browsing page is projected from its source anchor.
     int wheel_remainder_ = 0;
@@ -203,6 +204,7 @@ class TerminalWidget final : public QWidget {
         return {ink, paper};
     }
     void closeEvent(QCloseEvent* event) override {
+        cancel_composition_for_close();
         keyboard_.reset();
         stop_selection_autoscroll();
         selecting_ = false;
@@ -763,6 +765,12 @@ class TerminalWidget final : public QWidget {
         std::fclose(stream);
     }
     void inputMethodEvent(QInputMethodEvent* event) override {
+        if (input_method_closing_) {
+            // Reset and focus transfer may synchronously produce a final provider commit.
+            // The user has already closed this target, so it can no longer accept IME input.
+            event->accept();
+            return;
+        }
         const QString preedit = event->preeditString();
         if (preedit != preedit_) {
             if (!preedit.isEmpty()) ime_log("preedit", preedit);
@@ -1088,6 +1096,15 @@ class TerminalWidget final : public QWidget {
                          Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, status);
     }
 public:
+    // Call only after a close is accepted, before its tab is hidden or focus moves.
+    void cancel_composition_for_close() {
+        if (input_method_closing_) return;
+        input_method_closing_ = true;
+        if (preedit_.isEmpty()) return;
+        if (hasFocus()) QGuiApplication::inputMethod()->reset();
+        preedit_.clear();
+        update();
+    }
     explicit TerminalWidget(SessionModel& model, QWidget* parent = nullptr) : QWidget(parent), model_(model) {
         // Qt owns this one process-local registration until application exit.
         // The font comes from the project's independent OFL asset bundle.

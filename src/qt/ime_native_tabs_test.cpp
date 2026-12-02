@@ -39,9 +39,16 @@ QJsonArray point(QPoint p) { return {p.x(), p.y()}; }
 
 class InputEvents final : public QObject {
 public:
-    QHash<QObject*, int> owners;
+    QHash<QObject*, int> owners, close_buttons;
     QJsonArray records;
     bool eventFilter(QObject* object, QEvent* event) override {
+        if (close_buttons.contains(object)) {
+            if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease) {
+                records.append(QJsonObject{{"target", close_buttons.value(object)},
+                    {"kind", event->type() == QEvent::MouseButtonPress ? "close-button-press" : "close-button-release"}});
+            }
+            return false;
+        }
         QJsonObject row{{"target", owners.value(object, -1)}};
         switch (event->type()) {
         case QEvent::InputMethod: {
@@ -99,6 +106,12 @@ int observe(QApplication& app, const QString& directory) {
         target.page = page;
         input.owners.insert(&page->terminal(), i);
         page->terminal().installEventFilter(&input);
+        const auto tab_index = tabs->indexOf(page);
+        auto* button = bar->tabButton(tab_index, QTabBar::RightSide);
+        if (!button) button = bar->tabButton(tab_index, QTabBar::LeftSide);
+        require(button != nullptr, "Native tab close button unavailable");
+        input.close_buttons.insert(button, i);
+        button->installEventFilter(&input);
         auto notify = std::move(page->model().on_changed);
         page->model().on_changed = [&, i, page, notify = std::move(notify)] {
             const auto& model = page->model();
@@ -110,6 +123,10 @@ int observe(QApplication& app, const QString& directory) {
             if (notify) notify();
         };
     }
+    // The product connected its close handler in its constructor. This observer runs after it returns.
+    QObject::connect(tabs, &QTabWidget::tabCloseRequested, &input, [&](int index) {
+        input.records.append(QJsonObject{{"kind", "tab-close-handler-returned"}, {"former_index", index}});
+    });
     window.setWindowTitle(QStringLiteral("TermForge native IME tabs observer"));
     window.resize(820,540);
     tabs->setCurrentIndex(0);

@@ -99,8 +99,11 @@ class SessionTabs final : public QWidget {
         create_.setEnabled(false);
         // Removed pages already requested cancellation before retirement.
         // Keep visible pages alive while their timers drain and verify cleanup.
-        for (int index = 0; index < tabs_.count(); ++index)
-            static_cast<SessionPage*>(tabs_.widget(index))->model().close();
+        for (int index = 0; index < tabs_.count(); ++index) {
+            auto* page = static_cast<SessionPage*>(tabs_.widget(index));
+            page->terminal().cancel_composition_for_close();
+            page->model().close();
+        }
         QWidget::closeEvent(event);
         complete_if_finished();
     }
@@ -125,6 +128,7 @@ public:
         QObject::connect(&tabs_, &QTabWidget::tabCloseRequested, this, [this](int index) {
             if (index < 0 || index >= tabs_.count()) return;
             auto* page = static_cast<SessionPage*>(tabs_.widget(index));
+            page->terminal().cancel_composition_for_close();
             tabs_.removeTab(index);
             page->setParent(this);
             page->hide();
