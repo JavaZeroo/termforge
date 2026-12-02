@@ -4,7 +4,7 @@ Windows 本地 Shell 的产品路线已按 [ADR-0007](../../docs/adr/0007-bundle
 
 ## 正式文件对与复建
 
-Qt 正式入口使用 [source-revision.json](source-revision.json) 固定的源码、补丁和工具链配置。补丁让宿主记录右边界换行以及实际执行的重排，并在输出流中按序交付尺寸版本和单元格迁移。旧官方包仍可用作对照。 [补丁](../../experiments/conpty/upstream/r29-native-map.patch) · [行为对照](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/shell/results/2026-11-25-bcd-native-depth/same-source-ab.md)
+Qt 正式入口使用 [source-revision.json](source-revision.json) 固定的源码、补丁和工具链配置。补丁让宿主记录右边界换行以及实际执行的重排，并在输出流中按序交付尺寸版本和单元格迁移。正式 Qt 还要求宿主在应用查询位置交付带会话标识的焦点模式快照。[焦点查询合同](../../docs/research/r28-focus-mode-query.md) 旧官方包供独立诊断对照。 [补丁](../../experiments/conpty/upstream/r29-native-map.patch) · [行为对照](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/shell/results/2026-11-25-bcd-native-depth/same-source-ab.md)
 
 Windows x64 复建原生文件对需要 PowerShell 7、Visual Studio 2026 v145 和 Windows SDK 10.0.26100.0。在仓库根目录执行以下命令，新建两个专用 checkout。构建脚本会在 Terminal checkout 应用补丁。
 
@@ -19,7 +19,7 @@ python -m tools.prepare_qt_build --conpty-pair local/conpty-source-build/candida
 
 准备脚本核对源码、补丁、许可、NOTICE 和双文件实际哈希，并生成这次构建的固定清单。CI 在同一作业构建与验证文件对。原生源码、构建输出和准备目录均保存在忽略的 `local/` 下。本地 Qt SDK、CRT 及应用构建参数见 [Qt 复建说明](../qt/README.md)。
 
-根构建将 `TERMFORGE_CONPTY_BACKEND_DIR` 设为准备目录下 `conpty/` 的绝对路径。配置和每次构建都核对双文件、MIT 许可和 NOTICE，再部署至程序旁的 `conpty-backend/`。运行时 `Backend::configured()` 以编译时绑定的哈希查验文件对，并加载修订版的有序重排接口。后端模块在 create/resize/close 期间保持加载。Console 字符宽度策略沿用 `0x18`；完整 Unicode 与原生控制台匹配仍须验证。
+根构建将 `TERMFORGE_CONPTY_BACKEND_DIR` 设为准备目录下 `conpty/` 的绝对路径。配置和每次构建都核对双文件、MIT 许可和 NOTICE，再部署至程序旁的 `conpty-backend/`。运行时 `Backend::for_qt_product()` 以编译时绑定的哈希查验文件对，并加载有序焦点查询创建接口和有序重排接口。后端模块在 create/resize/close 期间保持加载。Console 字符宽度策略沿用 `0x18`；完整 Unicode 与原生控制台匹配仍须验证。
 
 修订版 `termforge.2` 在进入备用屏时将原生光标移至该页起点。备用屏宽度变化时同步限制保存的主屏列，保留隐藏正文直到返回时按实际宽度裁剪。两种返回顺序的固定样本均检查下一字符的写入位置。[WindTerm 对照](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/research/ui/results/2026-11-02-resize-frame-reference/README.md#2026-11-25-补充主屏保存格超出新宽度)
 
@@ -29,6 +29,8 @@ python -m tools.prepare_qt_build --conpty-pair local/conpty-source-build/candida
 
 修订版 `termforge.5` 修复了备用屏 RIS 切回主屏时再次清掉主屏正文的问题。主屏自身执行 RIS 仍清除内容。[原生读回与用户决定](../../docs/research/r334-ris-content.md)
 
+修订版 `termforge.6` 通过创建方的私有信号管道建立会话标识，把应用查询时的焦点模式交给同一条有序回复队列。[原版行为和固定接口](../../docs/research/r28-focus-mode-query.md)
+
 ## 官方包对照
 
-`-DTERMFORGE_CONPTY_SOURCE_BUILD=OFF` 启用 `Microsoft.Windows.Console.ConPTY 1.25.260930003` 的旧官方包对照。按 [manifest.json](manifest.json) 的 URL 获取归档并核对大小和 SHA-256，只保留指定的 `conpty.dll` 与 `OpenConsole.exe`。双文件须来自同一归档。清单中的 `experimental`、`default_backend` 和 `supported_client_platforms_verified` 记录该包当时的集成状态。系统 ConPTY 也保留为独立诊断对照。
+`-DTERMFORGE_CONPTY_SOURCE_BUILD=OFF` 启用 `Microsoft.Windows.Console.ConPTY 1.25.260930003` 的独立诊断配置。正式 Qt 会话启动要求源码修订版专用入口。按 [manifest.json](manifest.json) 的 URL 获取归档并核对大小和 SHA-256，只保留指定的 `conpty.dll` 与 `OpenConsole.exe`。双文件须来自同一归档。清单中的 `experimental`、`default_backend` 和 `supported_client_platforms_verified` 记录该包当时的集成状态。系统 ConPTY 也保留为独立诊断对照。

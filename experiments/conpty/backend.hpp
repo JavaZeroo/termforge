@@ -101,12 +101,13 @@ private:
             api->focus_identity = *focus_identity;
         } else {
             api->create = reinterpret_cast<decltype(api->create)>(GetProcAddress(api->module, "ConptyCreatePseudoConsole"));
+            if (!api->create) throw std::runtime_error("ConPTY reviewed backend API missing");
         }
         api->resize = reinterpret_cast<decltype(api->resize)>(GetProcAddress(api->module, "ConptyResizePseudoConsole"));
         api->resize_with_map = reinterpret_cast<decltype(api->resize_with_map)>(
             GetProcAddress(api->module, "ConptyResizePseudoConsoleWithMap"));
         api->close = reinterpret_cast<decltype(api->close)>(GetProcAddress(api->module, "ConptyClosePseudoConsole"));
-        if (!api->create || !api->resize || !api->close)
+        if (!api->resize || !api->close)
             throw std::runtime_error("ConPTY reviewed backend API missing");
         wchar_t loaded[32768]{};
         const auto count = GetModuleFileNameW(api->module, loaded, 32768);

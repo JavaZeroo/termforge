@@ -29,7 +29,7 @@ cmake --build build/qt-cpp --config Release --target termforge_qt_shell qt_cpp_s
 ctest --test-dir build/qt-cpp -C Release -R '^qt_cpp_(shell|resize)$' --no-tests=error --output-on-failure
 ```
 
-启用 Qt 时默认使用固定源码 ConPTY。配置和构建都会核对文件对、许可及 NOTICE，运行时从程序目录旁的 `conpty-backend/` 校验和加载。`TERMFORGE_CONPTY_SOURCE_BUILD=OFF` 供显式旧官方包对照。固定依赖路径缺失或校验失败时构建报错。 [固定源码与产物清单](../../third_party/conpty/source-revision.json) · [专用 CI](../../.github/workflows/qt-cpp.yml)
+启用 Qt 时默认使用固定源码 ConPTY。配置和构建都会核对文件对、许可及 NOTICE，运行时从程序目录旁的 `conpty-backend/` 校验和加载。正式 Qt 会话要求 `ConptyCreatePseudoConsoleWithOrderedFocusQueries`，缺少该入口会报告具体符号并终止启动。旧官方包通过独立 ConPTY 诊断工具直接对照。固定依赖路径缺失或校验失败时构建报错。 [焦点查询与回复顺序](../../docs/research/r28-focus-mode-query.md) · [固定源码与产物清单](../../third_party/conpty/source-revision.json) · [专用 CI](../../.github/workflows/qt-cpp.yml)
 
 生成工程 staging 并核对文件身份。
 

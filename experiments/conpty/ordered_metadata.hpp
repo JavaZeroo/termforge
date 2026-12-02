@@ -19,10 +19,11 @@ inline std::string native_metadata_prefix(std::string_view channel, const std::a
 }
 
 inline size_t native_metadata_overlap(std::string_view bytes, std::string_view prefix) {
+    if (bytes.size() >= prefix.size()) bytes.remove_prefix(bytes.size() - prefix.size() + 1);
     const auto esc = bytes.rfind('\x1b');
     if (esc == std::string_view::npos) return 0;
     const auto tail = bytes.substr(esc);
-    return tail.size() < prefix.size() && tail == prefix.substr(0, tail.size()) ? tail.size() : 0;
+    return tail == prefix.substr(0, tail.size()) ? tail.size() : 0;
 }
 
 struct NativeFocusState { bool enabled; };
