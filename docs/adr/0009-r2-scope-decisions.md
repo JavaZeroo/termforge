@@ -86,6 +86,12 @@
 
 WindTerm 2.7.0 的两次实际前台会话均在已按下左键时从 (7,3) 移至 (10,3)，对端仍收到 `CSI <32;10;3m`，随后的松开为 `CSI <3;10;3m`。固定 ConPTY 读入原样字节时，Win32 记录的左键状态依次为 1、0、0。采用标准 SGR 后，Qt 发 `CSI <32;10;3M` 和 `CSI <0;10;3m`，Win32 依次得到 1、1、0。原 DLL 的 Vim 编辑中缩放合同仍归 #28。[原版系统鼠标两轮](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [同一实际 Qt 手势的 VT 与 Win32 对照](https://github.com/JavaZeroo/termforge/actions/runs/46856118243/job/143373000754) · [xterm SGR 格式](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Extended-coordinates)
 
+## 决策 10　关闭会话取消未确认的拼音（2026-12-02）
+
+原版固定微软拼音下，组合时点击存活的另一个标签，旧子进程会收到 `ni'hao`。直接点击原标签关闭符号并确认后，旧子进程收到 `nihao`。两种场景的接收文件和真实进程退出记录见[原版对照](../research/r155-original-switch-close.md)。
+
+用户确认「关闭即取消未确认的拼音」，要求即将关闭的子进程为这次组合新增零字节；正常切换到另一个仍存活的标签继续沿用原版行为。取消从已接受的关闭请求生效。按下关闭按钮后移开释放会保留组合，关闭前已由空格确认的提交仍属于原目标。此决定适用于用户关闭标签和窗口时的组合输入；子进程自行结束后的候选窗按单独的原版观察记录。[#155](https://github.com/JavaZeroo/termforge/issues/155)
+
 ## 实施边界
 
 本节记录已定方向与实现边界；issue 的关闭不代表未验证能力已通过。数值性能容差仍受 AGENTS.md 和 ADR-0006 的单独确认要求约束。
