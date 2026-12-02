@@ -12,13 +12,14 @@ std::vector<WideEditPhase> wide_edit_phases(const QJsonObject& record) {
     require(cases.size() == 18 && record.value("reference").toObject().value("grid").toArray() == QJsonArray{91,25},
             "wrong wide-edit reference");
     std::vector<WideEditPhase> phases;
-    const std::array<const char*, 7> selected{"ich-before-wide-0", "ich-before-wide-17", "ich-before-wide-4096",
-        "dch-before-wide-0", "dch-before-wide-17", "dch-before-wide-4096", "ich-right-full"};
+    const std::array<const char*, 9> selected{"ich-before-wide-0", "ich-before-wide-17", "ich-before-wide-4096",
+        "dch-before-wide-0", "dch-before-wide-17", "dch-before-wide-4096", "ich-right-full",
+        "ich-on-trail", "ich-right-trail"};
     for (const auto label : selected) {
         const auto hit = std::find_if(cases.begin(), cases.end(), [&](const auto& item) {
             return item.toArray().at(0).toString() == QLatin1String(label);
         });
-        require(hit != cases.end(), "missing whole-wide edit case");
+        require(hit != cases.end(), "missing wide-edit case");
         const auto item = (*hit).toArray();
         const int row = item.at(1).toInt(), at = item.at(5).toInt();
         const auto prefix = QStringLiteral("TF%1|").arg(row, 2, 10, QLatin1Char('0')) + QString(77, QLatin1Char('.'));
@@ -26,11 +27,13 @@ std::vector<WideEditPhase> wide_edit_phases(const QJsonObject& record) {
             const auto body = prefix + item.at(edited ? 7 : 2).toString();
             const int marks = item.at(edited ? 8 : 3).toInt(-1);
             const auto cpr = item.at(edited ? 9 : 4).toArray();
-            require(body.count(QChar(0x754c)) == 1 && marks >= 0 && marks <= 4096 && cpr.size() == 2 &&
+            const bool discarded = edited && std::string_view(label) == "ich-right-trail";
+            require(body.count(QChar(0x754c)) == (discarded ? 0 : 1) && marks >= 0 && marks <= 4096 &&
+                    (!discarded || marks == 0) && cpr.size() == 2 &&
                     cpr.at(0).toInt() == row && cpr.at(1).toInt() >= 1 && cpr.at(1).toInt() <= 91,
                     "bad wide-edit row or cursor");
             auto expanded = body;
-            expanded.insert(body.indexOf(QChar(0x754c)) + 1, QString(marks, QChar(0x0301)));
+            if (marks) expanded.insert(body.indexOf(QChar(0x754c)) + 1, QString(marks, QChar(0x0301)));
             const auto utf8 = expanded.toUtf8();
             if (edited)
                 require(QCryptographicHash::hash(utf8.mid(82), QCryptographicHash::Sha256).toHex() ==
@@ -63,8 +66,8 @@ int check_wide_edit_row(const termforge::Line& line, const WideEditPhase& phase)
         }
         ++column;
     }
-    // DCH can leave terminal blanks to the physical right edge. Accept only
-    // genuine blank cells there. Explicitly stored spaces remain observable.
+    // Beyond the observed document extent, the grid may contain only padding.
+    // Its actual projected UTF-8, including trailing spaces, is checked below.
     for (size_t i = static_cast<size_t>(column); i < line.size(); ++i) {
         const auto& cell = line[i];
         require(cell.width == 1 && cell.text == " " && !cell.marks && !cell.clipped &&
@@ -111,6 +114,17 @@ int compare_wide_edits(const std::filesystem::path& exe, const std::filesystem::
         require(screen.row + 1 == phase.row && screen.column + 1 == phase.cursor, "wide-edit protocol caret differs");
         const auto& line = screen.visible_lines().at(phase.row - 1);
         const int lead = check_wide_edit_row(line, phase);
+        auto expected = phase.body;
+        if (phase.marks) expected.insert(expected.indexOf(QChar(0x754c)) + 1, QString(phase.marks, QChar(0x0301)));
+        const auto bytes = expected.toUtf8().toStdString();
+        const auto actual = termforge::project_line(line).text;
+        if (actual != bytes) {
+            const auto mismatch = std::mismatch(bytes.begin(), bytes.end(), actual.begin(), actual.end());
+            std::cerr << "row " << phase.row << (phase.edited ? " edited" : " initial")
+                      << " differs at byte " << (mismatch.first - bytes.begin())
+                      << ", expected " << bytes.size() << " bytes, read " << actual.size() << '\n';
+            throw std::runtime_error("wide-edit projected row differs from the observed UTF-8 including trailing spaces");
+        }
         if (!phase.edited) continue;
         terminal.refresh_session();
         terminal.grab();
@@ -118,9 +132,13 @@ int compare_wide_edits(const std::filesystem::path& exe, const std::filesystem::
         require(page && terminal.painted_row_offset() == 0 && page->mapping.columns() == 91 &&
                 check_wide_edit_row(page->lines.at(phase.row - 1), phase) == lead,
                 "displayed width or data differs from the edited source row");
-        const auto& cell = line.at(lead);
-        const QPointF from(margin + lead * width + 1, margin + (phase.row - 1) * height + height / 2);
-        const QPointF to(margin + (lead + 2) * width - 1, from.y());
+        // Drag both halves of a surviving glyph. When it moved offscreen,
+        // drag the edited suffix through its last observed U+0020.
+        const int first = lead >= 0 ? lead : 82;
+        const int end = lead >= 0 ? lead + 2 : static_cast<int>(phase.body.size());
+        const auto selected = lead >= 0 ? line.at(lead).text : phase.body.mid(first).toUtf8().toStdString();
+        const QPointF from(margin + first * width + 1, margin + (phase.row - 1) * height + height / 2);
+        const QPointF to(margin + end * width - 1, from.y());
         QMouseEvent press(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
         QMouseEvent move(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
         QMouseEvent release(QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -129,19 +147,13 @@ int compare_wide_edits(const std::filesystem::path& exe, const std::filesystem::
         QApplication::sendEvent(&terminal, &release);
         const auto copy = terminal.copy_selection();
         const auto spans = terminal.selection_spans();
-        require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == cell.text && spans.size() == 1 &&
-                spans[0].row == static_cast<size_t>(phase.row - 1) && spans[0].column_begin == static_cast<size_t>(lead) &&
-                spans[0].column_end == static_cast<size_t>(lead + 2), "drag did not copy the full moved wide cell");
-        const size_t occupied = static_cast<size_t>(phase.body.size() + 1); // one two-column scalar
+        require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == selected && spans.size() == 1 &&
+                spans[0].row == static_cast<size_t>(phase.row - 1) && spans[0].column_begin == static_cast<size_t>(first) &&
+                spans[0].column_end == static_cast<size_t>(end), "wide-edit drag changed the selected bytes or columns");
+        const size_t occupied = static_cast<size_t>(phase.body.size()) + (lead >= 0 ? 1 : 0);
         const auto explicit_blanks = std::count_if(line.begin() + occupied, line.end(), [](const auto& c) {return c.written;});
-        auto expected = phase.body;
-        expected.insert(expected.indexOf(QChar(0x754c)) + 1, QString(phase.marks, QChar(0x0301)));
-        const auto bytes = expected.toUtf8().toStdString();
-        const auto actual = termforge::project_line(line).text;
-        require(actual.compare(0, bytes.size(), bytes) == 0 && actual.size() - bytes.size() <= 91 - occupied &&
-                actual.find_first_not_of(' ', bytes.size()) == std::string::npos,
-                "projected post-edit row differs beyond terminal padding");
-        tails.append(QJsonObject{{"row", phase.row}, {"projected_tail_spaces", static_cast<int>(actual.size() - bytes.size())},
+        const auto tail_begin = actual.find_last_not_of(' ') + 1;
+        tails.append(QJsonObject{{"row", phase.row}, {"projected_tail_spaces", static_cast<int>(actual.size() - tail_begin)},
                                  {"written_tail_cells", static_cast<int>(explicit_blanks)}});
     }
     wait([&] {return model.finished();}, "wide-edit child did not exit");
