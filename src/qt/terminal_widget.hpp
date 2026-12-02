@@ -651,6 +651,10 @@ class TerminalWidget final : public QWidget {
     }
     static uint32_t navigation_virtual_key(int key) {
         switch (key) {
+        case Qt::Key_Left: return VK_LEFT;
+        case Qt::Key_Up: return VK_UP;
+        case Qt::Key_Right: return VK_RIGHT;
+        case Qt::Key_Down: return VK_DOWN;
         case Qt::Key_Home: return VK_HOME;
         case Qt::Key_End: return VK_END;
         case Qt::Key_Insert: return VK_INSERT;
@@ -658,6 +662,17 @@ class TerminalWidget final : public QWidget {
         case Qt::Key_PageUp: return VK_PRIOR;
         case Qt::Key_PageDown: return VK_NEXT;
         default: return 0;
+        }
+    }
+    static bool terminal_alt_text(const QKeyEvent& event) {
+        // Only forward text from observed unbound Alt keys in the default profile.
+        // Keys bound to window actions also carry printable QKeyEvent text.
+        if (event.modifiers() != Qt::AltModifier || event.text().size() != 1 ||
+            event.text().front().unicode() > 0x7e || event.text().front().toUpper().unicode() != event.key())
+            return false;
+        switch (event.key()) {
+        case Qt::Key_A: case Qt::Key_Y: case Qt::Key_8: case Qt::Key_QuoteLeft: return true;
+        default: return false;
         }
     }
     void keyPressEvent(QKeyEvent* event) override {
@@ -712,18 +727,28 @@ class TerminalWidget final : public QWidget {
         auto next = keyboard_;
         bool character_text = false;
         const int key = event->key();
+        const auto modifiers = event->modifiers();
+        const auto virtual_key = navigation_virtual_key(key);
+        const bool cursor_key = virtual_key >= VK_LEFT && virtual_key <= VK_DOWN;
+        const bool modified_cursor = cursor_key && (modifiers == Qt::ShiftModifier ||
+            modifiers == Qt::ControlModifier || modifiers == Qt::AltModifier);
         // These Ctrl-only letters reach the connected terminal in the default WindTerm profile.
-        if (event->modifiers() == Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z &&
+        if (modifiers == Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z &&
             key != Qt::Key_L && key != Qt::Key_T && key != Qt::Key_V) {
             bytes.assign(1, static_cast<char>(key - Qt::Key_A + 1));
-        } else if (event->modifiers().testFlag(Qt::ControlModifier) || event->modifiers().testFlag(Qt::AltModifier)) {
+        } else if (modified_cursor) {
+            bytes = tf_shell::KeyboardEncoder::key_down(virtual_key,
+                {modifiers == Qt::ShiftModifier, modifiers == Qt::ControlModifier, modifiers == Qt::AltModifier},
+                model_.application_cursor_keys()).bytes;
+        } else if (terminal_alt_text(*event)) {
+            character_text = true;
+            bytes = next.character(event->text().front().unicode());
+        } else if (modifiers.testFlag(Qt::ControlModifier) || modifiers.testFlag(Qt::AltModifier)) {
             QWidget::keyPressEvent(event); return;
         } else {
-            if (const auto virtual_key = navigation_virtual_key(event->key())) {
-                // Reuse the normal terminal key table. Modified navigation has
-                // separate UI contracts (for example Shift+Insert is Paste),
-                // so it must not fall through as an unmodified terminal key.
-                if (event->modifiers() != Qt::NoModifier) {
+            if (virtual_key) {
+                // Modified editing keys have separate UI contracts, e.g. Shift+Insert.
+                if (!cursor_key && modifiers != Qt::NoModifier) {
                     QWidget::keyPressEvent(event); return;
                 }
                 bytes = tf_shell::KeyboardEncoder::key_down(
@@ -733,10 +758,6 @@ class TerminalWidget final : public QWidget {
             case Qt::Key_Escape: bytes = "\x1b"; break;
             case Qt::Key_Backspace: bytes = std::string(1, '\x7f'); break;
             case Qt::Key_Tab: bytes = "\t"; break;
-            case Qt::Key_Up: bytes = model_.application_cursor_keys() ? "\x1bOA" : "\x1b[A"; break;
-            case Qt::Key_Down: bytes = model_.application_cursor_keys() ? "\x1bOB" : "\x1b[B"; break;
-            case Qt::Key_Right: bytes = model_.application_cursor_keys() ? "\x1bOC" : "\x1b[C"; break;
-            case Qt::Key_Left: bytes = model_.application_cursor_keys() ? "\x1bOD" : "\x1b[D"; break;
             case Qt::Key_F1: case Qt::Key_F2: case Qt::Key_F3: case Qt::Key_F4:
             case Qt::Key_F5: case Qt::Key_F6: case Qt::Key_F7: case Qt::Key_F8:
             case Qt::Key_F9: case Qt::Key_F10: case Qt::Key_F11: case Qt::Key_F12: {
