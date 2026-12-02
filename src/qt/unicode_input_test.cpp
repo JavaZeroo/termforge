@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QLineEdit>
 #include <QTabBar>
@@ -17,6 +18,7 @@
 #include <filesystem>
 #include <iostream>
 #include <mutex>
+#include <vector>
 
 using termforge::qt::SessionModel;
 using termforge::qt::TerminalWidget;
@@ -262,8 +264,86 @@ static QJsonObject navigation_keys(const QString& receiver, const QString& direc
             {"modified_insert_rejected", true}, {"exit_code", 0}, {"job_active", 0}};
 }
 
+// Send a chord only on the disposable hosted desktop and witness the spontaneous
+// Qt event on the destination widget. The Find action can redirect its key-up.
+class NativeKeyWitness final : public QObject {
+    QWidget& terminal_;
+    int virtual_key_;
+public:
+    int key = 0;
+    quint32 scan = 0;
+    Qt::KeyboardModifiers modifiers;
+    QString text;
+    bool released = false;
+    NativeKeyWitness(QWidget& terminal, int vk) : terminal_(terminal), virtual_key_(vk) {}
+    bool eventFilter(QObject* target, QEvent* event) override {
+        if (!event->spontaneous() || (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease))
+            return false;
+        const auto* received = static_cast<QKeyEvent*>(event);
+        if (received->nativeVirtualKey() != static_cast<quint32>(virtual_key_)) return false;
+        if (event->type() == QEvent::KeyPress && target == &terminal_) {
+            key = received->key();
+            scan = received->nativeScanCode();
+            modifiers = received->modifiers();
+            text = received->text();
+        }
+        if (event->type() == QEvent::KeyRelease && qobject_cast<QWidget*>(target)) released = true;
+        return false;
+    }
+};
+
+static void native_key(TerminalWidget& terminal, const QJsonObject& sample) {
+    const auto hwnd = reinterpret_cast<HWND>(terminal.winId());
+    require(GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(),
+            "physical key target lost Windows or Qt focus");
+    const auto modifiers = Qt::KeyboardModifiers::fromInt(sample.value("qt_modifiers").toInt());
+    const int vk = sample.value("native_vk").toInt(), scan = sample.value("native_scan").toInt();
+    struct Modifier { Qt::KeyboardModifier mask; int vk; WORD scan; };
+    constexpr Modifier left[]{{Qt::ControlModifier, VK_CONTROL, 0x1d},
+                              {Qt::ShiftModifier, VK_SHIFT, 0x2a}, {Qt::AltModifier, VK_MENU, 0x38}};
+    std::vector<INPUT> chord;
+    const auto append = [&](int code, bool up) {
+        INPUT entry{};
+        entry.type = INPUT_KEYBOARD;
+        entry.ki.wScan = static_cast<WORD>(code & 0xff);
+        entry.ki.dwFlags = KEYEVENTF_SCANCODE | ((code & 0x100) ? KEYEVENTF_EXTENDEDKEY : 0) |
+            (up ? KEYEVENTF_KEYUP : 0);
+        chord.push_back(entry);
+    };
+    for (const auto& m : left) {
+        require(!(GetAsyncKeyState(m.vk) & 0x8000), "another input holds a modifier");
+        if (modifiers.testFlag(m.mask)) append(m.scan, false);
+    }
+    append(scan, false);
+    append(scan, true);
+    for (int i = 2; i >= 0; --i) if (modifiers.testFlag(left[i].mask)) append(left[i].scan, true);
+    NativeKeyWitness witness(terminal, vk);
+    qApp->installEventFilter(&witness);
+    auto remove_filter = qScopeGuard([&] { qApp->removeEventFilter(&witness); });
+    const auto count = static_cast<UINT>(chord.size());
+    const UINT sent = SendInput(count, chord.data(), sizeof(INPUT));
+    if (sent != count) {
+        // A partial SendInput can leave the first keys held on the hosted desktop.
+        for (auto i = sent; i > 0; --i) {
+            auto entry = chord[i - 1];
+            if (entry.ki.dwFlags & KEYEVENTF_KEYUP) continue;
+            entry.ki.dwFlags |= KEYEVENTF_KEYUP;
+            SendInput(1, &entry, sizeof(INPUT));
+        }
+        throw std::runtime_error("physical chord was not fully submitted");
+    }
+    await([&] { return witness.released; }, "native key release did not reach a widget");
+    if (witness.key != sample.value("qt_key").toInt() || witness.scan != static_cast<quint32>(scan) ||
+        witness.modifiers != modifiers || witness.text != sample.value("text").toString()) {
+        std::cerr << "native " << sample.value("id").toString().toStdString() << " key=" << witness.key
+                  << " scan=" << witness.scan << " mods=" << witness.modifiers.toInt()
+                  << " text=" << witness.text.toUtf8().toHex().constData() << '\n';
+        throw std::runtime_error("native Windows chord produced different Qt key fields");
+    }
+}
+
 static QJsonObject modified_keys(const QString& receiver, const QString& directory, const QJsonObject& record,
-                                 const QString& filename) {
+                                 const QString& filename, bool physical) {
     const auto cases = record.value("cases").toArray(), stages = record.value("stages").toArray();
     require(!cases.isEmpty() && stages.size() == 3, "invalid modified-key reference");
     const QString path = directory + QLatin1Char('/') + filename;
@@ -272,6 +352,16 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
     SessionModel model;
     TerminalWidget terminal(model);
     focus(terminal);
+    if (physical) {
+        require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
+                QGuiApplication::platformName() == "windows", "native input requires a hosted Windows desktop");
+        const auto hwnd = reinterpret_cast<HWND>(terminal.winId());
+        terminal.activateWindow();
+        SetForegroundWindow(hwnd);
+        terminal.setFocus();
+        await([&] { return GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(); },
+              "hosted Windows terminal did not acquire foreground keyboard focus");
+    }
     const auto args = QStringLiteral("--modified-keys \"") + path + QLatin1Char('"');
     require(model.start(receiver.toStdWString(), args.toStdWString(), directory.toStdWString(), trace_cursor_write),
             "modified-key receiver could not start");
@@ -287,11 +377,15 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
             const int key = sample.value("qt_key").toInt(-1), mods = sample.value("qt_modifiers").toInt(-1);
             require(key > 0 && mods >= 0 && sample.value("text").isString() && oracle.at(i).isString(),
                     "missing public keyboard event or peer bytes");
-            QKeyEvent press(QEvent::KeyPress, key, Qt::KeyboardModifiers::fromInt(mods),
-                            sample.value("native_scan").toInt(), sample.value("native_vk").toInt(),
-                            sample.value("native_modifiers").toInt(), sample.value("text").toString());
-            QApplication::sendEvent(&terminal, &press);
-            if (key == Qt::Key_F && press.modifiers() == (Qt::ControlModifier | Qt::ShiftModifier)) {
+            if (physical) {
+                native_key(terminal, sample);
+            } else {
+                QKeyEvent press(QEvent::KeyPress, key, Qt::KeyboardModifiers::fromInt(mods),
+                                sample.value("native_scan").toInt(), sample.value("native_vk").toInt(),
+                                sample.value("native_modifiers").toInt(), sample.value("text").toString());
+                QApplication::sendEvent(&terminal, &press);
+            }
+            if (key == Qt::Key_F && Qt::KeyboardModifiers::fromInt(mods) == (Qt::ControlModifier | Qt::ShiftModifier)) {
                 auto* query = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
                 require(terminal.find_visible_for_test() && query && query->hasFocus(), "Find shortcut lost local focus");
                 QTest::keyClick(query, Qt::Key_Escape);
@@ -312,7 +406,7 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
               << " written=" << written.toHex().constData() << " child=" << child.toHex().constData() << '\n';
     require(written == expected + '\x04' && child == expected,
             "modified-key bytes differ between the WindTerm peer, Qt writes and ReadConsoleW");
-    return {{"case", "modified-keys"}, {"stages", 3}, {"keys_per_stage", cases.size()},
+    return {{"case", "modified-keys"}, {"physical_windows_keys", physical}, {"stages", 3}, {"keys_per_stage", cases.size()},
             {"received_hex", QString::fromLatin1(child.toHex())}, {"exit_code", 0}, {"job_active", 0}};
 }
 static QJsonObject tab_and_close_isolation(const QString& receiver, const QString& directory) {
@@ -409,8 +503,8 @@ int main(int argc, char** argv) {
         QString reference;
         if (args.size() != 1) {
             require(args.size() == 3 && (args[1] == "--cursor-reference" || args[1] == "--control-reference" ||
-                    args[1] == "--modified-key-reference") && !args[2].isEmpty(),
-                    "usage: qt_unicode_input_test [--cursor-reference FILE|--control-reference FILE|--modified-key-reference FILE]");
+                    args[1] == "--modified-key-reference" || args[1] == "--hosted-modified-keys") && !args[2].isEmpty(),
+                    "expected a cursor, control-letter or modified-key reference file");
             reference = args[2];
         }
         const auto artifacts = qEnvironmentVariable("TERMFORGE_TEST_ARTIFACTS");
@@ -420,13 +514,14 @@ int main(int argc, char** argv) {
         if (!artifacts.isEmpty()) workspace.setAutoRemove(false);
         const auto receiver = QCoreApplication::applicationDirPath() + QStringLiteral("/shell_input_client.exe");
         require(QFile::exists(receiver), "independent receiver is missing");
-        if (args.value(1) == "--modified-key-reference") {
+        const bool physical_keys = args.value(1) == "--hosted-modified-keys";
+        if (args.value(1) == "--modified-key-reference" || physical_keys) {
             const auto record = QJsonDocument::fromJson(received(reference)).object();
             const auto extension = record.value("ascii_extension").toObject();
             require(record.value("cases").toArray().size() == 22 && extension.value("cases").toArray().size() == 6,
                     "incomplete modified-key observation set");
-            const QJsonArray runs{modified_keys(receiver, workspace.path(), record, QStringLiteral("modified-keys.bin")),
-                                  modified_keys(receiver, workspace.path(), extension, QStringLiteral("alt-text.bin"))};
+            const QJsonArray runs{modified_keys(receiver, workspace.path(), record, QStringLiteral("modified-keys.bin"), physical_keys),
+                                  modified_keys(receiver, workspace.path(), extension, QStringLiteral("alt-text.bin"), physical_keys)};
             std::cout << QJsonDocument(runs).toJson(QJsonDocument::Compact).constData() << '\n';
             return 0;
         }
