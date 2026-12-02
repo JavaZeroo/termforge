@@ -87,7 +87,7 @@ def entry_window(user, desktop, pid):
     return windows[0] if len(windows) == 1 else None
 
 
-def exercise_tabs(user, kernel, job, window, cmd, host):
+def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -155,6 +155,14 @@ def exercise_tabs(user, kernel, job, window, cmd, host):
         if not initial < shells or not initial_hosts < hosts:
             raise RuntimeError("opening a new tab replaced the original cmd or host")
         second = open_shell(next(iter(shells - initial)), handles)
+        if close_window:
+            if wait(first, 0) != 258 or wait(second, 0) != 258:
+                raise RuntimeError("a cmd was already gone before the user close request")
+            job.check(post(window, 0x0010, 0, 0))  # WM_CLOSE on the product window.
+            # Each real cmd must report the session Job's explicit cancellation code.
+            expect_exit(first, 91)
+            expect_exit(second, 91)
+            return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 91, "first_exit": 91}
         enter("IF DEFINED TFPRIMARY EXIT 91")
         enter("EXIT 23")
         expect_exit(second, 23)
@@ -169,7 +177,7 @@ def exercise_tabs(user, kernel, job, window, cmd, host):
             "environment_isolated_and_retained": True}
 
 
-def launch(product, home):
+def launch(product, home, *, close_window=False):
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user = c.WinDLL("user32", use_last_error=True)
     root = Path(os.environ["SystemRoot"])
@@ -236,13 +244,14 @@ def launch(product, home):
             console = sorted(str(p) for p in images | modules if p.name.casefold() in console_names)
             raise RuntimeError(f"archive startup failed: window={bool(entry_window(user, desktop, info.pid))}, "
                                f"missing images {missing_images}, modules {missing_modules}, observed {console}")
-        tabs = exercise_tabs(user, kernel, job, window, system / "cmd.exe", host)
+        tabs = exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window)
         if wait(info.process, 6000) != 0:
-            raise RuntimeError("default shell did not complete the posted exit command")
+            raise RuntimeError("product did not exit after both cmd sessions ended")
         code = w.DWORD()
         job.check(win32(kernel, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))(info.process, c.byref(code)))
         end = job.drain()
-        if code.value != 37 or end["active"] or end["terminated"]:
+        expected_code = 0 if close_window else 37
+        if code.value != expected_code or end["active"] or (not close_window and end["terminated"]):
             raise RuntimeError(f"unexpected product exit {code.value} or job state {end}")
         return {"exit_code": code.value, "job_after": end, "modules": sorted(p.name for p in required),
                 "tabs": tabs, "desktop_cleanup": cleanup}
@@ -262,8 +271,12 @@ def main():
         verified = verify_staging(product)
         if verified["staging"] != original["staging"] or verified["manifest_sha256"] != original["manifest_sha256"]:
             raise ValueError("archive manifest differs from staged product")
+        natural = launch(product, home)
+        cancel_home = work / "cancel home"
+        cancel_home.mkdir()
+        closed = launch(product, cancel_home, close_window=True)
         print(json.dumps({"archive_sha256": sha256_path(archive), "manifest_sha256": sha256_path(product / MANIFEST_PATH),
-                          "files": verified["staging"]["files"], **launch(product, home)}))
+                          "files": verified["staging"]["files"], **natural, "user_closed_window": closed}))
 
 
 if __name__ == "__main__":
