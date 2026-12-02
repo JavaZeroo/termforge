@@ -745,6 +745,22 @@ void mouse_click(termforge::qt::TerminalWidget& terminal, QEvent::Type type, QPo
     QApplication::sendEvent(&terminal, &release);
 }
 
+void require_hosted_clipboard() {
+    require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
+            QGuiApplication::platformName() == "windows", "system clipboard requires native hosted Windows");
+}
+
+void check_native_shortcut_copy(termforge::qt::TerminalWidget& terminal, const QString& expected) {
+    const DWORD before = GetClipboardSequenceNumber();
+    QTest::keyClick(&terminal, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+    require(terminal.last_copy().status == termforge::qt::ClipboardWrite::Status::ok,
+            "live clipboard shortcut did not report a successful write");
+    termforge::qt::SystemClipboardReader reader;
+    const auto actual = reader.read(terminal.winId());
+    require(GetClipboardSequenceNumber() != before && actual.status == termforge::qt::ClipboardRead::Status::ok &&
+            actual.text == expected.toStdU16String(), "system clipboard differs from the complete selected input");
+}
+
 #include "retained_emoji_comparison.hpp"
 #include "wide_edit_comparison.hpp"
 
@@ -991,7 +1007,6 @@ void check_long_mark_copy(SessionModel& model, const QJsonArray& samples, bool s
         require(QTest::qWaitFor([&] { return terminal.hasFocus(); }, child_reply_timeout_ms) && model.running(),
                 "clipboard shortcut requires a focused, running session");
     }
-    termforge::qt::SystemClipboardReader reader;
     for (const auto entry : samples) {
         const auto sample = entry.toObject();
         const int row = sample.value("row").toInt() - 1;
@@ -1009,15 +1024,7 @@ void check_long_mark_copy(SessionModel& model, const QJsonArray& samples, bool s
         const auto copy = terminal.copy_selection();
         require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == expected.toUtf8().toStdString(),
                 "drag-copy lost or changed a combining mark");
-        if (system_clipboard) {
-            const DWORD before = GetClipboardSequenceNumber();
-            QTest::keyClick(&terminal, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
-            require(terminal.last_copy().status == termforge::qt::ClipboardWrite::Status::ok,
-                    "live clipboard shortcut did not report a successful write");
-            const auto actual = reader.read(terminal.winId());
-            require(GetClipboardSequenceNumber() != before && actual.status == termforge::qt::ClipboardRead::Status::ok &&
-                    actual.text == expected.toStdU16String(), "system clipboard differs from the complete selected input");
-        }
+        if (system_clipboard) check_native_shortcut_copy(terminal, expected);
     }
 }
 
@@ -1042,9 +1049,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     const bool native_glyphs = scenario == "native-glyphs";
     const bool system_mark_copy = scenario == "hosted-long-mark-copy";
     const bool long_marks = scenario == "long-marks" || system_mark_copy;
-    if (system_mark_copy)
-        require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
-                QGuiApplication::platformName() == "windows", "system clipboard requires native hosted Windows");
+    if (system_mark_copy) require_hosted_clipboard();
     QJsonArray samples;
     if (long_marks) samples = long_mark_samples(record);
     else if (!words) samples = record.value("samples").toArray();
@@ -1214,13 +1219,15 @@ int main(int argc, char** argv) {
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
     const bool native_glyphs = (argc == 3 || argc == 4) && std::string_view(argv[1]) == "--native-glyph-reference";
     const bool wide_edits = argc == 3 && std::string_view(argv[1]) == "--wide-edit-reference";
+    const bool hosted_retained_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-retained-marks";
+    const bool retained_marks = hosted_retained_marks || (argc == 3 && std::string_view(argv[1]) == "--retained-marks-reference");
     const bool retained_emoji = argc == 3 && std::string_view(argv[1]) == "--retained-emoji-reference";
     const bool long_marks = argc == 3 && std::string_view(argv[1]) == "--long-mark-reference";
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1249,7 +1256,8 @@ int main(int argc, char** argv) {
         if (native_glyphs) return compare_device_queries(exe, directory, argv[2], "native-glyphs",
                                                          argc == 4 ? argv[3] : nullptr);
         if (wide_edits) return compare_wide_edits(exe, directory, argv[2]);
-        if (retained_emoji) return compare_retained_emoji(exe, directory, argv[2]);
+        if (retained_emoji || retained_marks)
+            return compare_retained_rows(exe, directory, argv[2], retained_marks, hosted_retained_marks);
         if (words) return compare_device_queries(exe, directory, argv[2], "word-clicks");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
         if (secondary) return compare_device_queries(exe, directory, argv[2], "secondary-device-attributes");
