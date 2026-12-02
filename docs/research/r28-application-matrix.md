@@ -25,6 +25,8 @@
 | 焦点事件及 `?1004$p` | 固定 ConPTY 在查询时采样应用状态，并按输出顺序送至 Qt。 | 真实窗口切出再切回在三阶段分别仅收到分隔键。真实子进程读回 2、1、2 及两组混合回复；显式原生控制仍产生两个 Win32 FOCUS_EVENT。[固定来源与对照](r28-focus-mode-query.md) |
 | SGR 鼠标 `?1000`、`?1002`、`?1003` 与 `?1006` | 核心记录四个独立模式，Qt 仅在 1006 与跟踪同时开启时发送报告。 | 默认与关闭时保留本地选择。真实 VT 子进程按模式得到按下、带按钮移动、松开与无按钮移动。实际系统手势经固定 ConPTY 交给传统 Win32 程序时，按钮状态依次为 1、1、0。旧格式跨越第 95 列或行的手势仍待验。[原版、差异与产品输入](r28-mouse-reporting.md) |
 
+固定 WindTerm 的 Windows 按键消息和独立 Telnet 对端给出三阶段修饰键对照。四个方向的左 Shift、Alt、Ctrl 分别发送 `CSI 1;2`、`CSI 1;3`、`CSI 1;5` 加方向末字母，开启和复位 DECCKM 均保留该编码。Alt+A、Alt+Y、Alt+8 和 Alt+反引号只发送原字符。Alt+B 后焦点进入 `LineEdit`，Alt+7 时焦点留在终端，Ctrl+Shift+F 时进入查找 `ComboBox`；这三个本地操作均没有发送字节。主组和扩展组各在两个新会话中运行，逐键对照到达 Qt 的实际按键与对端分隔符之间的十六进制字节。[修饰键、普通键与本地快捷键的原版对照](../../research/ui/fixtures/2026-12-02-modified-keys.json)
+
 原版两次实际前台窗口采样确认，左键从 (7,3) 移动到 (10,3) 时仍处于按住状态，WindTerm 发送 `CSI <32;10;3m`。用户选择让 TermForge 发送标准 SGR 的 `CSI <32;10;3M`，传统 Win32 程序据此在该格读到左键按住。正式 VT 子进程和 Win32 接收端分别由该窗口的真实系统手势驱动。带 1006 的十进制坐标覆盖到 (500,200)；未开 1006 时，固定窄网格、宽网格或拖动中扩宽均留在本地，保留旧格式调查。[原版前台采样](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [正式产品、真实接收端与边界](https://github.com/JavaZeroo/termforge/actions/runs/46866387622/job/143408780703)
 
 对旧格式另以官方固定包 1.25.260930003、`ENABLE_VIRTUAL_TERMINAL_INPUT` 和 `SetConsoleCP(CP_UTF8)` 启动真实控制台子进程。通过宿主管道发送含单字节 `84` 的 (100,3) 按下序列时，子进程 `ReadFile` 实际得到 `1b5b4d20efbfbd237c`。把该位置改发 `c284` 时，读到 `1b5b4d20c284237c`。两种输入均未在 UTF-8 应用端还原原版 Telnet 记录的单字节位置。正式 SGR 使用十进制 ASCII 坐标。[官方二进制与对应源码](../../third_party/conpty/manifest.json)
