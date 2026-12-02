@@ -549,8 +549,10 @@ int main(int argc, char** argv) {
             require(native_window != nullptr, "emoji double click requires the terminal's native window");
             const std::u16string expected_emoji{0xd83d, 0xde42};
             const auto copy_half = [&](int column) {
-                // Clear the previous selection on Z before testing each half independently.
-                QTest::mouseClick(native_window, Qt::LeftButton, Qt::NoModifier, point(terminal, emoji_row, 8));
+                // Use the left edge of Z so clearing is independent of midpoint rounding.
+                QPoint clear = point(terminal, emoji_row, 8);
+                clear.rx() += 1 - terminal.cell_width() / 2;
+                QTest::mouseClick(native_window, Qt::LeftButton, Qt::NoModifier, clear);
                 require(!terminal.has_selection(), "single click did not clear the previous selection");
                 write_cf(hwnd, u"TF-EMOJI-COPY-SENTINEL");
                 QTest::mouseDClick(native_window, Qt::LeftButton, Qt::NoModifier, point(terminal, emoji_row, column));
