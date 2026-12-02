@@ -1126,6 +1126,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
                 "selection at the reference cursor boundaries changed the sample text");
     }
     if (long_marks) {
+        require(model.screen().grapheme_overflows() == 1, "expected only the final row to spill");
         check_long_mark_copy(model, samples, system_mark_copy);
     }
     if (unicode) compare_unicode_mouse(model, record);
@@ -1140,6 +1141,8 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     std::cout << "{\"scenario\":\"" << scenario
               << "\",\"written_hex\":\"" << hex(device_input) << "\",\"received_hex\":\""
               << QString::fromStdString(received).remove('\n').toStdString() << "\"";
+    if (long_marks) std::cout << ",\"retained_reference_rows\":6,\"grapheme_overflows\":" << model.screen().grapheme_overflows()
+                             << ",\"system_clipboard\":" << (system_mark_copy ? "true" : "false");
     if (native_glyphs) std::cout << ",\"raster\":" << raster.toStdString();
     std::cout << ",\"cleanup_verified\":true}\n";
     return 0;
