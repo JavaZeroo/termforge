@@ -77,7 +77,7 @@ struct Target {
     QJsonObject completion;
 };
 
-int observe(QApplication& app, const QString& directory) {
+int observe(QApplication& app, const QString& directory, bool fail_receiver_launch) {
     require(QGuiApplication::platformName() == QStringLiteral("windows"), "Native Windows QPA required");
     require(QDir::isAbsolutePath(directory) && !QFileInfo::exists(directory) && QDir().mkdir(directory),
             "A new output directory is required");
@@ -99,9 +99,13 @@ int observe(QApplication& app, const QString& directory) {
     auto* bar = tabs->tabBar();
     // The watcher saves transport completion before the normal retirement path deletes the page.
     for (int i = 0; i < target_count; ++i) {
+        // Use a missing image in our fresh directory so this page returns a real
+        // CreateProcess error while the seven independent receivers keep running.
+        const bool failed_target = fail_receiver_launch && i == error_target;
+        const auto executable = failed_target ? directory + QStringLiteral("/missing-receiver.exe") : receiver;
         auto* page = i == 0 ? window.current_session() :
-                window.new_session(receiver.toStdWString(), arguments(i), directory.toStdWString());
-        require(page && page->launched(), "Receiver could not start");
+                window.new_session(executable.toStdWString(), arguments(i), directory.toStdWString());
+        require(page && page->launched() == !failed_target, "Unexpected receiver launch outcome");
         auto& target = targets[i];
         target.page = page;
         input.owners.insert(&page->terminal(), i);
@@ -146,6 +150,9 @@ int observe(QApplication& app, const QString& directory) {
                 auto& term = page->terminal();
                 const auto& screen = model.screen();
                 const auto state = model.resize_state();
+                row["launched"] = page->launched();
+                row["running"] = model.running();
+                row["error"] = model.error();
                 row["child"] = static_cast<qint64>(state.child_pid);
                 row["grid"] = QJsonArray{static_cast<int>(screen.width()), static_cast<int>(screen.height())};
                 row["resize_pending"] = state.pending;
@@ -203,7 +210,9 @@ int observe(QApplication& app, const QString& directory) {
             require(elapsed.elapsed() < 90000 && input.records.size() <= 512, "Observation bounds reached");
             if (sequence == 0) {
                 const auto state = capture();
-                for (const auto& target : targets) if (target.path.isEmpty()) return;
+                for (const auto& target : targets) {
+                    if (target.page->launched() ? target.path.isEmpty() : target.completion.isEmpty()) return;
+                }
                 save(directory + QStringLiteral("/ready.json"), state);
                 ++sequence;
                 return;
@@ -242,7 +251,9 @@ int observe(QApplication& app, const QString& directory) {
 
 int main(int argc, char** argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    if (argc != 3 || std::string_view(argv[1]) != "--native-ime-tabs" ||
+    if (argc != 3) return 2;
+    const bool fail_receiver_launch = std::string_view(argv[1]) == "--native-ime-failed-target";
+    if ((!fail_receiver_launch && std::string_view(argv[1]) != "--native-ime-tabs") ||
         qEnvironmentVariable("TERMFORGE_QT_NATIVE_IME_LEASE") != QStringLiteral("isolated-vm")) return 2;
     char gate[3]{};
     DWORD count = 0;
@@ -251,6 +262,6 @@ int main(int argc, char** argv) {
         std::string_view(gate, count) != "GO\n" || !IsProcessInJob(GetCurrentProcess(), nullptr, &owned) || !owned) return 2;
     QApplication app(argc, argv);
     QApplication::setQuitOnLastWindowClosed(false);
-    try { return observe(app, QDir::fromNativeSeparators(QString::fromLocal8Bit(argv[2]))); }
+    try { return observe(app, QDir::fromNativeSeparators(QString::fromLocal8Bit(argv[2])), fail_receiver_launch); }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }
