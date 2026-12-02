@@ -1083,18 +1083,29 @@ public:
     }
     void insert_characters(int count) {
         if (count < 1) throw InputError("invalid insert character count");
-        const int shift = (std::min)(count, width() - column);
-        if (shift <= 0) { wrap_pending = false; return; }
         Line& line = lines[row];
         changed(line);
         materialize_columns(line);
-        // A wide glyph cannot be split: blank the pair that straddles either
-        // boundary instead of leaving half a character behind.
-        if (column > 0 && line[column].width == 0) break_glyph(line, column - 1);
-        if (line[width() - shift].width == 2) break_glyph(line, width() - shift);
+        // Both halves address the same insertion boundary. The protocol cursor
+        // stays on the actual addressed column even when the lead is to its left.
+        const int first = column > 0 && line[column].width == 0 && line[column - 1].width == 2
+                              ? column - 1 : column;
+        // The number of blanks still fits the space after the addressed
+        // cursor: ICH on the last column inserts at most one.
+        const int shift = (std::min)(count, width() - column);
+        const int cutoff = width() - shift;
+        const bool replaces_wide = line[first].width == 2 && cutoff < first + 2;
+        if (cutoff > first && line[cutoff].width == 0 && line[cutoff - 1].width == 2) {
+            // Only its lead would survive at the right margin. That final
+            // physical cell is unused padding in the resulting document.
+            break_glyph(line, cutoff);
+            line.content_columns = (std::min)(line.content_columns, static_cast<size_t>(width() - 1));
+        }
         line.invalidate_mark_usage();
-        for (int c = width() - 1; c >= column + shift; --c) replace_cell(line[c], std::move(line[c - shift]));
-        clear_shift_gap(line, column, column + shift);
+        for (int c = width() - 1; c >= first + shift; --c) replace_cell(line[c], std::move(line[c - shift]));
+        clear_shift_gap(line, first, first + shift);
+        if (replaces_wide)
+            line.content_columns = (std::max)(line.content_columns, static_cast<size_t>(first + shift));
         wrap_pending = false; invalidate_attachment();
     }
     void delete_characters(int count) {

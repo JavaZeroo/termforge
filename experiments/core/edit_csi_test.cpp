@@ -57,6 +57,43 @@ void check_wide_move(termforge::ParseMode mode, int row_number, size_t marks,
             "history projection lost the shifted wide pair");
 }
 
+void check_insert_clips_wide(termforge::ParseMode mode, int row_number, size_t marks,
+                             int cursor, const std::string& command, const std::string& expected_tail,
+                             bool query_setup = true) {
+    termforge::Parser parser(25, 91, 4, mode);
+    const auto row = std::to_string(row_number);
+    const auto prefix = "TF" + row + "|" + std::string(77, '.');
+    std::string body = "ABCDEFG\xe7\x95\x8c";
+    for (size_t i = 0; i < marks; ++i) body += "\xcc\x81";
+    parser.feed("\x1b[" + row + ";1H" + prefix + body);
+    if (query_setup) { parser.feed("\x1b[6n"); (void)parser.take_replies(); }
+    const auto at = row + ";" + std::to_string(cursor);
+    parser.feed("\x1b[" + at + "H\x1b[" + command + "\x1b[6n");
+    require(parser.take_replies() == std::vector<std::string>{"\x1b[" + at + "R"},
+            "ICH changed the addressed cursor at the right edge");
+
+    const auto line = static_cast<size_t>(row_number - 1);
+    const auto expected = prefix + expected_tail;
+    const termforge::TextDocument document(parser.screen);
+    const auto projected = document.line(line).projection;
+    require(projected.text == expected && projected.spans.size() == expected.size(),
+            "ICH lost inserted spaces or retained a truncated wide cell");
+    termforge::TextSelection selection;
+    require(selection.set(document, {*document.position(line, prefix.size()), *document.position(line, 91)}),
+            "ICH right-edge range could not be selected");
+    const auto copy = selection.copy(document, expected_tail.size());
+    require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == expected_tail,
+            "copying the right edge changed the original trailing space count");
+    termforge::HistoryViewport viewport;
+    const auto page = viewport.project(parser.screen, 91, 1, {line, 0}, line + 1);
+    const auto boundary = page.snapshot.mapping.hit(document, 0, 91, termforge::ViewAffinity::trailing,
+                                                   viewport.layout_revision());
+    require(boundary == document.position(line, expected.size()),
+            "history projection mapped unused right-edge padding as source text");
+    for (const auto& cell : page.snapshot.lines.at(0))
+        require(cell.width == 1 && !cell.marks && !cell.clipped, "ICH left a partial wide cell at the margin");
+}
+
 void fully_shifted_wide_cells() {
     for (const auto mode : {termforge::ParseMode::strict, termforge::ParseMode::recovery}) {
         int index = 0;
@@ -69,6 +106,19 @@ void fully_shifted_wide_cells() {
         check_wide_move(mode, 13, 17, "ABCDEF", "Z", "\x1b[@", 83, " ABCDEF", "");
         check_wide_move(mode, 3, 0, "ABCDEFG", "", "\x1b[2P", 83, "CDEFG", "");
         check_wide_move(mode, 4, 17, "ABCDEFG", "", "\x1b[2P", 83, "CDEFG", "");
+        check_wide_move(mode, 9, 0, "A", "Z", "\x1b[@", 85, "A ", "Z");
+        check_insert_clips_wide(mode, 14, 17, 83, "@", " ABCDEFG");
+        check_insert_clips_wide(mode, 15, 0, 83, "2@", "  ABCDEFG");
+        check_insert_clips_wide(mode, 16, 0, 91, "@", "ABCDEFG ");
+        // Supplemental WindTerm rows use an explicit parameter and only the
+        // post-edit DSR. The cursor on the last column can insert one blank.
+        int row = 17;
+        for (const int at : {90, 91}) {
+            for (const int count : {1, 2, 9, 99}) {
+                const auto tail = at == 90 && count > 1 ? "ABCDEFG  " : "ABCDEFG ";
+                check_insert_clips_wide(mode, row++, 0, at, std::to_string(count) + "@", tail, false);
+            }
+        }
     }
 }
 }  // namespace
