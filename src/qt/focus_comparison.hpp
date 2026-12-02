@@ -148,8 +148,43 @@ int compare_focus(const std::filesystem::path& exe, const std::filesystem::path&
                  "\"win32_events\":[false,true],\"initial_console_mode\":" << mode << ",\"cleanup_verified\":true}\n";
     return 0;
 }
+void check_focus_record_boundaries() {
+    std::array<uint8_t,16> identity{};
+    identity.fill(0xa5);
+    const std::string prefix = "\x1b]633;TermForgeFocusState;1;a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5;";
+    const std::string foreign = "\x1b]633;TermForgeFocusState;1;00000000000000000000000000000000;2\x1b\\";
+    const std::string tail = "text\x1b]633;TermForge";
+    const std::string bytes = "a" + prefix + "1\x1b\\b" + foreign + prefix + "2\x1b\\" + tail;
+    for (size_t chunk_size = 1; chunk_size <= bytes.size(); ++chunk_size) {
+        tf_conpty::NativeFocusReports decoder(identity);
+        std::string observed;
+        const auto append = [&](std::string_view data) { observed.append(data); };
+        for (size_t i = 0; i < bytes.size(); i += chunk_size) {
+            decoder.feed(std::string_view(bytes).substr(i,chunk_size), append, [&](tf_conpty::NativeFocusState state) {
+                observed.push_back(state.enabled ? 'I' : 'O');
+            });
+        }
+        decoder.finish(append);
+        require(observed == "aIb" + foreign + "O" + tail, "ConPTY focus record ordering depends on pipe boundaries");
+    }
+    const auto drop_data = [](std::string_view) {};
+    const auto drop_state = [](tf_conpty::NativeFocusState) {};
+    for (const auto suffix : {"1\x1b", "3\x1b\\"}) {
+        tf_conpty::NativeFocusReports decoder(identity);
+        bool rejected = false;
+        try {
+            decoder.feed(prefix + suffix, drop_data, drop_state);
+            decoder.finish(drop_data);
+        } catch (const std::runtime_error&) {
+            rejected = true;
+        }
+        require(rejected, "invalid or truncated authenticated focus state record was accepted");
+    }
+}
+
 int compare_focus_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
                           const std::filesystem::path& reference) {
+    check_focus_record_boundaries();
     const auto fixture = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
     const auto query = fixture.value("mode_query").toObject();
     const auto stages = query.value("stages").toArray();

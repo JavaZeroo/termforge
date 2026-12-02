@@ -155,23 +155,31 @@ diff --git a/src/host/PtySignalInputThread.hpp b/src/host/PtySignalInputThread.h
 diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 --- a/src/host/VtIo.cpp
 +++ b/src/host/VtIo.cpp
-@@ -57,0 +58,15 @@ using namespace Microsoft::Console::Interactivity;
-+        if (pArgs->UseOrderedFocusQueries())
+@@ -58 +58 @@ using namespace Microsoft::Console::Interactivity;
+-        return _Initialize(pArgs->GetVtInHandle(), pArgs->GetVtOutHandle(), pArgs->GetSignalHandle());
++        return _Initialize(pArgs->GetVtInHandle(), pArgs->GetVtOutHandle(), pArgs->GetSignalHandle(), pArgs->UseOrderedFocusQueries());
+@@ -85 +85,2 @@ using namespace Microsoft::Console::Interactivity;
+-                                        _In_opt_ const HANDLE SignalHandle)
++                                        _In_opt_ const HANDLE SignalHandle,
++                                        const bool orderedFocusQueries)
+@@ -96,0 +98,16 @@ using namespace Microsoft::Console::Interactivity;
++    if (orderedFocusQueries)
++    {
++        // The creating host wrote this preamble before starting this process.
++        // Consume it before the signal thread starts reading ordinary commands.
++        std::array<uint8_t, 16> token{};
++        DWORD received{};
++        RETURN_IF_WIN32_BOOL_FALSE(ReadFile(_hSignal.get(), token.data(), sizeof(token), &received, nullptr));
++        RETURN_HR_IF(E_UNEXPECTED, received != sizeof(token));
++        _focusQueryPrefix = "\x1b]633;TermForgeFocusState;1;";
++        for (const auto byte : token)
 +        {
-+            // The creating host wrote this preamble before starting this process.
-+            // Consume it before the signal thread starts reading ordinary commands.
-+            std::array<uint8_t, 16> token{};
-+            DWORD received{};
-+            RETURN_IF_WIN32_BOOL_FALSE(ReadFile(pArgs->GetSignalHandle(), token.data(), sizeof(token), &received, nullptr));
-+            RETURN_HR_IF(E_UNEXPECTED, received != sizeof(token));
-+            _focusQueryPrefix = "\x1b]633;TermForgeFocusState;1;";
-+            for (const auto byte : token)
-+            {
-+                fmt::format_to(std::back_inserter(_focusQueryPrefix), FMT_COMPILE("{:02x}"), byte);
-+            }
-+            _focusQueryPrefix.push_back(';');
++            fmt::format_to(std::back_inserter(_focusQueryPrefix), FMT_COMPILE("{:02x}"), byte);
 +        }
-@@ -738,0 +754,10 @@ void VtIo::Writer::WriteASB(bool enabled) const
++        _focusQueryPrefix.push_back(';');
++    }
++
+@@ -738,0 +756,10 @@ void VtIo::Writer::WriteASB(bool enabled) const
 +// Report alongside the original request, in the same order as the public VT stream.
 +void VtIo::Writer::WriteFocusQueryState(const bool enabled) const
 +{
@@ -187,6 +195,9 @@ diff --git a/src/host/VtIo.hpp b/src/host/VtIo.hpp
 +++ b/src/host/VtIo.hpp
 @@ -42,0 +43 @@ namespace Microsoft::Console::VirtualTerminal
 +            void WriteFocusQueryState(bool enabled) const;
+@@ -80 +81 @@ namespace Microsoft::Console::VirtualTerminal
+-        [[nodiscard]] HRESULT _Initialize(const HANDLE InHandle, const HANDLE OutHandle, _In_opt_ const HANDLE SignalHandle);
++        [[nodiscard]] HRESULT _Initialize(const HANDLE InHandle, const HANDLE OutHandle, _In_opt_ const HANDLE SignalHandle, bool orderedFocusQueries);
 @@ -108,0 +110 @@ namespace Microsoft::Console::VirtualTerminal
 +        std::string _focusQueryPrefix;
 diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
