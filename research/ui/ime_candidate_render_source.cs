@@ -108,6 +108,63 @@ namespace TermForge.ImeResearch
             return row;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct MouseInput { public int dx,dy; public uint data,flags,time; public UIntPtr extra; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct Input { public uint type; public MouseInput mouse; }
+        [DllImport("user32")] static extern bool SetPhysicalCursorPos(int x,int y);
+        [DllImport("user32")] static extern bool GetPhysicalCursorPos(out ScreenPoint cursor);
+        [DllImport("user32")] static extern short GetAsyncKeyState(int vk);
+        [DllImport("user32")] static extern uint SendInput(uint count, Input[] inputs, int size);
+        [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+
+        // Run only with the fixed physical-coordinate source fixture in the dedicated interactive VM.
+        // Refuse to act if either the live hit or the reviewed first candidate image has changed.
+        public static Dictionary<string,object> SelectFirst(IntPtr owned, uint pid, string screenshot)
+        {
+            var app=WindowRect(owned);
+            var item=new Rectangle(app.Left+21,app.Top+111,64,28);
+            var point=new ScreenPoint {X=app.Left+38, Y=app.Top+133};
+            const string expected="c1b49e866b3388e2518d17d176eaf822e58621ff6323e7f6e73adca6495a27dc";
+            if (Environment.MachineName!="TF-R2-W11" || Process.GetCurrentProcess().SessionId!=1 ||
+                Environment.GetEnvironmentVariable("TERMFORGE_QT_NATIVE_IME_LEASE")!="isolated-vm" ||
+                GetForegroundWindow()!=owned || Owner(owned,pid)!="test-product")
+                throw new InvalidOperationException("Ownership or isolated fixture differs");
+            using (var bitmap=new Bitmap(screenshot)) {
+                if (bitmap.Width!=1024 || bitmap.Height!=768 || !new Rectangle(0,0,1024,768).Contains(item) ||
+                    !expected.Equals(Sample(bitmap,item)["rgb_sha256"]))
+                    throw new InvalidOperationException("The reviewed first Pinyin candidate pixels changed");
+            }
+            Func<int,int,IntPtr> at=(x,y)=>WindowFromPhysicalPoint(new ScreenPoint {X=x,Y=y});
+            var hit=at(point.X,point.Y);
+            if (Owner(hit,pid)!="TextInputHost" || ClassName(hit)!="Windows.UI.Core.CoreWindow")
+                throw new InvalidOperationException("First candidate no longer hits system TextInputHost");
+            int l=point.X,r=point.X,t=point.Y,b=point.Y;
+            while (l>0 && at(l-1,point.Y)==hit) --l;
+            while (r<1023 && at(r+1,point.Y)==hit) ++r;
+            while (t>0 && at(point.X,t-1)==hit) --t;
+            while (b<767 && at(point.X,b+1)==hit) ++b;
+            var ancestor=GetAncestor(hit,2);
+            var report=new Dictionary<string,object> {
+                {"point",new[]{point.X,point.Y}},{"sample_rgb",expected},
+                {"hit_window",Owner(hit,pid)},{"hit_class",ClassName(hit)},{"hit_rect",Edges(WindowRect(hit))},
+                {"frame_class",ClassName(ancestor)},{"frame_rect",Edges(WindowRect(ancestor))},
+                {"observed_horizontal_at_y",new[]{l,r+1}},{"observed_vertical_at_x",new[]{t,b+1}},
+                {"owner_root_is_product",GetAncestor(GetWindow(hit,4),2)==owned}
+            };
+            foreach (int vk in new[]{1,2,4,5,6,16,17,18,91,92})
+                if (GetAsyncKeyState(vk)<0) throw new InvalidOperationException("Input state already pressed");
+            ScreenPoint physical;
+            if (!SetPhysicalCursorPos(point.X,point.Y) || !GetPhysicalCursorPos(out physical) ||
+                physical.X!=point.X || physical.Y!=point.Y || GetForegroundWindow()!=owned ||
+                at(point.X,point.Y)!=hit)
+                throw new InvalidOperationException("Candidate target changed at physical pointer");
+            var events=new[]{new Input {mouse=new MouseInput {flags=2}},new Input {mouse=new MouseInput {flags=4}}};
+            uint sent=SendInput(2,events,Marshal.SizeOf(typeof(Input)));
+            report["button_inputs_sent"]=sent;
+            if (sent!=2) throw new InvalidOperationException("Incomplete button pair");
+            return report;
+        }
         public static Dictionary<string,object> Inspect(IntPtr owned, uint pid, string screenshot)
         {
             // The optical sample comes from a previous, independently measured geometry on this 96 DPI fixture.
