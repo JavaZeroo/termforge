@@ -62,7 +62,7 @@ void check_painted(SessionModel& model, TerminalWidget& window) {
 
 // The glyph-width probe advances from 2;1 to 2;2. Subsequent CPRs
 // follow a move to 3;1 or home. DA2 triggers Vim's extra capability probes.
-void check_edit_input(const std::string& bytes) {
+void check_edit_input(const std::string& bytes, const std::string& transport) {
     const std::vector<std::string> expected{
         "\x1b[2;2R", "\x1b[3;1R", "\x1b[1;1R", "\x1b[>65;330;0c", "\x1b[1;1R", "\x1b[1;1R"
     };
@@ -70,8 +70,12 @@ void check_edit_input(const std::string& bytes) {
     size_t next = 0;
     for (size_t i = 0; i < bytes.size();) {
         if (bytes[i] == '\x1b') {
-            require(next < expected.size() && bytes.compare(i, expected[next].size(), expected[next]) == 0,
-                    "unexpected reply during the Vim edit");
+            if (next == expected.size() || bytes.compare(i, expected[next].size(), expected[next]) != 0) {
+                std::cerr << "Vim reply index=" << next << " offset=" << i
+                          << " input_hex=" << QByteArray::fromStdString(bytes).toHex().constData()
+                          << " transport_hex=" << QByteArray::fromStdString(transport).toHex().constData() << '\n';
+                throw std::runtime_error("unexpected reply during the Vim edit");
+            }
             i += expected[next++].size();
         } else {
             keys += bytes[i++];
@@ -129,7 +133,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     wait(model, [&] { return editor_grid(model, 80, 24, "TF_CANDIDATE_TUI", true); }, "fixed-size edit differs");
     check_painted(model, window);
     auto edited_input = input_bytes();
-    check_edit_input(edited_input);
+    check_edit_input(edited_input, model.transport_capture());
     QByteArray expected_file("TF_CANDIDATE_TUI");
     if (clipboard_paste) {
         require(model.bracketed_paste(), "Vim did not enable bracketed paste");
