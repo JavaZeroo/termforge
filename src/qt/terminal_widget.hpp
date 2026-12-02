@@ -226,8 +226,8 @@ class TerminalWidget final : public QWidget {
             keyboard_.reset();
             reporting_left_ = false;
             last_mouse_cell_.reset();
-            // Losing focus ends any composition: the input context drops it, and
-            // keeping a stale preview would draw text the session never receives.
+            // Focus transfer ends this widget's preview. A provider may still deliver
+            // a final commit to a live tab during the transfer.
             if (!preedit_.isEmpty()) { preedit_.clear(); update(); }
         }
         // QWidget normally consumes Tab for focus traversal before keyPressEvent.
