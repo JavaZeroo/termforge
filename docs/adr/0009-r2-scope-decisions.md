@@ -74,6 +74,12 @@
 
 最终开发包仍由 [#35](https://github.com/JavaZeroo/termforge/issues/35) 在声明配置复验。Vim 原 DLL 缩放与 Unicode／IME 的验收要求继续有效。
 
+## 决策 8　双击表情选中该表情（2026-12-02）
+
+在固定文本 `TF06|🙂|Z` 中，WindTerm 2.7.0 两轮均在双击 🙂 左半格时选中 `TF06|`，在双击右半格时选中 `|Z`。[原版鼠标坐标与逐次选文](https://github.com/JavaZeroo/termforge/blob/bfd32c89b162250f9ab57e90171beb394effc64b/research/ui/fixtures/2026-12-01-unicode-cells.json)
+
+用户看到两种落点的原版结果后确认「双击表情本身就选中该表情，记录与 WindTerm 的差异」。在 TermForge 的上述场景中，双击任一半格均应只选中 U+1F642；高亮范围覆盖该表情，复制的 UTF-8 为 `f0 9f 99 82`，Windows 的 `CF_UNICODETEXT` 为 `d83d de42` 两个 UTF-16 码元及终止符。前缀、分隔符和后缀均在选区之外。其他表情（含多标量序列）按所点表情的实际边界验收，普通文字的词界继续依据原版调查。[文字与输入责任项 #30](https://github.com/JavaZeroo/termforge/issues/30)
+
 ## 实施边界
 
 本节记录已定方向与实现边界；issue 的关闭不代表未验证能力已通过。数值性能容差仍受 AGENTS.md 和 ADR-0006 的单独确认要求约束。
