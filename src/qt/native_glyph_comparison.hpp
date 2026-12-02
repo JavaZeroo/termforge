@@ -27,7 +27,7 @@ QImage client_glyph_strip(HWND window, const QRect& area) {
                   area.width() * 4, QImage::Format_RGB32).copy();
 }
 
-void compare_native_glyphs(SessionModel& model, const QJsonArray& samples, const QJsonArray& distinct_rows) {
+QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples, const QJsonArray& distinct_rows) {
     require(QGuiApplication::platformName() == QStringLiteral("windows"),
             "native glyph test requires the Windows platform plugin");
     termforge::qt::TerminalWidget terminal(model);
@@ -54,6 +54,7 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples, const
     const auto image = client_glyph_strip(window, area);
     require(!image.isNull(), "terminal client capture failed");
     std::vector<QByteArray> fingerprints;
+    QJsonArray observations;
     bool matches = true;
     bool glyphs_available = true;
     for (const auto item : samples) {
@@ -110,11 +111,25 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples, const
             }
         }
         fingerprints.push_back(QCryptographicHash::hash(rgb, QCryptographicHash::Sha256).toHex());
+        const QPointF from(margin + 5 * width + 1, margin + row * height + height / 2);
+        const QPointF to(margin + end * width + 1, from.y());
+        QMouseEvent press(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent move(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&terminal, &press);
+        QApplication::sendEvent(&terminal, &move);
+        QApplication::sendEvent(&terminal, &release);
+        const auto copied = terminal.copy_selection();
+        const auto source = sample.value("line_text").toString().toUtf8();
+        require(copied.status == termforge::SelectionCopyStatus::ok &&
+                copied.text == source.sliced(5, source.size() - 7).toStdString(),
+                "the displayed selection changed the source bytes");
         const QJsonObject observation{{"row", row + 1}, {"client_ink", measured}, {"parallel_layout", shaped},
-            {"delimiters", delimiters},
+            {"delimiters", delimiters}, {"selected_hex", QString::fromStdString(hex(copied.text))},
             {"rgb_sha256", QString::fromLatin1(fingerprints.back())}, {"dpi", static_cast<int>(GetDpiForWindow(window))},
             {"cell_dip", QJsonArray{width, height}}, {"dpr", dpr}};
         std::cerr << "native glyph " << QJsonDocument(observation).toJson(QJsonDocument::Compact).toStdString() << '\n';
+        observations.append(observation);
     }
     for (const auto entry : distinct_rows) {
         const auto pair = entry.toArray();
@@ -126,4 +141,5 @@ void compare_native_glyphs(SessionModel& model, const QJsonArray& samples, const
     }
     require(matches, "native terminal differs from original blank / ink cells or delimiters");
     require(glyphs_available, "same-configuration text layout reports missing visible glyphs");
+    return observations;
 }
