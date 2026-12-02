@@ -1,0 +1,412 @@
+{
+  "schema": "termforge-r155-single144-v1",
+  "date": "2026-12-02",
+  "environment": {
+    "os": "Windows 11 x64 build 26300",
+    "qt": "6.10.3",
+    "qpa": "windows",
+    "ime": {
+      "language": 2052,
+      "clsid": "{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}",
+      "profile": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}",
+      "hkl": "8040804"
+    },
+    "normal_scale_options": [
+      "100% (推荐)",
+      "125%",
+      "150%",
+      "175%",
+      "200%"
+    ],
+    "monitor_rects_exclusive": true,
+    "initial_monitors": [
+      {
+        "primary": true,
+        "rect": [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "dpi": 96,
+        "window_dpi": 96
+      },
+      {
+        "primary": false,
+        "rect": [
+          1024,
+          0,
+          2048,
+          768
+        ],
+        "dpi": 120,
+        "window_dpi": 120
+      }
+    ],
+    "single_before_scaling": [
+      {
+        "primary": true,
+        "rect": [
+          0,
+          0,
+          1600,
+          1200
+        ],
+        "dpi": 96,
+        "window_dpi": 96
+      }
+    ],
+    "ui_selection": {
+      "value": [
+        "150%"
+      ],
+      "monitors": [
+        {
+          "primary": true,
+          "rect": [
+            0,
+            0,
+            1600,
+            1200
+          ],
+          "dpi": 144,
+          "window_dpi": 144
+        }
+      ]
+    },
+    "after_workload": [
+      {
+        "primary": true,
+        "rect": [
+          0,
+          0,
+          1600,
+          1200
+        ],
+        "dpi": 144,
+        "window_dpi": 144
+      }
+    ],
+    "after_selecting_100": {
+      "value": [
+        "100% (推荐)"
+      ],
+      "monitors": [
+        {
+          "primary": true,
+          "rect": [
+            0,
+            0,
+            1600,
+            1200
+          ],
+          "dpi": 96,
+          "window_dpi": 96
+        }
+      ]
+    },
+    "independent_restored": [
+      {
+        "primary": true,
+        "rect": [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "dpi": 96,
+        "window_dpi": 96
+      },
+      {
+        "primary": false,
+        "rect": [
+          1024,
+          0,
+          2048,
+          768
+        ],
+        "dpi": 120,
+        "window_dpi": 120
+      }
+    ],
+    "temporary_environment_tasks_remaining": 0
+  },
+  "identity": {
+    "source": "f4060b65bed19972875d3e6b60b441b29b1c9b9a",
+    "tree": "277d46b0ff49de205e0fe84637b693a07cfaf327",
+    "run": 46860065046,
+    "job": 143386692538,
+    "artifact": 15594835367,
+    "zip_sha256": "1be0e95e8819f0e02820d1f53b22174a98caf2e911b66a3bd771a3cebb3bab1f"
+  },
+  "review": {
+    "runtime_files_checked": 30,
+    "runtime_manifest": "r155-close-commit-boundary.json#build.runtime_sha256",
+    "driver_sha256": "5104cbfdb133719706f64ab27099eeca14895e572b0b7527edbce9b344b7d84a",
+    "environment_manager_sha256": "5362d97c274077c7b2cd4893e0d2b71f360a5baa3a70fbe71c81ee876cb214bf",
+    "native_topology_probe_sha256": "dae90d8d43a132e7ef235c999b42b99f18f0e175093f46a62bec1679ad4bc234",
+    "raw_controller_and_supervisor_sha256": "46bde92682563834105440f91b3ed574a248ac515b7feed73747e1aa4738be22",
+    "phases_with_144dpi_focus_and_fixed_pinyin": 22,
+    "native_window_class": "Qt6103QWindowIcon",
+    "all_foreground_actions_full": true
+  },
+  "clipboard": {
+    "format": "CF_UNICODETEXT",
+    "units": [
+      "D83D",
+      "DE42",
+      "0000"
+    ],
+    "initial_empty": true,
+    "written": true,
+    "restored": true
+  },
+  "pixel_capture": {
+    "sha256": "cbec7ee8e4369ce358e55cfe50e9743ac99e0187442f2f73e674402785948975",
+    "physical_center": [
+      274,
+      225
+    ],
+    "crop": [
+      190,
+      209,
+      142,
+      32
+    ],
+    "text": "TF08|🙂|Z",
+    "background_rgb": [
+      28,
+      28,
+      28
+    ],
+    "groups_fields": [
+      "source_character",
+      "exclusive_crop_relative_ink_rect",
+      "non_background_pixels"
+    ],
+    "groups": [
+      [
+        "T",
+        [
+          11,
+          8,
+          25,
+          25
+        ],
+        88
+      ],
+      [
+        "F",
+        [
+          26,
+          8,
+          37,
+          25
+        ],
+        81
+      ],
+      [
+        "0",
+        [
+          39,
+          8,
+          51,
+          25
+        ],
+        142
+      ],
+      [
+        "8",
+        [
+          53,
+          8,
+          65,
+          25
+        ],
+        133
+      ],
+      [
+        "|",
+        [
+          70,
+          8,
+          73,
+          30
+        ],
+        66
+      ],
+      [
+        "🙂",
+        [
+          82,
+          5,
+          105,
+          28
+        ],
+        436
+      ],
+      [
+        "|",
+        [
+          111,
+          8,
+          114,
+          30
+        ],
+        66
+      ],
+      [
+        "Z",
+        [
+          120,
+          8,
+          132,
+          25
+        ],
+        97
+      ]
+    ]
+  },
+  "candidate_anchor": {
+    "space": "focused native window client coordinates, IMM CFS_EXCLUDE (128)",
+    "value": {
+      "bottom": 149,
+      "left": 15,
+      "right": 29,
+      "style": 128,
+      "top": 116,
+      "x": 15,
+      "y": 149
+    },
+    "screen_window": "TextInputHost / Windows.UI.Core.CoreWindow; screen rect right and bottom exclusive"
+  },
+  "phase_columns": [
+    "phase",
+    "focused_target",
+    "focused_grid",
+    "focused_consumed_bytes",
+    "output_seq_120_present",
+    "A_B_C_D_raw_hex",
+    "system_candidate_rects",
+    "imm_candidate_form_available",
+    "new_ime_events_as_target_preedit_hex_commit_hex"
+  ],
+  "phases": [
+    ["baseline", "A", [88, 21], 313, false, ["", "", "", ""], [], false, []],
+    ["copy-from-A", "A", [88, 21], 313, false, ["", "", "", ""], [], false, []],
+    ["A-composing-before-switch", "A", [88, 21], 313, false, ["", "", "", ""], ["186,280,1179,390"], true, [["A", "6e", ""], ["A", "6e69", ""], ["A", "6e692768", ""], ["A", "6e69276861", ""], ["A", "6e692768616f", ""]]],
+    ["switch-to-B-hides-A", "B", [88, 21], 313, false, ["6e692768616f", "", "", ""], [], false, [["A", "", "6e692768616f"]]],
+    ["paste-to-B", "B", [88, 21], 313, false, ["6e692768616f", "f09f9982", "", ""], [], false, []],
+    ["B-composing", "B", [88, 21], 313, false, ["6e692768616f", "f09f9982", "", ""], ["186,280,1179,390"], true, [["B", "6e", ""], ["B", "6e69", ""], ["B", "6e692768", ""], ["B", "6e69276861", ""], ["B", "6e692768616f", ""]]],
+    ["B-output-trigger", "B", [88, 21], 313, false, ["6e692768616f", "f09f9982", "", ""], ["186,280,1179,390"], true, []],
+    ["B-output-settled", "B", [87, 21], 4754, false, ["6e692768616f", "f09f9982", "", ""], ["186,280,1179,390"], true, []],
+    ["B-resize-settled", "B", [94, 22], 6892, false, ["6e692768616f", "f09f9982", "", ""], ["186,280,1179,390"], true, []],
+    ["B-space-commit", "B", [94, 22], 6988, true, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], [], true, [["B", "", "e4bda0e5a5bd"]]],
+    ["return-to-A", "A", [95, 22], 494, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], [], false, []],
+    ["A-composing-for-cancel", "A", [95, 22], 494, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], ["186,280,1179,390"], true, [["A", "6e", ""], ["A", "6e69", ""], ["A", "6e692768", ""], ["A", "6e69276861", ""], ["A", "6e692768616f", ""]]],
+    ["A-cancel", "A", [95, 22], 494, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], [], true, [["A", "", ""], ["A", "", ""]]],
+    ["switch-to-C", "C", [95, 22], 314, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], [], false, []],
+    ["C-composing-for-close", "C", [95, 22], 314, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], ["186,280,1179,390"], true, [["C", "6e", ""], ["C", "6e69", ""], ["C", "6e692768", ""], ["C", "6e69276861", ""], ["C", "6e692768616f", ""]]],
+    ["close-C", "D", [95, 22], 314, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], [], true, [["C", "", "6e692768616f"]]],
+    ["switch-to-D", "D", [95, 22], 314, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], [], true, []],
+    ["D-composing-for-error", "D", [95, 22], 314, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], ["186,280,1179,390"], true, [["D", "6e", ""], ["D", "6e69", ""], ["D", "6e692768", ""], ["D", "6e69276861", ""], ["D", "6e692768616f", ""]]],
+    ["D-error-trigger", "D", [95, 22], 314, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], ["186,280,1179,390"], true, []],
+    ["D-error-settled", "D", [95, 22], 372, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], ["186,280,1179,390"], true, []],
+    ["return-after-error", "A", [95, 22], 494, false, ["6e692768616f", "f09f9982e4bda0e5a5bd", "", ""], [], false, [["D", "", "6e692768616f"]]],
+    ["A-control", "A", [95, 22], 494, false, ["6e692768616f03", "f09f9982e4bda0e5a5bd", "", ""], [], false, []]
+  ],
+  "final_receivers": [
+    {
+      "target": "A",
+      "bytes": "6e692768616f03",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "B",
+      "bytes": "f09f9982e4bda0e5a5bd",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "C",
+      "bytes": "",
+      "code": 91,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": false,
+      "remaining": 0
+    },
+    {
+      "target": "D",
+      "bytes": "",
+      "code": 23,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "E",
+      "bytes": "",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "F",
+      "bytes": "",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "G",
+      "bytes": "",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    },
+    {
+      "target": "H",
+      "bytes": "",
+      "code": 0,
+      "eof": true,
+      "error": "",
+      "job_verified": true,
+      "natural": true,
+      "remaining": 0
+    }
+  ],
+  "supervisor": {
+    "status": "passed",
+    "exit": 0,
+    "root_reaped": true,
+    "cleanup_verified": true,
+    "controller_root_exit": 0,
+    "controller_job_remaining": 0
+  },
+  "preliminary_attempts": [
+    "environment preflight rejected an array wrapper before altering the displays",
+    "second attempt changed resolution but could not find the scale combo in the outer ApplicationFrameHost tree; independent dual-monitor readback passed before the successful attempt"
+  ]
+}
