@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 92ee6f207ddfeac94980cc4e2b56edeb4b69133d
+          ref: 35ce5331f90c036e0c5548e662f732be2e4e0908
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -60,26 +60,29 @@ jobs:
             "-DQt6_DIR=$dependencyRoot/qt/lib/cmake/Qt6" `
             "-DTERMFORGE_CONPTY_BACKEND_DIR=$dependencyRoot/conpty" `
             "-DTERMFORGE_MSVC_RUNTIME_DIR=$dependencyRoot/crt"
-      - name: Build the fixed native glyph test
+      - name: Stage the integrated shell using the official inventory
         run: |
-          cmake --build build/qt-cpp --config Release --target qt_query_reply_test --parallel 2
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $dir = (Resolve-Path 'build/qt-cpp/qt-query-reply-bin/Release').Path
-          $out = 'local/native-glyph-observer'
-          New-Item -ItemType Directory -Path $out | Out-Null
-          Copy-Item "$dir/conpty-backend" $out -Recurse
-          Copy-Item "$dir/qt_query_reply_test.exe" $out
-          $hashes = [ordered]@{}
-          foreach ($file in Get-ChildItem $dir -File -Recurse | Where-Object { $_.Extension -in '.dll','.exe','.ttf' }) {
-            $name = [IO.Path]::GetRelativePath($dir,$file.FullName).Replace('\','/')
-            $hashes[$name] = (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant()
+          cmake --build build/qt-cpp --config Release --target termforge_qt_shell --parallel 2
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          python -m tools.stage_qt_product stage --bin-dir build/qt-cpp/qt-bin/Release --dependencies local/qt-build-deps --dependency-summary local/qt-build-preparation.json --out local/qt-product-staging --summary local/qt-product-staging.json
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          python -m tools.stage_qt_product verify --staging local/qt-product-staging
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          python -m tools.smoke_qt_archive local/qt-product-staging
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $d=(Resolve-Path local/qt-product-staging).Path
+          $out=New-Item -ItemType Directory local/native-keycap-shell
+          foreach($f in Get-ChildItem -File -Recurse $d) {
+            $n=[IO.Path]::GetRelativePath($d,$f.FullName)
+            if ($f.Extension -in '.dll','.ttf' -and $n -notlike 'conpty-backend*') {continue}
+            $dst=Join-Path $out $n
+            New-Item -ItemType Directory -Path (Split-Path $dst) -Force|Out-Null
+            Copy-Item -LiteralPath $f.FullName -Destination $dst
           }
-          [ordered]@{source=(git rev-parse HEAD); tree=(git rev-parse 'HEAD^{tree}'); runtime_sha256=$hashes; runner=$env:ImageVersion} |
-            ConvertTo-Json -Depth 4 | Set-Content "$out/identity.json"
-      - name: Preserve project binaries and source-built ConPTY
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Preserve tested project entries, required resources and package identity
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: r30-terminal-keycap-observer
-          path: local/native-glyph-observer
+          name: r30-staged-shell-keycap-144
+          path: local/native-keycap-shell
           if-no-files-found: error
           retention-days: 3
