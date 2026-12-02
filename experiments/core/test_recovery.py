@@ -273,11 +273,23 @@ class RecoveryTests(unittest.TestCase):
     def test_combining_without_base_replacement(self):
         self.expect("\u0301Z".encode(), "\ufffdZ", stats={"replaced_scalars": 1})
 
-    def test_combining_limit_remains_bounded(self):
-        value = json.loads(self.run_input(("e" + "\u0301" * 17 + "Z").encode(), [1]).stdout)
-        self.assertEqual(value["diagnostics"]["replaced_scalars"], 1)
-        self.assertEqual(value["screen"]["cell_details"][0]["text"], "e" + "\u0301" * 16)
-        self.assertEqual(value["screen"]["lines"][0], "e" + "\u0301" * 16 + "\ufffdZ" + " " * 77)
+    def test_combining_spill_preserves_source_and_reports_its_count(self):
+        for count, fragments in ((17, 0), (4096, 0), (4097, 1)):
+            atom = "e" + "\u0301" * (count - 1) + "\u0327"
+            data = (atom + "Z").encode()
+            for chunks in ([1], [len(data)]):
+                with self.subTest(count=count, chunks=chunks):
+                    result = self.run_input(data, chunks)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    value = json.loads(result.stdout)
+                    self.assertEqual(value["diagnostics"]["replaced_scalars"], 0)
+                    self.assertEqual(value["diagnostics"]["grapheme_overflows"], fragments)
+                    self.assertEqual(value["screen"]["column"], 2 + fragments)
+                    self.assertEqual(value["screen"]["lines"][0], atom + "Z" + " " * (78 - fragments))
+                    details = value["screen"]["cell_details"]
+                    self.assertEqual(details[0]["text"], atom[:-1] if fragments else atom)
+                    if fragments:
+                        self.assertEqual(details[1]["text"], "\u0327")
 
     def test_wide_scalar_on_single_column(self):
         self.expect("中".encode(), "\ufffd", cols=1, stats={"replaced_scalars": 1})
