@@ -80,19 +80,26 @@ void check_edit_input(const std::string& bytes) {
     require(next == expected.size() && keys == "iTF_CANDIDATE_TUI", "incomplete Vim replies or edit input");
 }
 
-QJsonObject scenario(const QString& source) {
+QJsonObject scenario(const QString& source, bool clipboard_paste) {
+    if (clipboard_paste) {
+        require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
+                QGuiApplication::platformName() == "windows", "system clipboard test requires hosted Windows QPA");
+    }
     QTemporaryDir workspace;
     require(workspace.isValid(), "Vim workspace unavailable");
     stage_vim(source, QDir(workspace.path()));
     // Autocommands only observe Vim state. All buffer edits and the save/quit
     // command enter through the widget, using the original MSYS DLL at a fixed 80x24.
-    write_file(workspace.filePath("observe.vim"),
+    QByteArray observation;
+    if (clipboard_paste) observation += "set encoding=utf-8 fileencoding=utf-8\n";
+    write_file(workspace.filePath("observe.vim"), observation +
         "autocmd VimEnter * call writefile([printf('%dx%d', &columns, &lines)], 'entered', 'b')\n"
         "autocmd InsertEnter * call writefile(['INSERT'], 'inserted', 'b')\n"
         "autocmd VimResized * call writefile([printf('%dx%d', &columns, &lines)], 'resized', 'b')\n");
     write_file(workspace.filePath("run.cmd"),
         "@echo off\r\nprompt TF_READY$G\r\necho TF_VIM_PRIMARY\r\n"
-        "set \"PATH=%CD%\\usr\\bin;%SystemRoot%\\System32\"\r\nset TERM=xterm-256color\r\nset TERMINFO=/usr/share/terminfo\r\nset LC_ALL=C\r\n"
+        "set \"PATH=%CD%\\usr\\bin;%SystemRoot%\\System32\"\r\nset TERM=xterm-256color\r\nset TERMINFO=/usr/share/terminfo\r\nset LC_ALL=" +
+        QByteArray(clipboard_paste ? "C.UTF-8" : "C") + "\r\n"
         "usr\\bin\\vim.exe -Nu NONE -n -i NONE --cmd \"source observe.vim\" editor.txt\r\n"
         "echo TF_VIM_EXIT_%errorlevel%\r\n");
     wchar_t sys[MAX_PATH]{};
@@ -121,8 +128,23 @@ QJsonObject scenario(const QString& source) {
     QTest::keyClicks(&window, "TUI");
     wait(model, [&] { return editor_grid(model, 80, 24, "TF_CANDIDATE_TUI", true); }, "fixed-size edit differs");
     check_painted(model, window);
-    const auto edited_input = input_bytes();
+    auto edited_input = input_bytes();
     check_edit_input(edited_input);
+    QByteArray expected_file("TF_CANDIDATE_TUI");
+    if (clipboard_paste) {
+        require(model.bracketed_paste(), "Vim did not enable bracketed paste");
+        const auto result = SystemClipboardWriter(window).write(u"\u4e2d-Z");
+        require(result.status == ClipboardWrite::Status::ok && IsClipboardFormatAvailable(CF_UNICODETEXT),
+                "could not publish the controlled Unicode clipboard");
+        QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+        expected_file += "\xe4\xb8\xad-Z";
+        wait(model, [&] { return window.paste_notice() == "Pasted" &&
+            editor_grid(model, 80, 24, expected_file.toStdString(), true); }, "Vim did not insert the Unicode paste");
+        check_painted(model, window);
+        edited_input += "\x1b[200~\xe4\xb8\xad-Z\x1b[201~";
+        require(input_bytes() == edited_input, "Vim paste did not use one complete bracketed UTF-8 frame");
+    }
+    expected_file += '\n';
     require(!QFile::exists(workspace.filePath("resized")), "unexpected VimResized during fixed-size edit");
     QTest::keyClick(&window, Qt::Key_Escape);
     QTest::keyClicks(&window, ":wq");
@@ -133,7 +155,7 @@ QJsonObject scenario(const QString& source) {
     };
     wait(model, [&] { return has_line("TF_VIM_EXIT_0") && has_line("TF_READY>"); }, "Vim did not return to cmd");
     require(input_bytes() == edited_input + "\x1b:wq\r", "save and quit key bytes differ");
-    require(contents(workspace.filePath("editor.txt")) == "TF_CANDIDATE_TUI\n", "saved Vim file differs");
+    require(contents(workspace.filePath("editor.txt")) == expected_file, "saved Vim file differs");
     require(model.screen().active_buffer() == termforge::ScreenBuffer::primary && !model.application_cursor_keys() &&
             has_line("TF_VIM_PRIMARY"), "original primary screen or cursor mode did not return");
     const auto clean = [](const auto& lines) {
@@ -145,6 +167,7 @@ QJsonObject scenario(const QString& source) {
         return true;
     };
     require(clean(model.screen().visible_lines()) && clean(model.screen().history_lines()), "Vim leaked into shell history");
+    if (clipboard_paste) require(!model.bracketed_paste(), "Vim did not restore the shell paste mode");
     check_painted(model, window);
     const auto transport = model.transport_capture();
     const auto enter = transport.find("\x1b[?1049h");
@@ -157,17 +180,19 @@ QJsonObject scenario(const QString& source) {
     wait(model, [&] { return model.finished(); }, "Vim shell did not exit");
     require(model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && model.active_processes_after() == 0, "incomplete Vim shell lifecycle");
-    return {{"scenario","vim-fixed-grid-edit"},{"vim_enter","80x24"},
-            {"edit_input_hex",QString::fromLatin1(QByteArray::fromStdString(edited_input).toHex())},{"file_bytes",17},{"shell_answer",750},{"cleanup_verified",true}};
+    return {{"scenario",clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit"},{"vim_enter","80x24"},
+            {"edit_input_hex",QString::fromLatin1(QByteArray::fromStdString(edited_input).toHex())},{"file_bytes",expected_file.size()},{"saved_hex",QString::fromLatin1(expected_file.toHex())},{"shell_answer",750},{"cleanup_verified",true}};
 }
 }
 
 int main(int argc, char** argv) {
     if (!owned_job_ready()) return 2;
     QApplication app(argc, argv);
-    if (app.arguments().size() != 2) return 2;
+    const auto arguments = app.arguments();
+    const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
+    if (arguments.size() != 2 && !paste) return 2;
     try {
-        std::cout << QJsonDocument(scenario(app.arguments()[1])).toJson(QJsonDocument::Compact).constData() << '\n';
+        std::cout << QJsonDocument(scenario(arguments.last(), paste)).toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
