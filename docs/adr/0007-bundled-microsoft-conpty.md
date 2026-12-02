@@ -25,6 +25,12 @@ WindTerm 2.7.0 官方说明为避免 vi 的非法字符而改用 WinPTY，[已�
 
 2026-11-25 用户确认基于同一个固定 Microsoft Terminal 源码提交验证 ConPTY 修订版，保留原样 `--resize` 并通过真实 Win32 兼容性检查。修订版继续使用同一微软源码和原 API 家族，增加有序重排报告。Qt 产品构建会校验源修订身份、同构建的 DLL/EXE、MIT 许可及上游 NOTICE。官方包保留作对照。 [用户决定与验收](../research/r29-bcd-local-addressing-decision.md) · [源码与复建](../../third_party/conpty/README.md)
 
+## #28 焦点模式查询的内部接口决定（2026-12-02）
+
+用户确认 #28 采用新的 ConPTY／宿主接口，并要求「避免workaround和为了适配旧版本的代码」。应用请求 `CSI ?1004$p` 时，由持有应用焦点模式的 ConPTY 读取当时的状态，Qt 在处理该条输出的位置将回复加入已有输入队列。默认、开启、关闭的回复状态依次为 2、1、2。与 DSR、CPR 混排时，子进程应按发出请求的先后顺序收到回复。
+
+正式固定源码构建要求匹配的接口、DLL 与宿主；缺失或身份不符时明确失败。上游的焦点订阅和原生 Win32 焦点事件仍按其各自语义工作。直接从 ConPTY 回写子进程会打乱混合查询顺序，而从宿主订阅序列推算应用状态在复位后会取错值。[同输入反例](https://github.com/JavaZeroo/termforge/actions/runs/46835283312/job/143302076614) · [有序接口原型与五组对照](https://github.com/JavaZeroo/termforge/actions/runs/46840456304/job/143319439669) · [正式验收 #28](https://github.com/JavaZeroo/termforge/issues/28)
+
 ## 已知差异
 
 按 #41 的裁决，以下差异**书面接受**，作为 R2 的声明边界而非待修缺陷。
