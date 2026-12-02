@@ -595,6 +595,10 @@ if(TERMFORGE_BUILD_QT_SHELL)
         ENVIRONMENT "${test_environment}")
     endfunction()
 
+    termforge_qt_test_target(qt_mouse_diagnostic mouse_reporting_diagnostic.cpp qt-mouse-bin)
+    termforge_qt_smoke(qt_mouse_diagnostic qt_mouse_diagnostic 35 ARGS
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-mouse-reporting.json")
+
     termforge_qt_test_target(qt_cpp_shell_smoke shell_smoke.cpp qt-smoke-bin)
     termforge_qt_smoke(qt_cpp_shell qt_cpp_shell_smoke 35)
 
