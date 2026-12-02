@@ -865,7 +865,7 @@ int main(int argc, char** argv) {
         if (focus) {
             const auto reference = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(argv[2]))).object();
             const auto stages = reference.value("mode_query").toObject().value("stages").toArray();
-            require(stages.size() == 3, "missing mode query samples");
+            require(stages.size() == 5, "missing mode query samples");
             std::string sources;
             for (auto item : stages) {
                 const auto phase = item.toObject().value("sent_hex").toString().toLatin1();
@@ -886,7 +886,7 @@ int main(int argc, char** argv) {
             std::string row;
             while (std::getline(file,row)) received.append(QString::fromStdString(row));
             for (auto item : stages) original.append(item.toObject().value("received_hex"));
-            require(received.size() == 3, "mode query synchronization incomplete");
+            require(received.size() == 5, "mode query synchronization incomplete");
             QJsonObject sample{{"scenario", "focus-mode-query-observation"}, {"child_received_hex", received},
                   {"windterm_received_hex", original}, {"matches_original", received == original},
                   {"host_transport_hex", QString::fromStdString(hex(termforge::qt::tui_test::input_bytes()))},

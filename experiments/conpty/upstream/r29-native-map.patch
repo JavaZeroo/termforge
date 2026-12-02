@@ -300,3 +300,64 @@ diff --git a/src/winconpty/winconpty.cpp b/src/winconpty/winconpty.cpp
 +        ? S_OK : HRESULT_FROM_WIN32(GetLastError());
 +}
 +
+diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
+index 235ba52..a4ceaf2 100644
+--- a/src/host/_stream.cpp
++++ b/src/host/_stream.cpp
+@@ -416,6 +416,17 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
+         // parser tells us the positions of any such relevant VT sequences.
+         for (const auto& injection : injections)
+         {
++            if (injection.type == InjectionType::FocusQuerySet || injection.type == InjectionType::FocusQueryReset)
++            {
++                // The leading CSI can already have left this writer in an earlier call.
++                // Cancel it at the final byte so the host cannot answer the query too.
++                write(offset, injection.offset - 1);
++                writer.WriteUTF8("\x18");
++                gci.GetActiveInputBuffer()->WriteString(injection.type == InjectionType::FocusQuerySet ?
++                    L"\x1b[?1004;1$y" : L"\x1b[?1004;2$y");
++                offset = injection.offset;
++                continue;
++            }
+             write(offset, injection.offset);
+             offset = injection.offset;
+ 
+@@ -424,7 +435,7 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
+                 { "\x1b[?1004h" }, // DECSET_FOCUS: Focus Event Mode
+                 { "\x1b[?9001h" }, // Win32 Input Mode
+             } };
+-            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size(), "you need to update the mapping array");
++            static_assert(static_cast<size_t>(InjectionType::FocusQuerySet) == mapping.size(), "you need to update the mapping array");
+ 
+             writer.WriteUTF8(mapping[static_cast<size_t>(injection.type)]);
+         }
+diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adaptDispatch.cpp
+index 13aa74c..40f9b7a 100644
+--- a/src/terminal/adapter/adaptDispatch.cpp
++++ b/src/terminal/adapter/adaptDispatch.cpp
+@@ -2016,6 +2016,12 @@ void AdaptDispatch::RequestMode(const DispatchTypes::ModeParams param)
+         break;
+     case DispatchTypes::ModeParams::FOCUS_EVENT_MODE:
+         state = mapTemp(_terminalInput.GetInputMode(TerminalInput::Mode::FocusEvent));
++        if (_api.IsConPTY())
++        {
++            _api.GetStateMachine().InjectSequence(state == DispatchTypes::DECRPM_Enabled ?
++                InjectionType::FocusQuerySet : InjectionType::FocusQueryReset);
++            return;
++        }
+         break;
+     case DispatchTypes::ModeParams::ALTERNATE_SCROLL:
+         state = mapTemp(_terminalInput.GetInputMode(TerminalInput::Mode::AlternateScroll));
+diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMachine.hpp
+index 42756ab..7de158e 100644
+--- a/src/terminal/parser/stateMachine.hpp
++++ b/src/terminal/parser/stateMachine.hpp
+@@ -45,6 +45,8 @@ namespace Microsoft::Console::VirtualTerminal
+         RIS, // All of the below
+         DECSET_FOCUS, // CSI ? 1004 h
+         W32IM, // CSI ? 9001 h
++        FocusQuerySet,
++        FocusQueryReset,
+ 
+         Count,
+     };
