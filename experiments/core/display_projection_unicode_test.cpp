@@ -523,6 +523,42 @@ static void imported_marks_share_future_capacity() {
           "imported row lost stored bytes or ignored the exhausted shared budget for future input");
 }
 
+static void rejected_wrapped_fragment_leaves_both_rows_untouched() {
+    Parser parser(2, 3, 2);
+    auto rows = parser.screen.visible_lines();
+    rows[1].version = (std::numeric_limits<uint64_t>::max)();
+    parser.screen.publish({}, std::move(rows));
+    const auto base = std::string("\xe7\x95\x8c") + repeated("\xcc\x81", 4096);
+    parser.feed(base + "Z");
+    parser.screen.resize_columns_preserving(2);
+    parser.feed("\x1b[1;2H");
+    const auto& screen = parser.screen;
+    const auto before = screen.visible_lines()[0];
+    const auto revision = screen.content_revision(), order = screen.order_revision();
+    bool rejected = false;
+    try { parser.feed("\xcc\x82"); } catch (const std::overflow_error&) { rejected = true; }
+    const auto& after = screen.visible_lines()[0];
+    check(rejected && screen.row == 0 && screen.column == 1 && !screen.wrap_pending &&
+          screen.content_revision() == revision && screen.order_revision() == order &&
+          after.id == before.id && after.version == before.version && after.ending == before.ending &&
+          after.next_id == before.next_id && after.size() == 3 && after[2].text == "Z" &&
+          after[0].text == base && screen.visible_lines()[1].version == (std::numeric_limits<uint64_t>::max)() &&
+          !parser.grapheme_overflows(), "rejected wrap changed source bytes, coordinates or versions");
+}
+
+static void new_fragment_link_uses_the_current_cropped_footprint() {
+    Parser parser(2, 4, 2);
+    parser.feed("ABCD");
+    parser.screen.resize(2, 3);
+    check(parser.screen.visible_lines()[0].cropped, "setup did not crop the old row");
+    const auto base = std::string("X") + repeated("\xcc\x81", 4096);
+    parser.feed("\x1b[1;3H" + base + "\xcc\x82");
+    const TextDocument document(parser.screen);
+    check(document.meta(0).joins_next && parser.grapheme_overflows() == 1,
+          "fresh mark continuation inherited the stale crop of an earlier wrap");
+    check_copy(document, {*document.position(0, 0), *document.position(1, 1)}, "AB" + base + "\xcc\x82");
+}
+
 static void erasing_shared_marks_releases_their_storage() {
     Parser parser(2, 40, 0);
     const auto marks = repeated("\xcc\x81", Line::reserved_marks_per_cell + Line::shared_mark_limit);
@@ -551,6 +587,8 @@ int main() {
         catch (const std::exception& error) { ++failed; std::cerr << name << ": " << error.what() << '\n'; }
     };
     run("discarded-shared-storage", erasing_shared_marks_releases_their_storage);
+    run("atomic-wrapped-fragment", rejected_wrapped_fragment_leaves_both_rows_untouched);
+    run("fresh-link-after-crop", new_fragment_link_uses_the_current_cropped_footprint);
     for (const auto mode : {ParseMode::strict, ParseMode::recovery})
         for (const bool bytewise : {false, true})
             run(std::string(mode == ParseMode::strict ? "strict/" : "recovery/") +

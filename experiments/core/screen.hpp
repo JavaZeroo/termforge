@@ -921,6 +921,9 @@ public:
         auto& previous = lines[row];
         changed(previous);
         previous.ending = automatic ? LineEnding::soft_wrap : LineEnding::hard_break;
+        // A physical crop invalidates an older wrap link. A new mark spill
+        // creates a fresh link after that row's current visible footprint.
+        if (continue_marks) previous.cropped = false;
         previous.logical_wrap_padding = false;
         previous.wrap_columns = automatic ? used_columns : 0;
         // At the bottom margin, the successor is the row about to be allocated,
@@ -958,18 +961,26 @@ public:
         bool pending = wrap_pending;
         if (mark) {
             if (last_row != row || last_column < 0) throw InputError("combining mark without adjacent base");
-            auto& line = lines[last_row];
-            // Cropping a retained source tail changes visible document state.
-            // Reject exhausted revisions before materializing any cells.
+            auto& source = lines[last_row];
             require_content_revision();
-            if (line.version == (std::numeric_limits<uint64_t>::max)())
+            const auto maximum = (std::numeric_limits<uint64_t>::max)();
+            if (source.version == maximum)
                 throw std::overflow_error("line version exhausted");
-            materialize_columns(line);
+            // A retained tail can change the available mark budget when cut.
+            // Prepare it privately until both the attachment and its possible
+            // successor have passed their revision checks.
+            std::optional<Line> fitted;
+            if (source.size() > static_cast<size_t>(width())) {
+                fitted.emplace(source);
+                materialize_columns(*fitted);
+            }
+            auto& line = fitted ? *fitted : source;
             auto& base = line[last_column];
             if (line.has_mark_capacity(base)) {
-                changed(line);
                 line.append_mark(base, utf8);
                 base.written = true;
+                changed(line);
+                if (fitted) source = std::move(*fitted);
                 return;
             }
             // Keep the original zero-width scalar as the first mark of a
@@ -984,6 +995,19 @@ public:
                 destination = last_column + base.width;
                 if (destination == width()) { destination = width() - 1; pending = true; }
             }
+            if (pending) {
+                // Committing the wrap changes the predecessor; committing the
+                // new cell changes its successor. Reserve both before either.
+                if (content_revision_ == maximum - 1)
+                    throw std::overflow_error("screen content revision exhausted");
+                if (row == region_bottom() || row + 1 == height()) {
+                    if (order_revision_ == maximum || next_id_ == maximum)
+                        throw std::overflow_error("screen cannot allocate a continuation row");
+                } else if (lines[row + 1].version == maximum) {
+                    throw std::overflow_error("line version exhausted");
+                }
+            }
+            if (fitted) source = std::move(*fitted);
         }
         if (cells > width()) throw InputError("wide scalar cannot fit screen");
         // Insufficient room for a wide scalar keeps the existing pre-wrap
