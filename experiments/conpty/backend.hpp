@@ -18,6 +18,8 @@ private:
     struct Api {
         HMODULE module = nullptr;
         decltype(&::CreatePseudoConsole) create = ::CreatePseudoConsole;
+        HRESULT (WINAPI* create_with_focus)(COORD, HANDLE, HANDLE, DWORD, const uint8_t*, HPCON*) = nullptr;
+        std::array<uint8_t, 16> focus_identity{};
         decltype(&::ResizePseudoConsole) resize = ::ResizePseudoConsole;
         HRESULT (WINAPI* resize_with_map)(HPCON, COORD, const uint8_t*) = nullptr;
         decltype(&::ClosePseudoConsole) close = ::ClosePseudoConsole;
@@ -78,7 +80,8 @@ private:
         return value;
     }
     static Backend load_side_by_side(const std::filesystem::path& directory, GlyphWidth width,
-                                     const char* dll_sha256, const char* host_sha256) {
+                                     const char* dll_sha256, const char* host_sha256,
+                                     const std::array<uint8_t, 16>* focus_identity = nullptr) {
         if (sizeof(void*) != 8 || !directory.is_absolute())
             throw std::runtime_error("ConPTY reviewed backend requires x64 and an absolute directory");
         const auto canonical = std::filesystem::canonical(directory);
@@ -90,7 +93,15 @@ private:
         api->module = LoadLibraryExW(dll.c_str(), nullptr,
                                     LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!api->module) throw std::runtime_error("ConPTY reviewed backend load failed");
-        api->create = reinterpret_cast<decltype(api->create)>(GetProcAddress(api->module, "ConptyCreatePseudoConsole"));
+        if (focus_identity) {
+            api->create_with_focus = reinterpret_cast<decltype(api->create_with_focus)>(
+                GetProcAddress(api->module, "ConptyCreatePseudoConsoleWithOrderedFocusQueries"));
+            if (!api->create_with_focus)
+                throw std::runtime_error("Fixed ConPTY is missing ConptyCreatePseudoConsoleWithOrderedFocusQueries");
+            api->focus_identity = *focus_identity;
+        } else {
+            api->create = reinterpret_cast<decltype(api->create)>(GetProcAddress(api->module, "ConptyCreatePseudoConsole"));
+        }
         api->resize = reinterpret_cast<decltype(api->resize)>(GetProcAddress(api->module, "ConptyResizePseudoConsole"));
         api->resize_with_map = reinterpret_cast<decltype(api->resize_with_map)>(
             GetProcAddress(api->module, "ConptyResizePseudoConsoleWithMap"));
@@ -118,23 +129,33 @@ public:
             "feeef341d891643c62d30b6b07800bc70f0bc148f44cb8c3bee84aa557ae805a",
             "3d66b23d0a71bb8eed2b77edc8b9df9bf54ce6c8fb74c863a30e760997f80586");
     }
-    static Backend configured() {
+private:
+    static Backend configured_pair(const std::array<uint8_t, 16>* focus_identity) {
 #ifdef TERMFORGE_CONPTY_SIDEBYSIDE
         wchar_t image[32768]{};
         const auto count = GetModuleFileNameW(nullptr, image, 32768);
         if (!count || count >= 32768) throw std::runtime_error("ConPTY backend executable location unavailable");
         auto backend = load_side_by_side(std::filesystem::path(image).parent_path() / L"conpty-backend",
-                                         GlyphWidth::Console, TERMFORGE_CONPTY_DLL_SHA256, TERMFORGE_CONPTY_HOST_SHA256);
+                                         GlyphWidth::Console, TERMFORGE_CONPTY_DLL_SHA256, TERMFORGE_CONPTY_HOST_SHA256,
+                                         focus_identity);
 #ifdef TERMFORGE_CONPTY_REQUIRE_RESIZE_MAP
         if (!backend.supports_resize_map()) throw std::runtime_error("ConPTY native resize map API missing");
 #endif
         return backend;
 #else
+        if (focus_identity) throw std::runtime_error("The Qt product entry requires the fixed bundled ConPTY backend");
         return system();
 #endif
     }
+public:
+    static Backend configured() { return configured_pair(nullptr); }
+    static Backend for_qt_product(const std::array<uint8_t, 16>& focus_identity) {
+        return configured_pair(&focus_identity);
+    }
     HRESULT create(COORD size, HANDLE input, HANDLE output, DWORD flags, HPCON* console) const {
         if (creation_flags_ && (flags & 0x18) && (flags & 0x18) != creation_flags_) return E_INVALIDARG;
+        if (api_->create_with_focus)
+            return api_->create_with_focus(size, input, output, flags | creation_flags_, api_->focus_identity.data(), console);
         return api_->create(size, input, output, flags | creation_flags_, console);
     }
     HRESULT resize(HPCON console, COORD size) const { return api_->resize(console, size); }

@@ -1,0 +1,76 @@
+// Session and per-request records emitted by the fixed host inside its ordered output.
+#pragma once
+#include <array>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+namespace tf_conpty {
+inline std::string native_metadata_prefix(std::string_view channel, const std::array<uint8_t, 16>& token) {
+    constexpr char hex[] = "0123456789abcdef";
+    std::string prefix(channel);
+    for (const auto byte : token) {
+        prefix.push_back(hex[byte >> 4]);
+        prefix.push_back(hex[byte & 15]);
+    }
+    prefix.push_back(';');
+    return prefix;
+}
+
+inline size_t native_metadata_overlap(std::string_view bytes, std::string_view prefix) {
+    const auto esc = bytes.rfind('\x1b');
+    if (esc == std::string_view::npos) return 0;
+    const auto tail = bytes.substr(esc);
+    return tail.size() < prefix.size() && tail == prefix.substr(0, tail.size()) ? tail.size() : 0;
+}
+
+struct NativeFocusState { bool enabled; };
+
+class NativeFocusReports {
+    std::string prefix_;
+    std::string pending_;
+public:
+    explicit NativeFocusReports(const std::array<uint8_t, 16>& token)
+        : prefix_(native_metadata_prefix("\x1b]633;TermForgeFocusState;1;", token)) {}
+
+    template<class Output, class Report>
+    void feed(std::string_view bytes, Output&& output, Report&& report) {
+        // Ordinary complete chunks are forwarded directly. Only a frame split at
+        // a pipe boundary needs a copy, and only its incomplete tail is retained.
+        std::string joined;
+        if (!pending_.empty()) {
+            joined.swap(pending_);
+            joined.append(bytes);
+            bytes = joined;
+        }
+        while (!bytes.empty()) {
+            const auto start = bytes.find(prefix_);
+            if (start == std::string_view::npos) {
+                const size_t complete = bytes.size() - native_metadata_overlap(bytes, prefix_);
+                if (complete) output(bytes.substr(0, complete));
+                pending_.assign(bytes.substr(complete));
+                return;
+            }
+            if (start) output(bytes.substr(0, start));
+            bytes.remove_prefix(start);
+            if (bytes.size() < prefix_.size() + 3) {
+                pending_.assign(bytes);
+                return;
+            }
+            bytes.remove_prefix(prefix_.size());
+            if ((bytes[0] != '1' && bytes[0] != '2') || bytes.substr(1, 2) != "\x1b\\")
+                throw std::runtime_error("Invalid fixed ConPTY focus state record");
+            report(NativeFocusState{bytes[0] == '1'});
+            bytes.remove_prefix(3);
+        }
+    }
+
+    template<class Output> void finish(Output&& output) {
+        if (pending_.size() >= prefix_.size())
+            throw std::runtime_error("ConPTY output ended inside an authenticated focus state record");
+        if (!pending_.empty()) output(pending_);
+        pending_.clear();
+    }
+};
+} // namespace tf_conpty

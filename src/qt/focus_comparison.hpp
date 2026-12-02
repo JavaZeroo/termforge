@@ -148,3 +148,58 @@ int compare_focus(const std::filesystem::path& exe, const std::filesystem::path&
                  "\"win32_events\":[false,true],\"initial_console_mode\":" << mode << ",\"cleanup_verified\":true}\n";
     return 0;
 }
+int compare_focus_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
+                          const std::filesystem::path& reference) {
+    const auto fixture = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
+    const auto query = fixture.value("mode_query").toObject();
+    const auto stages = query.value("stages").toArray();
+    require(query.value("sessions").toInt() == 2 && stages.size() == 5, "incomplete WindTerm focus query sample");
+    std::string writes, expected_rows, expected_transport;
+    const auto expect = [&](std::string_view received) {
+        expected_rows += hex(received) + "\n";
+        expected_transport += received;
+    };
+    for (const auto item : stages) {
+        const auto stage = item.toObject();
+        const auto request = stage.value("sent_hex").toString().toLatin1();
+        const auto received = stage.value("received_hex").toString().toLatin1();
+        const auto source = QByteArray::fromHex(request);
+        const auto response = QByteArray::fromHex(received);
+        require(source.toHex() == request && source.endsWith("\x1b[6n") && response.toHex() == received &&
+                response.endsWith('R'), "invalid focus query fixture bytes");
+        writes += request.toStdString() + "\n";
+        expect(response.toStdString());
+    }
+    writes += hex("\x1b[8;12H\x1b[?1004h\x1b[?10") + "\n" + hex("04$p\x1b[6n") + "\n";
+    expect("\x1b[?1004;1$y\x1b[8;12R");
+    // This child has no access to the private signal pipe. An OSC with the
+    // correct structure and a different identity remains ordinary application output.
+    writes += hex("\x1b]633;TermForgeFocusState;1;00000000000000000000000000000000;2\x1b\\"
+                  "\x1b[9;13H\x1b[6n") + "\n";
+    expect("\x1b[9;13R");
+    write_binary(directory / "sources.hex", writes);
+    SessionModel model;
+    model.enable_transport_capture();
+    require(model.resize(91,25) && model.start(exe.wstring(), L"--query-writes-child", directory.wstring(),
+            termforge::qt::tui_test::observe_input), "focus query child did not start");
+    QElapsedTimer timer;
+    timer.start();
+    while (!model.finished() && timer.elapsed() < static_cast<qint64>(product_finish_timeout_ms)) QTest::qWait(5);
+    require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() && model.cleanup_verified() &&
+            model.active_processes_after() == 0 && model.error().isEmpty(), "focus query child lifecycle failed");
+    require(read_binary(directory / "replies.hex") == expected_rows &&
+            termforge::qt::tui_test::input_bytes() == expected_transport, "focus reply order or child input differs");
+    const std::string request_then_event = "\x1b[?1004$p\x1b]633;TermForgeFocusState;1;";
+    const auto& output = model.transport_capture();
+    size_t matches = 0, position = 0;
+    while ((position = output.find(request_then_event, position)) != std::string::npos) {
+        ++matches;
+        position += request_then_event.size();
+    }
+    require(matches == 7, "public focus requests did not precede their native state records");
+    std::cout << "{\"scenario\":\"ordered-focus-queries\",\"reference_stages\":5,\"native_records\":" << matches
+              << ",\"split_write\":true,\"foreign_record_ignored\":true,\"child_input_hex\":\"" << hex(expected_transport)
+              << "\",\"cleanup_verified\":true}\n";
+    return 0;
+}
+

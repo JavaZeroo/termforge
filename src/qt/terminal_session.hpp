@@ -78,6 +78,7 @@ private:
     unsigned long long transport_consumed_ = 0;
     std::optional<std::array<uint8_t, 16>> native_map_token_;
     std::optional<tf_conpty::NativeResizeMapObservation> native_map_;
+    std::optional<tf_conpty::NativeFocusReports> native_focus_;
     std::optional<unsigned long long> native_reader_revision_;
     bool apply_native_maps_ = false;
 
@@ -85,10 +86,10 @@ private:
     void remember_error(const QString& error) {
         if (error_.isEmpty()) error_ = error;
     }
-    static std::array<uint8_t, 16> create_resize_token() {
+    static std::array<uint8_t, 16> create_metadata_token() {
         std::array<uint8_t, 16> token{};
         if (BCryptGenRandom(nullptr, token.data(), static_cast<ULONG>(token.size()), BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0)
-            throw std::runtime_error("Cannot generate ConPTY resize request identity");
+            throw std::runtime_error("Cannot generate ConPTY metadata identity");
         return token;
     }
     // Only this worker calls resize/wait/cancel/close after startup. The latest
@@ -115,7 +116,7 @@ private:
                         // A successful call is transport progress, never proof
                         // that the child has observed its new console geometry.
                         if (native_resize_needed && apply_native_maps_) {
-                            const auto token = create_resize_token();
+                            const auto token = create_metadata_token();
                             {
                                 std::lock_guard<std::mutex> lock(control_mutex_);
                                 native_resize_ = NativeResizeRequest{*request, token};
@@ -220,6 +221,13 @@ private:
                 if (expected) apply_native_resize(map, expected->request);
             });
     }
+    void send_parser_replies() {
+        // All terminal replies share the bounded input queue with keystrokes.
+        for (const auto& reply : parser_.take_replies()) {
+            if (!running()) break;
+            send(reply);
+        }
+    }
     void poll() {
         if (finished_) return;
         bool changed = false;
@@ -233,13 +241,12 @@ private:
             }
             if (!parser_failed_) {
                 try {
-                    feed_output(bytes);
-                    // Share the bounded keystroke queue. Drop pending replies
-                    // when the child detaches to avoid reporting a spurious input error.
-                    for (const auto& reply : parser_.take_replies()) {
-                        if (!running()) break;
-                        send(QByteArray(reply.data(), static_cast<qsizetype>(reply.size())));
-                    }
+                    native_focus_->feed(bytes, [this](std::string_view data) { feed_output(data); },
+                        [this](tf_conpty::NativeFocusState state) {
+                            send_parser_replies();
+                            if (running()) send(std::string(state.enabled ? "\x1b[?1004;1$y" : "\x1b[?1004;2$y"));
+                        });
+                    send_parser_replies();
                 } catch (const std::exception& error) {
                     parser_failed_ = true;
                     remember_error(QString::fromUtf8(error.what()));
@@ -250,6 +257,7 @@ private:
         if (cleanup_done_.load(std::memory_order_acquire) && !output_.snapshot().queued_bytes) {
             if (!parser_failed_) {
                 try {
+                    if (native_focus_) native_focus_->finish([this](std::string_view output) { feed_output(output); });
                     if (native_map_) native_map_->finish([this](std::string_view output) { parser_.feed(output); });
                     parser_.finish();
                 }
@@ -295,9 +303,9 @@ public:
         started_ = true;
         bool succeeded = false;
         try {
-            session_ = std::make_unique<tf_conpty::Session>(tf_conpty::Backend::configured());
-            if (std::string_view(session_->backend_identity()) == "system")
-                throw std::runtime_error("The Qt product entry requires the fixed bundled ConPTY backend");
+            const auto token = create_metadata_token();
+            session_ = std::make_unique<tf_conpty::Session>(tf_conpty::Backend::for_qt_product(token));
+            native_focus_.emplace(token);
             apply_native_maps_ = session_->supports_resize_map() && !native_map_token_;
             input_ = std::make_unique<InputQueue>(*session_);
             input_->set_trace_hook(input_trace);
@@ -387,7 +395,7 @@ public:
     // Observe one host-generated transaction independently of parser state.
     void observe_native_resize_map() {
         if (started_ || native_map_) throw std::logic_error("Resize map observation must be initialized before launch");
-        const auto token = create_resize_token();
+        const auto token = create_metadata_token();
         native_map_.emplace(token);
         native_map_token_ = token;
     }

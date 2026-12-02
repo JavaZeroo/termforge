@@ -34,6 +34,25 @@ diff --git a/src/buffer/out/textBuffer.hpp b/src/buffer/out/textBuffer.hpp
 +    };
 +
 +    static void Reflow(TextBuffer& oldBuffer, TextBuffer& newBuffer, const Microsoft::Console::Types::Viewport* lastCharacterViewport = nullptr, PositionInformation* positionInfo = nullptr, ReflowMapping* mapping = nullptr);
+diff --git a/src/host/ConsoleArguments.cpp b/src/host/ConsoleArguments.cpp
+--- a/src/host/ConsoleArguments.cpp
++++ b/src/host/ConsoleArguments.cpp
+@@ -148,0 +149 @@ ConsoleArguments& ConsoleArguments::operator=(const ConsoleArguments& other)
++        _orderedFocusQueries = other._orderedFocusQueries;
+@@ -499,0 +501,6 @@ void ConsoleArguments::s_ConsumeArg(_Inout_ std::vector<std::wstring>& args, _In
++        else if (arg == L"--orderedFocusQueries")
++        {
++            _orderedFocusQueries = true;
++            s_ConsumeArg(args, i);
++            hr = S_OK;
++        }
+diff --git a/src/host/ConsoleArguments.hpp b/src/host/ConsoleArguments.hpp
+--- a/src/host/ConsoleArguments.hpp
++++ b/src/host/ConsoleArguments.hpp
+@@ -56,0 +57 @@ public:
++    bool UseOrderedFocusQueries() const noexcept { return _orderedFocusQueries; }
+@@ -135,0 +137 @@ private:
++    bool _orderedFocusQueries = false;
 diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.cpp
 --- a/src/host/PtySignalInputThread.cpp
 +++ b/src/host/PtySignalInputThread.cpp
@@ -133,6 +152,55 @@ diff --git a/src/host/PtySignalInputThread.hpp b/src/host/PtySignalInputThread.h
 +        void _DoResizeWindow(const ResizeWindowData& data, const std::array<uint8_t, 16>* token = nullptr);
 @@ -80,0 +89 @@
 +        std::optional<std::array<uint8_t, 16>> _earlyResizeToken;
+diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
+--- a/src/host/VtIo.cpp
++++ b/src/host/VtIo.cpp
+@@ -57,0 +58,15 @@ using namespace Microsoft::Console::Interactivity;
++        if (pArgs->UseOrderedFocusQueries())
++        {
++            // The creating host wrote this preamble before starting this process.
++            // Consume it before the signal thread starts reading ordinary commands.
++            std::array<uint8_t, 16> token{};
++            DWORD received{};
++            RETURN_IF_WIN32_BOOL_FALSE(ReadFile(pArgs->GetSignalHandle(), token.data(), sizeof(token), &received, nullptr));
++            RETURN_HR_IF(E_UNEXPECTED, received != sizeof(token));
++            _focusQueryPrefix = "\x1b]633;TermForgeFocusState;1;";
++            for (const auto byte : token)
++            {
++                fmt::format_to(std::back_inserter(_focusQueryPrefix), FMT_COMPILE("{:02x}"), byte);
++            }
++            _focusQueryPrefix.push_back(';');
++        }
+@@ -738,0 +754,10 @@ void VtIo::Writer::WriteASB(bool enabled) const
++// Report alongside the original request, in the same order as the public VT stream.
++void VtIo::Writer::WriteFocusQueryState(const bool enabled) const
++{
++    if (!_io->_focusQueryPrefix.empty())
++    {
++        _io->_back.append(_io->_focusQueryPrefix);
++        _io->_back.append(enabled ? "1\x1b\\" : "2\x1b\\");
++    }
++}
++
+diff --git a/src/host/VtIo.hpp b/src/host/VtIo.hpp
+--- a/src/host/VtIo.hpp
++++ b/src/host/VtIo.hpp
+@@ -42,0 +43 @@ namespace Microsoft::Console::VirtualTerminal
++            void WriteFocusQueryState(bool enabled) const;
+@@ -108,0 +110 @@ namespace Microsoft::Console::VirtualTerminal
++        std::string _focusQueryPrefix;
+diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
+--- a/src/host/_stream.cpp
++++ b/src/host/_stream.cpp
+@@ -420,0 +421,5 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
++            if (injection.type == InjectionType::FocusQuerySet || injection.type == InjectionType::FocusQueryReset)
++            {
++                writer.WriteFocusQueryState(injection.type == InjectionType::FocusQuerySet);
++                continue;
++            }
+@@ -427 +432 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
+-            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size(), "you need to update the mapping array");
++            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size() + 2, "you need to update the mapping array");
 diff --git a/src/host/screenInfo.cpp b/src/host/screenInfo.cpp
 --- a/src/host/screenInfo.cpp
 +++ b/src/host/screenInfo.cpp
@@ -204,7 +272,7 @@ diff --git a/src/host/screenInfo.hpp b/src/host/screenInfo.hpp
 diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adaptDispatch.cpp
 --- a/src/terminal/adapter/adaptDispatch.cpp
 +++ b/src/terminal/adapter/adaptDispatch.cpp
-@@ -190,0 +191,7 @@
+@@ -190,0 +191,7 @@ void AdaptDispatch::_WriteToBuffer(const std::wstring_view string)
 +                // Keep end-of-row provenance for resize even when CUP cancels
 +                // the pending cursor motion. A real line feed can still clear
 +                // the wrap; disabling DECAWM never creates it.
@@ -212,18 +280,18 @@ diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adapt
 +                {
 +                    textBuffer.GetMutableRowByOffset(cursorPosition.y).SetWrapForced(true);
 +                }
-@@ -1744,0 +1752 @@
+@@ -1744,0 +1752 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
 +        _primaryCursorAfterAltReset.reset();
-@@ -1748,0 +1757,5 @@
+@@ -1748,0 +1757,5 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
 +        // A new alternate page starts at its own home. Resize maps read this
 +        // native cursor even if no character has yet been written to the page.
 +        const auto alternate = _pages.ActivePage();
 +        alternate.Cursor().ResetDelayEOLWrap();
 +        alternate.Cursor().SetPosition({ 0, alternate.Top() });
-@@ -1750 +1763 @@
+@@ -1750 +1763 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
 -    else
 +    else if (_usingAltBuffer)
-@@ -1755,0 +1769,12 @@
+@@ -1755,0 +1769,12 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
 +    else if (_primaryCursorAfterAltReset)
 +    {
 +        // RIS switches buffers and clears the saved attributes. Only the
@@ -236,15 +304,24 @@ diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adapt
 +        page.Cursor().ResetDelayEOLWrap();
 +        page.Cursor().SetPosition(page.Buffer().ClampPositionWithinLine(position));
 +    }
-@@ -3025 +3050 @@
+@@ -2018,0 +2044,8 @@ void AdaptDispatch::RequestMode(const DispatchTypes::ModeParams param)
++        if (_api.IsConPTY())
++        {
++            auto& parser = _api.GetStateMachine();
++            if (parser.CurrentParameterCount() == 1)
++            {
++                parser.InjectSequence(state == DispatchTypes::DECRPM_Enabled ? InjectionType::FocusQuerySet : InjectionType::FocusQueryReset);
++            }
++        }
+@@ -3025 +3058 @@ void AdaptDispatch::HardReset(bool erase)
 -    // If in the alt buffer, switch back to main before doing anything else.
 +    _primaryCursorAfterAltReset.reset();
-@@ -3029,0 +3055,4 @@
+@@ -3029,0 +3063,4 @@ void AdaptDispatch::HardReset(bool erase)
 +        const auto page = _pages.ActivePage();
 +        auto position = page.Cursor().GetPosition();
 +        position.y -= page.Top();
 +        _primaryCursorAfterAltReset = position;
-@@ -3050 +3079,3 @@
+@@ -3050 +3087,3 @@ void AdaptDispatch::HardReset(bool erase)
 -    if (erase)
 +    // Leaving the alternate has already discarded its native page. Keep the
 +    // restored primary cells while resetting its modes and cursor below.
@@ -275,15 +352,64 @@ diff --git a/src/terminal/adapter/adaptDispatch.hpp b/src/terminal/adapter/adapt
 +
 @@ -327,0 +348 @@
 +        std::optional<til::point> _primaryCursorAfterAltReset;
+diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMachine.hpp
+--- a/src/terminal/parser/stateMachine.hpp
++++ b/src/terminal/parser/stateMachine.hpp
+@@ -47,0 +48,2 @@ namespace Microsoft::Console::VirtualTerminal
++        FocusQuerySet,
++        FocusQueryReset,
+@@ -86,0 +89 @@ namespace Microsoft::Console::VirtualTerminal
++        size_t CurrentParameterCount() const noexcept { return _parameters.size(); }
 diff --git a/src/winconpty/dll/winconpty.def b/src/winconpty/dll/winconpty.def
 --- a/src/winconpty/dll/winconpty.def
 +++ b/src/winconpty/dll/winconpty.def
-@@ -5,0 +6 @@
+@@ -4,0 +5 @@ EXPORTS
++    ConptyCreatePseudoConsoleWithOrderedFocusQueries
+@@ -5,0 +7 @@ EXPORTS
 +    ConptyResizePseudoConsoleWithMap
 diff --git a/src/winconpty/winconpty.cpp b/src/winconpty/winconpty.cpp
 --- a/src/winconpty/winconpty.cpp
 +++ b/src/winconpty/winconpty.cpp
-@@ -519,0 +520,16 @@
+@@ -123,0 +124 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
++                             const uint8_t* focusQueryToken,
+@@ -167,0 +169,6 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
++    if (focusQueryToken)
++    {
++        DWORD written{};
++        RETURN_IF_WIN32_BOOL_FALSE(WriteFile(signalPipeOurSide.get(), focusQueryToken, 16, &written, nullptr));
++        RETURN_HR_IF(E_UNEXPECTED, written != 16);
++    }
+@@ -196 +203 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
+-        L"\"%s\" --headless %s%s%s--width %hd --height %hd --signal 0x%tx --server 0x%tx",
++        L"\"%s\" --headless %s%s%s%s--width %hd --height %hd --signal 0x%tx --server 0x%tx",
+@@ -200,0 +208 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
++        focusQueryToken ? L"--orderedFocusQueries " : L"",
+@@ -471,6 +479,2 @@ extern "C" HRESULT WINAPI ConptyCreatePseudoConsole(_In_ COORD size,
+-extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
+-                                                          _In_ COORD size,
+-                                                          _In_ HANDLE hInput,
+-                                                          _In_ HANDLE hOutput,
+-                                                          _In_ DWORD dwFlags,
+-                                                          _Out_ HPCON* phPC)
++static HRESULT CreatePseudoConsoleForHost(HANDLE hToken, COORD size, HANDLE hInput, HANDLE hOutput,
++                                          DWORD dwFlags, HPCON* phPC, const uint8_t* focusQueryToken)
+@@ -499 +503 @@ extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
+-    RETURN_IF_FAILED(_CreatePseudoConsole(hToken, size, duplicatedInput.get(), duplicatedOutput.get(), dwFlags, pPty));
++    RETURN_IF_FAILED(_CreatePseudoConsole(hToken, size, duplicatedInput.get(), duplicatedOutput.get(), dwFlags, focusQueryToken, pPty));
+@@ -507,0 +512,12 @@ extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
++// The standard entry points keep passing public queries through unchanged.
++extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(HANDLE token, COORD size, HANDLE input, HANDLE output, DWORD flags, HPCON* result)
++{
++    return CreatePseudoConsoleForHost(token, size, input, output, flags, result, nullptr);
++}
++
++extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleWithOrderedFocusQueries(COORD size, HANDLE input, HANDLE output, DWORD flags, const uint8_t* token, HPCON* result)
++{
++    RETURN_HR_IF(E_INVALIDARG, !token);
++    return CreatePseudoConsoleForHost(INVALID_HANDLE_VALUE, size, input, output, flags, result, token);
++}
++
+@@ -519,0 +536,16 @@ extern "C" HRESULT WINAPI ConptyResizePseudoConsole(_In_ HPCON hPC, _In_ COORD s
 +// Send the same geometry request with a caller token used to identify the
 +// ordered host-generated resize map in the output stream.
 +extern "C" HRESULT WINAPI ConptyResizePseudoConsoleWithMap(_In_ HPCON hPC, _In_ COORD size, _In_reads_(16) const uint8_t* token)
