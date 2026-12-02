@@ -1,5 +1,6 @@
 // Ordered geometry published by the same fixed host that performs the resize.
 #pragma once
+#include "ordered_metadata.hpp"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -200,19 +201,13 @@ inline NativeResizeMap decode_native_resize_map(std::string_view input) {
 }
 
 class NativeResizeMapObservation {
-    std::string prefix_ = "\x1b]633;TermForgeResizeMap;2;";
+    std::string prefix_;
     std::string pending_;
     std::optional<NativeResizeMap> observed_;
     size_t scan_ = 0;
 public:
-    explicit NativeResizeMapObservation(const std::array<uint8_t, 16>& token) {
-        constexpr char hex[] = "0123456789abcdef";
-        for (const auto byte : token) {
-            prefix_.push_back(hex[byte >> 4]);
-            prefix_.push_back(hex[byte & 15]);
-        }
-        prefix_.push_back(';');
-    }
+    explicit NativeResizeMapObservation(const std::array<uint8_t, 16>& token)
+        : prefix_(native_metadata_prefix("\x1b]633;TermForgeResizeMap;2;", token)) {}
 
     template<class Output, class Apply>
     void feed(std::string_view bytes, Output&& output, Apply&& apply) {
@@ -224,10 +219,7 @@ public:
         if (!scan_) {
             const auto start = pending_.find(prefix_);
             if (start == std::string::npos) {
-                size_t overlap = (std::min)(pending_.size(), prefix_.size() - 1);
-                while (overlap && pending_.compare(pending_.size() - overlap, overlap, prefix_, 0, overlap) != 0)
-                    --overlap;
-                const size_t count = pending_.size() - overlap;
+                const size_t count = pending_.size() - native_metadata_overlap(pending_, prefix_);
                 if (count) output(std::string_view(pending_).substr(0, count));
                 pending_.erase(0, count);
                 return;

@@ -670,6 +670,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-emoji-modifiers-and-flags.json")
     termforge_qt_smoke(qt_default_colors qt_query_reply_test 35 ARGS --default-colors-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-osc-default-colors.json")
+    termforge_qt_smoke(qt_focus_queries qt_query_reply_test 35 ARGS --focus-query-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-focus.json")
     termforge_qt_smoke(qt_secondary_device_attributes qt_query_reply_test 35 ARGS --secondary-device-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-11-27-secondary-device-attributes.json")
 

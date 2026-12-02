@@ -239,7 +239,7 @@ std::string native_style_grid(HANDLE output) {
     return result;
 }
 
-enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, unicode_writes };
+enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes };
 
 int query_child(const std::filesystem::path& result, CursorTrace trace = CursorTrace::single_query) {
     try {
@@ -273,12 +273,12 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                     require(std::filesystem::exists("release-" + phase), "cursor trace resize gate timed out");
                 }
                 const auto bytes = QByteArray::fromHex(QByteArray::fromStdString(line));
-                if (trace == CursorTrace::unicode_writes && !bytes.endsWith("\x1b[6n")) {
+                if (trace == CursorTrace::streamed_writes && !bytes.endsWith("\x1b[6n")) {
                     write_source(output, bytes.toStdString());
                     ++count;
                     continue;
                 }
-                const auto source = trace == CursorTrace::unicode_writes ? bytes.toStdString() :
+                const auto source = trace == CursorTrace::streamed_writes ? bytes.toStdString() :
                                     bytes.toStdString() + "\x1b[6n";
                 bool timed_out, complete;
                 const auto received = exchange(input, output, source, timed_out, complete);
@@ -939,7 +939,7 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     write_binary(directory / "sources.hex", sources);
     SessionModel model;
     model.enable_transport_capture();
-    require(model.resize(91,25) && model.start(exe.wstring(), unicode ? L"--unicode-child" : L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
+    require(model.resize(91,25) && model.start(exe.wstring(), unicode ? L"--query-writes-child" : L"--cursor-child", directory.wstring(), termforge::qt::tui_test::observe_input),
             "device-query child did not start");
     QElapsedTimer timer;
     timer.start();
@@ -1001,11 +1001,12 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
     const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
+    const bool focus_query = argc == 3 && std::string_view(argv[1]) == "--focus-query-reference";
     if (argc == 3 && std::string_view(argv[1]) == "--query-child") {
         return query_child(std::filesystem::path(argv[2]));
     }
     if (argc == 2 && (std::string_view(argv[1]) == "--cursor-child" || std::string_view(argv[1]) == "--ris-child")) return query_child("replies.hex", CursorTrace::fixed_grid);
-    if (argc == 2 && std::string_view(argv[1]) == "--unicode-child") return query_child("replies.hex", CursorTrace::unicode_writes);
+    if (argc == 2 && std::string_view(argv[1]) == "--query-writes-child") return query_child("replies.hex", CursorTrace::streamed_writes);
     if (argc == 2 && std::string_view(argv[1]) == "--saved-cursor-child") return query_child("replies.hex", CursorTrace::saved_resize);
     if (argc == 2 && std::string_view(argv[1]) == "--content-child") return query_child("replies.hex", CursorTrace::content);
     if (argc == 2 && std::string_view(argv[1]) == "--style-grid-child") return query_child("replies.hex", CursorTrace::style_grid);
@@ -1018,8 +1019,8 @@ int main(int argc, char** argv) {
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !focus && !unicode && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--hosted-focus FILE|--unicode-cell-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !focus_query && !focus && !unicode && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1040,6 +1041,7 @@ int main(int argc, char** argv) {
         const std::filesystem::path exe(executable);
         const std::filesystem::path directory(workspace.path().toStdWString());
 
+        if (focus_query) return compare_focus_queries(exe, directory, argv[2]);
         if (focus) return compare_focus(exe, directory, argv[2]);
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
