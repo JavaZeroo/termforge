@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 24976e870099dbeb90054d12e79b6ac4bcc520da
+          ref: 92ee6f207ddfeac94980cc4e2b56edeb4b69133d
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -79,7 +79,7 @@ jobs:
       - name: Preserve project binaries and source-built ConPTY
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: r30-fixed-keycap-observer
+          name: r30-terminal-keycap-observer
           path: local/native-glyph-observer
           if-no-files-found: error
           retention-days: 3
