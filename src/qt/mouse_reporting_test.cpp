@@ -306,13 +306,19 @@ int main(int argc, char** argv) {
         expect_single(wide, "|", true);
         const auto grow = sample(QJsonArray{legacy}, false, false, false, {91,25}, {100,3}, {134,25});
         const auto no_pointer = sample(QJsonArray{legacy}, false, false, false, {91,25}, {100,3}, {134,25}, false);
-        std::cerr << QJsonDocument(QJsonObject{{"legacy_resize_pointer",grow},{"legacy_resize_control",no_pointer}})
-                     .toJson(QJsonDocument::Compact).constData() << '\n';
-        require(grow["child"] == no_pointer["child"] && grow["transport_hex"] == no_pointer["transport_hex"],
-                "drag across legacy coordinate boundary changed input relative to resize alone");
+        // After it consumes '|', the real child asks for its new console grid.
+        // ConPTY queries the host cursor during that API call and consumes the
+        // returned CPR itself. Both samples must account for every input byte.
+        for (const auto& resized : {grow, no_pointer}) {
+            if (resized["child"].toArray() != QJsonArray{QStringLiteral("7c")} ||
+                resized["transport_hex"].toString() != QStringLiteral("7c1b5b31323b3152") ||
+                resized["output_hex"].toString().count(QStringLiteral("1b5b366e")) != 1) {
+                std::cerr << QJsonDocument(resized).toJson(QJsonDocument::Compact).constData() << '\n';
+                throw std::runtime_error("resized legacy grid expected only the delimiter and host cursor reply");
+            }
+        }
         const auto sgr = stage(initial, "\x1b[?1002h\x1b[?1006h");
         const auto edge = sample(QJsonArray{sgr}, false, false, false, {500,200}, {500,200});
-        std::cerr << QJsonDocument(QJsonObject{{"sgr_edge",edge}}).toJson(QJsonDocument::Compact).constData() << '\n';
         expect_single(edge, press + "\x1b[<32;500;200M\x1b[<0;500;200m|", false);
         std::cout << QJsonDocument(QJsonObject{{"drag",result},{"hover",hover},{"legacy_narrow",narrow},
             {"legacy_wide",wide},{"legacy_resize",grow},{"legacy_resize_control",no_pointer},{"sgr_edge",edge}})
