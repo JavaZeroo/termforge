@@ -563,6 +563,12 @@ class TerminalWidget final : public QWidget {
             navigate_find(event->modifiers().testFlag(Qt::ShiftModifier) ? SearchDirection::previous : SearchDirection::next);
             event->accept(); return;
         }
+        if (event->key() == Qt::Key_Equal && event->modifiers() == Qt::ControlModifier && preedit_.isEmpty()) {
+            auto larger = font();
+            larger.setPointSizeF(larger.pointSizeF() + 1.0);
+            setFont(larger);
+            event->accept(); return;
+        }
         if (event->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier) &&
             event->key() == Qt::Key_F) {
             open_find(); event->accept(); return;
