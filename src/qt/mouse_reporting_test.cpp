@@ -16,7 +16,8 @@ int receive(bool native) {
         !SetConsoleMode(output, ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING)) return 2;
     std::ifstream requests("sources.hex");
     std::ofstream capture("received.txt", std::ios::binary);
-    if (!requests || !capture) return 3;
+    std::ofstream grids("grids.txt", std::ios::binary);
+    if (!requests || !capture || !grids) return 3;
     for (std::string source; std::getline(requests, source);) {
         const auto bytes = QByteArray::fromHex(QByteArray::fromStdString(source));
         DWORD n{};
@@ -43,7 +44,11 @@ int receive(bool native) {
             if (i == 255) return 7;
         }
         capture << (native ? row : row.toHex()).toStdString() << std::endl;
-        if (!capture) return 8;
+        CONSOLE_SCREEN_BUFFER_INFO info{};
+        if (!GetConsoleScreenBufferInfo(output, &info)) return 8;
+        grids << info.dwSize.X << 'x' << info.dwSize.Y << '/' << info.srWindow.Right - info.srWindow.Left + 1
+              << 'x' << info.srWindow.Bottom - info.srWindow.Top + 1 << std::endl;
+        if (!capture || !grids) return 8;
     }
     return 0;
 }
@@ -140,11 +145,16 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
     SessionModel model;
     model.enable_transport_capture();
     TerminalWidget::setHistoryScrollbarEnabledForTest(false);
-    TerminalWidget terminal(model);
+    QWidget window;
+    if (!physical) window.resize(1500, 900);
+    TerminalWidget terminal(model, physical ? nullptr : &window);
     resize(terminal, grid.width(), grid.height());
+    if (!physical) window.show();
     terminal.show();
     terminal.setFocus();
     QApplication::processEvents();
+    require(model.screen().width() == grid.width() && model.screen().height() == grid.height(),
+            "initial grid differs from the requested widget area");
     require(model.start(QCoreApplication::applicationFilePath().toStdWString(),
                         native ? L"--native-child" : L"--vt-child", workspace.path().toStdWString(), observe_input),
             "could not start mouse receiver");
@@ -154,6 +164,7 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
                       terminal.content_margin() + (row - 1) * terminal.cell_height() + terminal.cell_height() / 2);
     };
     QJsonArray selections;
+    QJsonObject applied_resize;
     for (qsizetype i = 0; i < phases.size(); ++i) {
         const auto marker = "TF_STAGE_" + std::to_string(i) + "_MOUSE";
         wait(model, [&] { return row_text(model.screen().visible_lines()[2]) == marker &&
@@ -165,10 +176,25 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
         } else {
             QTest::mousePress(&terminal, Qt::LeftButton, Qt::NoModifier, point(7));
             if (drag_resize.isValid()) {
+                const auto before_resize = model.resize_state();
                 resize(terminal, drag_resize.width(), drag_resize.height());
-                QApplication::processEvents();
-                require(model.screen().width() == drag_resize.width() && model.screen().height() == drag_resize.height(),
-                        "grid did not resize between mouse press and move");
+                const auto request = model.resize_state();
+                require(request.requested_revision == before_resize.requested_revision + 1 &&
+                        request.requested_columns == drag_resize.width() && request.requested_rows == drag_resize.height(),
+                        "widget did not request the drag resize");
+                // The fixed backend applies the grid and acknowledges this revision
+                // when its ordered resize record arrives on the output stream.
+                wait(model, [&] {
+                    const auto actual = model.resize_state();
+                    return !actual.pending && actual.transport_revision == request.requested_revision &&
+                           actual.transport_columns == drag_resize.width() && actual.transport_rows == drag_resize.height() &&
+                           model.screen().width() == drag_resize.width() && model.screen().height() == drag_resize.height();
+                }, "native resize record did not commit the requested drag grid");
+                const auto actual = model.resize_state();
+                applied_resize = {{"requested", QJsonArray{request.requested_columns, request.requested_rows}},
+                                  {"transport", QJsonArray{actual.transport_columns, actual.transport_rows}},
+                                  {"parser", QJsonArray{int(model.screen().width()), int(model.screen().height())}},
+                                  {"acknowledged_revision", static_cast<qint64>(actual.transport_revision)}};
             }
             const auto end = point(end_cell.x(), end_cell.y());
             QMouseEvent move(QEvent::MouseMove, end, terminal.mapToGlobal(end), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
@@ -190,9 +216,18 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
     require(capture.open(QIODevice::ReadOnly), "missing mouse capture");
     const auto rows = capture.readAll().trimmed().split('\n');
     require(rows.size() == phases.size(), "incomplete mouse observations");
+    QFile grids(workspace.filePath("grids.txt"));
+    require(grids.open(QIODevice::ReadOnly), "missing child grid observations");
+    const auto child_grids = grids.readAll().trimmed().split('\n');
+    require(child_grids.size() == phases.size(), "incomplete child grids");
+    const QSize final_grid = drag_resize.isValid() ? drag_resize : grid;
+    const auto extent = QByteArray::number(final_grid.width()) + 'x' + QByteArray::number(final_grid.height());
+    for (const auto& child_grid : child_grids)
+        require(child_grid == extent + '/' + extent, "child buffer or window grid differs from the Qt gesture grid");
     QJsonArray observations;
     for (const auto& row : rows) observations.append(QString::fromLatin1(row));
-    return {{"child", observations}, {"selection_after", selections},
+    return {{"child", observations}, {"selection_after", selections}, {"resize", applied_resize},
+            {"child_grid", QString::fromLatin1(child_grids.back())},
             {"transport_hex", QString::fromLatin1(QByteArray::fromStdString(input_bytes().substr(before)).toHex())},
             {"output_hex", QString::fromLatin1(QByteArray::fromStdString(model.transport_capture()).toHex())}, {"clean_exit", true}};
 }
