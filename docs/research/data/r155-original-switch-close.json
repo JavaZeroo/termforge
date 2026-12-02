@@ -1,0 +1,449 @@
+{
+  "schema": "termforge-r155-windterm-native-tab-switch-error-close-v1",
+  "reference": {
+    "version": "WindTerm 2.7.0",
+    "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+    "system": "Windows 11 x64 build 26300",
+    "primary_dpi": 96,
+    "primary_size": [
+      1024,
+      768
+    ],
+    "other_active_dpi": 120,
+    "input": "real SendInput NIHAO and optional Space/Escape, verified owned window and physical input point",
+    "receiver": "one separate Win32 ReadConsoleW process per session, UTF-16LE write+flush with FileShare.ReadWrite",
+    "window_hits": "24x16 primary pixel sampling of system TextInputHost CoreWindow",
+    "encoding": "little-endian UTF-16, no BOM"
+  },
+  "switch_and_return": {
+    "driver_sha256": "046315c7f4b6c3e07806d7dc70371f6f12540b4dd5cfff68b45fa98c6297e7ad",
+    "tab_actions": [
+      {
+        "xy": [
+          302,
+          148
+        ],
+        "target": "A",
+        "box": [
+          254,
+          135,
+          351,
+          161
+        ],
+        "role": "ControlType.TabItem"
+      },
+      {
+        "xy": [
+          408,
+          148
+        ],
+        "target": "B",
+        "box": [
+          359,
+          135,
+          456,
+          161
+        ],
+        "role": "ControlType.TabItem"
+      },
+      {
+        "xy": [
+          302,
+          148
+        ],
+        "target": "A",
+        "box": [
+          254,
+          135,
+          351,
+          161
+        ],
+        "role": "ControlType.TabItem"
+      },
+      {
+        "xy": [
+          408,
+          148
+        ],
+        "target": "B",
+        "box": [
+          359,
+          135,
+          456,
+          161
+        ],
+        "role": "ControlType.TabItem"
+      },
+      {
+        "xy": [
+          302,
+          148
+        ],
+        "target": "A",
+        "box": [
+          254,
+          135,
+          351,
+          161
+        ],
+        "role": "ControlType.TabItem"
+      }
+    ],
+    "steps": [
+      {
+        "phase": "A-baseline",
+        "receiver_A_utf16le": "",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": []
+      },
+      {
+        "phase": "A-composing",
+        "receiver_A_utf16le": "",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": [
+          [
+            362,
+            303,
+            1023,
+            375
+          ]
+        ]
+      },
+      {
+        "phase": "A-hidden-B-active",
+        "receiver_A_utf16le": "6e0069002700680061006f00",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": []
+      },
+      {
+        "phase": "B-composing",
+        "receiver_A_utf16le": "6e0069002700680061006f00",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": [
+          [
+            362,
+            303,
+            1023,
+            375
+          ]
+        ]
+      },
+      {
+        "phase": "B-space",
+        "receiver_A_utf16le": "6e0069002700680061006f00",
+        "receiver_B_utf16le": "604f7d59",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": []
+      },
+      {
+        "phase": "A-return-escape",
+        "receiver_A_utf16le": "6e0069002700680061006f00",
+        "receiver_B_utf16le": "604f7d59",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": []
+      },
+      {
+        "phase": "B-composing-before-error",
+        "receiver_A_utf16le": "6e0069002700680061006f00",
+        "receiver_B_utf16le": "604f7d59",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": [
+          [
+            362,
+            303,
+            1023,
+            375
+          ]
+        ]
+      },
+      {
+        "phase": "B-after-error",
+        "receiver_A_utf16le": "6e0069002700680061006f00",
+        "receiver_B_utf16le": "604f7d59",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": [
+          [
+            362,
+            303,
+            1023,
+            375
+          ]
+        ]
+      },
+      {
+        "phase": "return-after-B-error",
+        "receiver_A_utf16le": "6e0069002700680061006f00",
+        "receiver_B_utf16le": "604f7d59",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": []
+      }
+    ],
+    "cleanup": {
+      "root_exit": 124,
+      "root_forced": true,
+      "root_active_after": 0,
+      "outer_exit": 0,
+      "outer_cleanup_verified": true
+    }
+  },
+  "exit_and_confirmed_direct_close": {
+    "driver_sha256": "c9e3c9736d5c26f2a1721dc4c6064605dd2ac4ef99f6acebb1f141b64bc8a69f",
+    "terminal_executes": "cmd.exe /d /q /c controlled receiver",
+    "receiver_identity": "Each receiver writes its pid. Before input/exit, OpenProcess via System.Diagnostics.Process.Handle binds a live matching session and exact executable path. WaitForExit and ExitCode use the retained handle.",
+    "observed_child_status": [
+      {
+        "phase": "opened-live",
+        "image_sha256": "10A84F4455612AE3DEC2449199474E4483EF2C926571D4F12333D4DE40700022",
+        "target": "A",
+        "alive": true
+      },
+      {
+        "phase": "opened-live",
+        "image_sha256": "10A84F4455612AE3DEC2449199474E4483EF2C926571D4F12333D4DE40700022",
+        "target": "B",
+        "alive": true
+      },
+      {
+        "phase": "nonzero",
+        "code": 23,
+        "target": "B",
+        "alive": false
+      },
+      {
+        "phase": "closed",
+        "code": -1073741510,
+        "target": "A",
+        "alive": false
+      }
+    ],
+    "actions": [
+      {
+        "xy": [
+          404,
+          148
+        ],
+        "target": "B",
+        "box": [
+          351,
+          135,
+          456,
+          161
+        ],
+        "role": "ControlType.TabItem"
+      },
+      {
+        "xy": [
+          302,
+          148
+        ],
+        "target": "A",
+        "box": [
+          254,
+          135,
+          351,
+          161
+        ],
+        "role": "ControlType.TabItem"
+      }
+    ],
+    "close_glyph": {
+      "pattern": [
+        "#.....#",
+        ".#...#.",
+        "..###..",
+        "..###..",
+        "..###..",
+        ".#...#.",
+        "#.....#"
+      ],
+      "box": [
+        254,
+        135,
+        359,
+        161
+      ],
+      "point": [
+        344,
+        148
+      ],
+      "capture": "f1b2774fc28e01a19ce18379dd8211393a94d105a1f949ed025b62bee7cffd98",
+      "kind": "physical close glyph",
+      "target": "A"
+    },
+    "focus_before_confirmation": "否",
+    "confirmation_choices": [
+      "是",
+      "否"
+    ],
+    "confirmed": "是",
+    "steps": [
+      {
+        "phase": "B-baseline",
+        "receiver_A_utf16le": "",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": []
+      },
+      {
+        "phase": "B-composing-before-error",
+        "receiver_A_utf16le": "",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": [
+          [
+            362,
+            303,
+            1023,
+            375
+          ]
+        ]
+      },
+      {
+        "phase": "B-after-confirmed-exit",
+        "receiver_A_utf16le": "",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": [
+          [
+            362,
+            303,
+            1023,
+            375
+          ]
+        ]
+      },
+      {
+        "phase": "return-after-confirmed-exit",
+        "receiver_A_utf16le": "",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": []
+      },
+      {
+        "phase": "A-composing-before-close",
+        "receiver_A_utf16le": "",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": [
+          [
+            362,
+            303,
+            1023,
+            375
+          ]
+        ]
+      },
+      {
+        "phase": "after-A-close-action",
+        "receiver_A_utf16le": "6e006900680061006f00",
+        "receiver_B_utf16le": "",
+        "foreground_is_main": true,
+        "focus_class": "ScintillaEditBase",
+        "terminal_focus": true,
+        "physical_candidate_rects": []
+      }
+    ],
+    "cleanup": {
+      "root_exit": 124,
+      "root_forced": true,
+      "root_active_after": 0,
+      "outer_exit": 0,
+      "outer_cleanup_verified": true
+    }
+  },
+  "retained_other_runs": [
+    {
+      "stage": "four-session fixture preparation",
+      "driver_sha256": "e6af250ca11920f8b661d3d76c5e90f7c8d655b8c1489c09d45ab8a566237099",
+      "result": "A/B/C ready; D did not report ready, stopped before comparison; cause unknown",
+      "cleanup": {
+        "root_exit": 124,
+        "root_forced": true,
+        "root_active_after": 0,
+        "outer_exit": 1,
+        "outer_cleanup_verified": true
+      }
+    },
+    {
+      "stage": "close action accessibility discovery",
+      "driver_sha256": "8d5a98f2ae7dcb78cf8d1532d436b90320d48135e7e13e4e3a6ad71e71dd91f9",
+      "result": "win32 handle confirmed B exit 23, then recorded public close action name; earlier label list had no exact match; no closing click",
+      "actual_child_exit": [
+        23
+      ]
+    },
+    {
+      "stage": "physical tab context menu and public Close View",
+      "driver_sha256": "19f26e6cc65d95b4233df7aed26e03ecbd74b38dcb0f8f563af3e667d1025c13",
+      "result": "Opening the tab context menu already delivered the apostrophe spelling to A. The Close View command opened a confirmation; the first confirmation observer did not locate the nested button set. A remained alive until teardown.",
+      "steps": [
+        {
+          "phase": "A-composing-before-close",
+          "receiver_A_utf16le": "",
+          "receiver_B_utf16le": "",
+          "foreground_is_main": true,
+          "focus_class": "ScintillaEditBase",
+          "terminal_focus": true,
+          "physical_candidate_rects": [
+            [
+              362,
+              303,
+              1023,
+              375
+            ]
+          ]
+        },
+        {
+          "phase": "A-close-menu-open",
+          "receiver_A_utf16le": "6e0069002700680061006f00",
+          "receiver_B_utf16le": "",
+          "foreground_is_main": true,
+          "focus_class": "ScintillaEditBase",
+          "terminal_focus": true,
+          "physical_candidate_rects": []
+        },
+        {
+          "phase": "after-A-close-action",
+          "receiver_A_utf16le": "6e0069002700680061006f00",
+          "receiver_B_utf16le": "",
+          "foreground_is_main": false,
+          "focus_class": "QPushButton",
+          "terminal_focus": false,
+          "physical_candidate_rects": []
+        }
+      ]
+    }
+  ]
+}
