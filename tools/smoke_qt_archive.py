@@ -23,21 +23,21 @@ def win32(dll, name, result, *args):
 
 
 def job_images(job, kernel):
-    # The product, one console host and one shell fit this bounded Job list.
+    # Keep PIDs separate even when both tabs run the same pair of binaries.
     class Members(c.Structure):
         _fields_ = [("assigned", w.DWORD), ("count", w.DWORD), ("pids", c.c_size_t * 32)]
 
     members = Members()
     job.check(job.api.QueryInformationJobObject(job.handle, 3, c.byref(members), c.sizeof(members), None))
     query_image = win32(kernel, "QueryFullProcessImageNameW", w.BOOL, w.HANDLE, w.DWORD, w.LPWSTR, c.POINTER(w.DWORD))
-    paths = set()
+    paths = {}
     for pid in members.pids[:members.count]:
         handle = job.api.OpenProcess(0x1000, False, pid)
         if handle:
             try:
                 name, size = c.create_unicode_buffer(32768), w.DWORD(32768)
                 if query_image(handle, 0, name, c.byref(size)):
-                    paths.add(Path(name.value))
+                    paths[pid] = Path(name.value)
             finally:
                 job.api.CloseHandle(handle)
     return paths
@@ -85,6 +85,86 @@ def entry_window(user, desktop, pid):
     enum = win32(user, "EnumDesktopWindows", w.BOOL, w.HANDLE, callback_type, w.LPARAM)
     enum(desktop.handle, visit, 0)
     return windows[0] if len(windows) == 1 else None
+
+
+def exercise_tabs(user, kernel, job, window, home, cmd, host):
+    post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+    scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
+    wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
+    get_code = win32(kernel, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))
+
+    def enter(command):
+        for key in command.encode("ascii") + b"\r":
+            bits = 1 | (scan(key, 0) << 16)
+            job.check(post(window, 0x100, key, bits))
+            job.check(post(window, 0x101, key, bits | 0xc0000000))
+
+    def click(x, y):
+        point = x | y << 16
+        job.check(post(window, 0x201, 1, point))
+        job.check(post(window, 0x202, 0, point))
+
+    def until(read, message):
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            value = read()
+            if value:
+                return value
+            time.sleep(0.05)
+        raise RuntimeError(message)
+
+    def tab_processes(count):
+        members = job_images(job, kernel)
+        shells = {pid for pid, path in members.items() if path.name.lower() == "cmd.exe" and cmd.samefile(path)}
+        hosts = {pid for pid, path in members.items() if path.name.lower() == "openconsole.exe"
+                 and host.samefile(path) and host.parent.samefile(path.parent)}
+        return (shells, hosts) if len(shells) == len(hosts) == count else None
+
+    def open_shell(pid, stack):
+        handle = job.api.OpenProcess(0x101000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
+        job.check(handle)
+        stack.callback(job.api.CloseHandle, handle)
+        return handle
+
+    def expect_exit(handle, expected):
+        code = w.DWORD()
+        if wait(handle, 6000) != 0:
+            raise RuntimeError(f"cmd did not exit with {expected} within the observation window")
+        job.check(get_code(handle, c.byref(code)))
+        if code.value != expected:
+            raise RuntimeError(f"expected cmd exit {expected}, observed {code.value}")
+
+    with ExitStack() as handles:
+        initial, initial_hosts = until(lambda: tab_processes(1), "initial cmd and bundled host were not found")
+        first = open_shell(next(iter(initial)), handles)
+        enter("MD PRIMARY")
+        enter("CD PRIMARY")
+        enter("MD READY")
+        until((home / "PRIMARY" / "READY").is_dir, "first tab did not enter its private working directory")
+
+        client = w.RECT()
+        bounds = win32(user, "GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+        job.check(bounds(window, c.byref(client)))
+        # The default Qt layout places the + tool button in the top-right corner.
+        click(client.right - 12, 12)
+        shells, hosts = until(lambda: tab_processes(2), "new-tab click did not create a second cmd and host")
+        if not initial < shells or not initial_hosts < hosts:
+            raise RuntimeError("opening a new tab replaced the original cmd or host")
+        second = open_shell(next(iter(shells - initial)), handles)
+        enter("MD SECOND")
+        until((home / "SECOND").is_dir, "second tab did not start in the configured home")
+        enter("EXIT 23")
+        expect_exit(second, 23)
+        if wait(first, 0) != 258:
+            raise RuntimeError("the first cmd exited with the second")
+
+        click(18, 12)  # Label of the original tab, clear of its close button.
+        enter("MD RESUMED")
+        until((home / "PRIMARY" / "RESUMED").is_dir, "original tab did not retain its working directory")
+        enter("EXIT 37")
+        expect_exit(first, 37)
+    return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 23, "first_exit": 37,
+            "first_working_directory_retained": True}
 
 
 def launch(product, home):
@@ -141,12 +221,12 @@ def launch(product, home):
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline and wait(info.process, 0) == 258:
             window = entry_window(user, desktop, info.pid)
-            if window and not missing_files(expected_images, job_images(job, kernel)) and not missing_files(
+            if window and not missing_files(expected_images, job_images(job, kernel).values()) and not missing_files(
                     required, loaded_files(kernel, info.process)):
                 break
             time.sleep(0.05)
         else:
-            images = job_images(job, kernel)
+            images = set(job_images(job, kernel).values())
             modules = loaded_files(kernel, info.process)
             missing_images = sorted(p.name for p in missing_files(expected_images, images))
             missing_modules = sorted(p.name for p in missing_files(required, modules))
@@ -154,12 +234,7 @@ def launch(product, home):
             console = sorted(str(p) for p in images | modules if p.name.casefold() in console_names)
             raise RuntimeError(f"archive startup failed: window={bool(entry_window(user, desktop, info.pid))}, "
                                f"missing images {missing_images}, modules {missing_modules}, observed {console}")
-        post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
-        scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
-        for key in b"EXIT 37\r":
-            lparam = 1 | (scan(key, 0) << 16)
-            job.check(post(window, 0x100, key, lparam))
-            job.check(post(window, 0x101, key, lparam | 0xc0000000))
+        tabs = exercise_tabs(user, kernel, job, window, home, system / "cmd.exe", host)
         if wait(info.process, 6000) != 0:
             raise RuntimeError("default shell did not complete the posted exit command")
         code = w.DWORD()
@@ -168,7 +243,7 @@ def launch(product, home):
         if code.value != 37 or end["active"] or end["terminated"]:
             raise RuntimeError(f"unexpected product exit {code.value} or job state {end}")
         return {"exit_code": code.value, "job_after": end, "modules": sorted(p.name for p in required),
-                "desktop_cleanup": cleanup}
+                "tabs": tabs, "desktop_cleanup": cleanup}
 
 
 def main():
