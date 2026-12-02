@@ -41,6 +41,37 @@ QJsonArray retained_mark_phases(const QJsonObject& record) {
     return result;
 }
 
+void find_retained_mark_suffix(termforge::qt::TerminalWidget& terminal, const termforge::TextDocument& document,
+                               const QJsonObject& reference, bool wrapped) {
+    const auto query = QByteArray::fromHex(reference.value("query_hex").toString().toLatin1());
+    const auto bytes = reference.value("document_byte_range").toArray();
+    require(query.size() == 6 && bytes.size() == 2 && bytes[1].toInt() - bytes[0].toInt() == query.size() &&
+            QByteArray::fromStdString(document.line(5).projection.text).endsWith(query), "invalid Find reference");
+    QTest::keyClick(&terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
+    auto* field = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
+    require(field && terminal.find_visible_for_test(), "retained Find field did not open");
+    field->selectAll();
+    QInputMethodEvent input;
+    input.setCommitString(QString::fromUtf8(query));
+    QApplication::sendEvent(field, &input);
+    require(field->text().toUtf8() == query && QTest::qWaitFor([&] {
+                return terminal.find_search_status_for_test() == termforge::SearchStatus::complete;
+            }, child_reply_timeout_ms), "retained Find query did not complete");
+    QTest::keyClick(field, Qt::Key_Return);
+    const auto match = terminal.find_current_range_for_test();
+    require(terminal.find_match_count_for_test() == 1 && match &&
+            document.index_of(match->begin.line_id) == 5 && match->end.line_id == match->begin.line_id &&
+            match->begin.column == 60 && match->end.column == 64, "Find lost the marked history suffix");
+    terminal.grab();
+    const auto spans = terminal.find_spans_for_test();
+    require(spans.size() == (wrapped ? 2u : 1u) && spans.front().column_begin == 60 &&
+            spans.front().column_end == (wrapped ? 61u : 64u), "Find highlighted the wrong base cell");
+    if (wrapped) require(spans.back().row == spans.front().row + 1 && spans.back().column_begin == 0 &&
+                         spans.back().column_end == 3, "Find missed the continuation or suffix after wrap");
+    QTest::keyClick(field, Qt::Key_Escape);
+    require(!terminal.find_visible_for_test(), "retained Find did not close");
+}
+
 // This test uses the original's row text and mouse output as separate oracles.
 // selectLine() selects a different range from a mouse triple click after reflow.
 int compare_retained_rows(const std::filesystem::path& exe, const std::filesystem::path& directory,
@@ -150,6 +181,8 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
                     "selected Unicode source did not highlight all its displayed rows");
             ++mouse_checks;
         }
+        if (long_marks)
+            find_retained_mark_suffix(terminal, document, record.value("find").toObject(), index == 2);
         QTest::keyClick(&terminal, Qt::Key_End, Qt::ControlModifier | Qt::ShiftModifier);
         const auto live = index == 0 ? "L>" : index == 4 ? "LIVE!" : "LIVE";
         require(std::any_of(screen.visible_lines().begin(), screen.visible_lines().end(), [&](const auto& line) {
@@ -162,6 +195,7 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
     require(read_binary(directory / "replies.hex") == expected_replies, "real child received a different CPR");
     std::cout << "{\"scenario\":\"" << (long_marks ? "retained-marks-history" : "retained-emoji-history")
               << "\",\"phases\":5,\"mouse_checks\":" << mouse_checks
-              << ",\"native_clipboard_checks\":" << clipboard_checks << ",\"cleanup_verified\":true}\n";
+              << ",\"native_clipboard_checks\":" << clipboard_checks << ",\"find_checks\":" << (long_marks ? phases.size() : 0)
+              << ",\"cleanup_verified\":true}\n";
     return 0;
 }

@@ -107,5 +107,58 @@
       "sent_sha256": "93623eef647dbb9441f16a66b1f47249938296f42c10c8d386e0e3d2e19ac309",
       "reply_hex": "1b5b32353b3652"
     }
-  ]
+  ],
+  "find": {
+    "matching_fresh_processes": 2,
+    "per_process_cleanup": {
+      "active": 0,
+      "total": 1,
+      "terminated": 0
+    },
+    "procedure": "Independent repetition of the five peer writes. At each phase open Find, enter U+0301 U+0327 | Z, and press Return. Record activeText's selected source bytes and both screen endpoints. Opening the original Find pane changes the grid height; CPR belongs to this separate trajectory.",
+    "query_hex": "cc81cca77c5a",
+    "document_byte_range": [
+      24865,
+      24871
+    ],
+    "endpoint_xy_by_phase": [
+      [
+        635,
+        54,
+        651,
+        54
+      ],
+      [
+        635,
+        90,
+        651,
+        90
+      ],
+      [
+        635,
+        144,
+        163,
+        162
+      ],
+      [
+        635,
+        90,
+        651,
+        90
+      ],
+      [
+        635,
+        90,
+        651,
+        90
+      ]
+    ],
+    "peer_reply_hex_by_phase": [
+      "1b5b32353b3352",
+      "1b5b32353b3552",
+      "1b5b32333b3552",
+      "1b5b32333b3552",
+      "1b5b32333b3652"
+    ]
+  }
 }
