@@ -61,3 +61,21 @@ Windows Server 2025 上的 `df43690` 再次命中相同的 10 秒期限，58 项
 | 中文与非 BMP 字符的序列化 | 原 PowerShell 管道和新输出均产生同一行 UTF-8 JSON，确认无 BOM，换行为 CRLF。 |
 
 两个停顿均为合成控制，同一次测量保留 10 秒业务期限及 5 秒共享清理预算。此前自然超时在最后一个检查点后的具体停顿仍未定位。[固定夹具与反例](../../research/ime/test_hosted_inventory.py) · [#40](https://github.com/JavaZeroo/termforge/issues/40)
+
+## 2026-12-02 当前 10 秒入口复验
+
+复验以 `6c0036d` 的 `WorkerContract.test_failed_final_progress_cannot_return_complete` 为准，未注入停顿。固定本机串行三次，托管采用保留完整阶段的三份独立作业，其中两份已存在，只补一次只读 inventory。三个托管环境均为 `windows-2025-vs2026 / 20261123.321.1`。第一份作业与 main 的夹具、worker Git blob 完全相同。表中就绪和总时长取自父进程，两个阶段取自夹具自身的毫秒时钟。[固定源码](https://github.com/JavaZeroo/termforge/tree/6c0036d/research/ime)
+
+| Windows 托管作业 | 父进程就绪 / 总时长（秒） | worker 返回 / stdout 写入函数返回（毫秒） | 清理后 stdout |
+| --- | --- | --- | --- |
+| [92a0228 独立只读盘点](https://github.com/JavaZeroo/termforge/actions/runs/46872985707/job/143431764234) | 7.094 / 8.437 | 291 / 1317 | 302 B |
+| [6c0036d main 盘点](https://github.com/JavaZeroo/termforge/actions/runs/46873371016/job/143433116563) | 2.109 / 3.734 | 332 / 1583 | 302 B |
+| [6c0036d 独立复验](https://github.com/JavaZeroo/termforge/actions/runs/46878724366/job/143451757107) | 2.079 / 3.704 | 307 / 1606 | 302 B |
+
+三份均读到预期的业务结果 `failed`，PowerShell 正常退出 0，流已排干，Job 活动进程为 0。本机同一提交、CPython 3.12.16、Windows PowerShell 可执行文件版本 10.0.26100.8972，三次总时长为 0.468、0.344、0.328 秒，均完成相同阶段和回收。main 的 Windows 普通回归中 `ime_inventory` 套件也通过，44.15 秒为整套用时。[main 普通回归](https://github.com/JavaZeroo/termforge/actions/runs/46873370989/job/143433116585)
+
+另一份普通回归的整套任务因图像参考和窗口 Find 用例失败，归档保留了此 IME 单例的完整输出。同一夹具 0.172 秒就绪，总用时 1.547 秒，写入函数在夹具时钟 1360 毫秒处返回，排干 302 B，退出码 0。[该次普通作业](https://github.com/JavaZeroo/termforge/actions/runs/46876667381/job/143444575255) · [含 LastTest.log 的归档](https://github.com/JavaZeroo/termforge/actions/runs/46876667381/artifacts/15601417217)
+
+独立的管道持有控制在正式夹具写入结果后启动一个继承标准流的 PowerShell 后代，随后让原 PowerShell 正常退出。后代仍存活时，父进程在同一 10 秒期限等待 stdout 线程超时，`exit_at_timeout=0`，异常未提供部分 stdout。清理后实读 298 B，Job 活动数由 2 降至 0。前节的“写完但原进程仍在运行”控制则留下 `exit_at_timeout=null` 和 299 B。这两个受控样本验证了观察值能区分两类进程状态。触发重开的实际失败属于截止时原进程仍在运行的一类，旧夹具没有实际报告发出的记录。[重开样本](https://github.com/JavaZeroo/termforge/actions/runs/46869013201/job/143417906826)
+
+以“当前原 10 秒夹具通过”为口径，本批自然复验通过。以“已定位并消除自然超时根因”为口径，仍缺一份在自然超时时记录了新报告阶段的样本。若再次出现该测试自身的 `TimeoutExpired`，应保留作业、最后的报告阶段、`exit_at_timeout`、两个 stdout 计数及 Job 回收结果。[原关单条件](https://github.com/JavaZeroo/termforge/issues/40#issuecomment-6554925793)
