@@ -676,7 +676,9 @@ class TerminalWidget final : public QWidget {
         case Qt::Key_A: case Qt::Key_C: case Qt::Key_E: case Qt::Key_F: case Qt::Key_H:
         case Qt::Key_I: case Qt::Key_J: case Qt::Key_K: case Qt::Key_L: case Qt::Key_Q:
         case Qt::Key_U: case Qt::Key_V: case Qt::Key_X: case Qt::Key_Y: case Qt::Key_Z:
-        case Qt::Key_8: case Qt::Key_9: case Qt::Key_QuoteLeft: return true;
+        case Qt::Key_8: case Qt::Key_9:
+        case Qt::Key_QuoteLeft: case Qt::Key_Minus: case Qt::Key_Equal: case Qt::Key_Backslash:
+        case Qt::Key_Comma: case Qt::Key_Period: case Qt::Key_Slash: return true;
         default: return false;
         }
     }

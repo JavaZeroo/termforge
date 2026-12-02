@@ -348,6 +348,9 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
                                  const QString& filename, bool physical) {
     const auto cases = record.value("cases").toArray(), stages = record.value("stages").toArray();
     const bool default_only = stages.size() == 1;
+    // The US punctuation profile also contains a literal period. A different
+    // delimiter keeps a missing or wrongly routed period attributable to its key.
+    const char fence = record.value("schema").toString() == QStringLiteral("termforge-r30-us-alt-oem-v1") ? '!' : '.';
     require(!cases.isEmpty() && (default_only || stages.size() == 3) &&
             stages.at(0).toObject().value("id").toString() == QStringLiteral("default"), "invalid modified-key reference");
     const QString path = directory + QLatin1Char('/') + filename;
@@ -396,9 +399,8 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
                 QTest::keyClick(query, Qt::Key_Escape);
                 require(terminal.hasFocus() && !terminal.find_visible_for_test(), "Find did not return focus");
             }
-            // A delivered '.' after every action delimits keys with no peer bytes.
-            QTest::keyClicks(&terminal, QStringLiteral("."));
-            expected += QByteArray::fromHex(oracle.at(i).toString().toLatin1()) + '.';
+            QTest::keyClicks(&terminal, QString(QLatin1Char(fence)));
+            expected += QByteArray::fromHex(oracle.at(i).toString().toLatin1()) + fence;
         }
         QTest::keyClicks(&terminal, QStringLiteral("|"));
         expected += '|';
@@ -526,7 +528,10 @@ int main(int argc, char** argv) {
             const auto cases = record.value("cases").toArray();
             QJsonArray runs;
             if (extension.isEmpty()) {
-                require(cases.size() == 36 && record.value("stages").toArray().size() == 1,
+                const auto schema = record.value("schema").toString();
+                require(((schema == "termforge-r30-us-alt-alphanumeric-v1" && cases.size() == 36) ||
+                         (schema == "termforge-r30-us-alt-oem-v1" && cases.size() == 11)) &&
+                        record.value("stages").toArray().size() == 1,
                         "incomplete default Alt profile");
                 runs.append(modified_keys(receiver, workspace.path(), record, QStringLiteral("alt-profile.bin"), physical_keys));
             } else {
