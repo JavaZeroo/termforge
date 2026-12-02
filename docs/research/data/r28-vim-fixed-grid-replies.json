@@ -1,0 +1,68 @@
+{
+  "source": "034f3c7aab6197997213bedb8ab99a703e268396",
+  "tree": "b37ad516a6d1504ea365ea542c1728e231934bcc",
+  "qt_vim_test_sha256": "8dda165cb228a6c1c050c97e3905aa180be69d1c7b4815d7254618cd8d920b1c",
+  "runtime_files_checked": 30,
+  "environment": "Windows 11 Pro 24H2 x64 26100.9711, Qt 6.10.3 offscreen, fixed source ConPTY, Git for Windows 2.46.0 pinned Vim and original MSYS DLL, fixed 80x24; no clipboard or resize.",
+  "groups": [
+    {
+      "concurrent_independent_jobs": 4,
+      "QTEST_KEYEVENT_DELAY": "default",
+      "passed": 96,
+      "input_hex_counts": {
+        "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b31521b5b313b31526954465f43414e4449444154455f545549": 5,
+        "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b3152691b5b313b315254465f43414e4449444154455f545549": 91
+      }
+    },
+    {
+      "concurrent_independent_jobs": 3,
+      "QTEST_KEYEVENT_DELAY": "1",
+      "passed": 6,
+      "input_hex_counts": {
+        "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b31521b5b313b31526954465f43414e4449444154455f545549": 6
+      }
+    },
+    {
+      "concurrent_independent_jobs": 3,
+      "QTEST_KEYEVENT_DELAY": "6",
+      "passed": 6,
+      "input_hex_counts": {
+        "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b31521b5b313b31526954465f43414e4449444154455f545549": 6
+      }
+    },
+    {
+      "concurrent_independent_jobs": 3,
+      "QTEST_KEYEVENT_DELAY": "24",
+      "passed": 6,
+      "input_hex_counts": {
+        "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b31521b5b313b31526954465f43414e4449444154455f545549": 6
+      }
+    },
+    {
+      "concurrent_independent_jobs": 3,
+      "QTEST_KEYEVENT_DELAY": "75",
+      "passed": 6,
+      "input_hex_counts": {
+        "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b31521b5b313b31526954465f43414e4449444154455f545549": 6
+      }
+    }
+  ],
+  "every_local_run": {
+    "saved_hex": "54465f43414e4449444154455f5455490a",
+    "shell_answer": 750,
+    "active": 0,
+    "total": 5,
+    "terminated": 0
+  },
+  "hosted_control": {
+    "url": "https://github.com/JavaZeroo/termforge/actions/runs/46867488758/job/143412617265",
+    "runs": 36,
+    "passed": 36
+  },
+  "initial_failure": {
+    "url": "https://github.com/JavaZeroo/termforge/actions/runs/46863565183/job/143398881131",
+    "error": "unexpected reply during the Vim edit",
+    "observed_mismatched_bytes": null
+  },
+  "scope": "The original fixed-grid failure did not record the mismatched bytes. These runs do not establish its cause or validate the original MSYS resize case."
+}

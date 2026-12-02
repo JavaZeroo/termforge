@@ -85,6 +85,8 @@ class TerminalWidget final : public QWidget {
     TextSelection selection_;
     std::optional<TextPosition> selection_anchor_;
     QPointF selection_press_point_;
+    std::optional<QPoint> last_mouse_cell_;
+    bool reporting_left_ = false;
     std::optional<quint64> double_click_time_;
     QPointF double_click_point_;
     QFrame* find_panel_ = nullptr;
@@ -223,6 +225,8 @@ class TerminalWidget final : public QWidget {
         if (event->type() == QEvent::FocusOut || event->type() == QEvent::Hide) {
             double_click_time_.reset();
             keyboard_.reset();
+            reporting_left_ = false;
+            last_mouse_cell_.reset();
             // Focus transfer ends this widget's preview. A provider may still deliver
             // a final commit to a live tab during the transfer.
             if (!preedit_.isEmpty()) { preedit_.clear(); update(); }
@@ -490,11 +494,51 @@ class TerminalWidget final : public QWidget {
         const int distance = QGuiApplication::styleHints()->mouseDoubleClickDistance();
         return qAbs(delta.x()) <= distance && qAbs(delta.y()) <= distance;
     }
+    // Unmodified left-button reporting uses live grid coordinates. History
+    // browsing, other buttons and modifiers retain their own widget actions.
+    bool report_mouse(QMouseEvent* event) {
+        const auto& mode = model_.mouse_reporting();
+        const bool move = event->type() == QEvent::MouseMove;
+        const bool release = event->type() == QEvent::MouseButtonRelease;
+        const bool left = !move || event->buttons().testFlag(Qt::LeftButton);
+        const bool supported_button = move ? event->buttons() == Qt::NoButton || event->buttons() == Qt::LeftButton
+                                           : event->button() == Qt::LeftButton;
+        if (!mode.sgr || !mode.active() || !model_.running() || !supported_button) return false;
+        if (!reporting_left_ && (event->modifiers() != Qt::NoModifier || !preedit_.isEmpty() ||
+                                 !viewport_.following() || selection_anchor_ || release || (move && left)))
+            return false;
+        const auto position = event->position();
+        const auto& screen = model_.screen();
+        QPoint cell(1 + qFloor((position.x() - margin) / cell_width_),
+                    1 + qFloor((position.y() - margin) / cell_height_));
+        if (cell.x() < 1 || cell.x() > screen.width() || cell.y() < 1 || cell.y() > screen.height()) {
+            if (!reporting_left_) return false;
+            cell.setX(std::clamp(cell.x(), 1, static_cast<int>(screen.width())));
+            cell.setY(std::clamp(cell.y(), 1, static_cast<int>(screen.height())));
+        }
+        if (!move && !release) {
+            setFocus(Qt::MouseFocusReason);
+            stop_selection_autoscroll();
+            selection_anchor_.reset();
+            selecting_ = false;
+            double_click_time_.reset();
+            reporting_left_ = true;
+        }
+        if (!move || last_mouse_cell_ != cell) {
+            const auto bytes = mode.encode(left ? 0 : 3, cell.x(), cell.y(), release, move);
+            if (!bytes.empty()) model_.send(bytes);
+        }
+        last_mouse_cell_ = cell;
+        if (release) reporting_left_ = false;
+        event->accept();
+        return true;
+    }
     void mouseDoubleClickEvent(QMouseEvent* event) override {
         // Qt substitutes this event for the second press.
         mousePressEvent(event);
     }
     void mousePressEvent(QMouseEvent* event) override {
+        if (report_mouse(event)) return;
         const auto double_click = double_click_time_;
         double_click_time_.reset();
         if (event->button() != Qt::LeftButton || event->modifiers() != Qt::NoModifier || !preedit_.isEmpty()) {
@@ -529,6 +573,7 @@ class TerminalWidget final : public QWidget {
         event->setAccepted(selection_anchor_.has_value());
     }
     void mouseMoveEvent(QMouseEvent* event) override {
+        if (report_mouse(event)) return;
         if (double_click_time_ && !within_double_click_distance(event->position()))
             double_click_time_.reset();
         if (!selection_anchor_ || !event->buttons().testFlag(Qt::LeftButton)) {
@@ -539,6 +584,7 @@ class TerminalWidget final : public QWidget {
         event->accept();
     }
     void mouseReleaseEvent(QMouseEvent* event) override {
+        if (report_mouse(event)) return;
         if (event->button() != Qt::LeftButton || !selection_anchor_) {
             QWidget::mouseReleaseEvent(event); return;
         }
@@ -1146,6 +1192,13 @@ public:
         if (paste_read_thread_.joinable()) paste_read_thread_.join();
     }
     void refresh_session() {
+        const auto& mouse = model_.mouse_reporting();
+        const bool hover = mouse.sgr && mouse.any_motion;
+        if (hasMouseTracking() != hover) setMouseTracking(hover);
+        if (!mouse.sgr || !mouse.active() || !model_.running()) {
+            last_mouse_cell_.reset();
+            reporting_left_ = false;
+        }
         if (!model_.running()) {
             keyboard_.reset();
             stop_selection_autoscroll();

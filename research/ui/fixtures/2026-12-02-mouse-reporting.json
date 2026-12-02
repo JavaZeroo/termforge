@@ -1,0 +1,117 @@
+{
+  "reference": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "matching_fresh_sessions": 2,
+  "peer": "loopback Telnet",
+  "columns": 91,
+  "rows": 25,
+  "origin": "Qt viewport mouse events on an owned non-input desktop",
+  "gesture": {
+    "button": "left",
+    "row": 3,
+    "press_column": 7,
+    "move_column": 10,
+    "release_column": 10,
+    "cursor_row": 12,
+    "cursor_column": 1,
+    "delimiter_hex": "7c"
+  },
+  "stages": [
+    {
+      "name": "default",
+      "sent_hex": "1b5b333b314854465f53544147455f305f4d4f5553451b5b31323b3148",
+      "received_hex": "7c"
+    },
+    {
+      "name": "vt200",
+      "sent_hex": "1b5b3f31303030681b5b333b314854465f53544147455f315f4d4f5553451b5b31323b3148",
+      "received_hex": "1b5b4d2027231b5b4d232a237c"
+    },
+    {
+      "name": "vt200-sgr",
+      "sent_hex": "1b5b3f31303036681b5b333b314854465f53544147455f325f4d4f5553451b5b31323b3148",
+      "received_hex": "1b5b3c303b373b334d1b5b3c333b31303b336d7c"
+    },
+    {
+      "name": "button-sgr",
+      "sent_hex": "1b5b3f313030306c1b5b3f31303032681b5b333b314854465f53544147455f335f4d4f5553451b5b31323b3148",
+      "received_hex": "1b5b3c303b373b334d1b5b3c33323b31303b336d1b5b3c333b31303b336d7c"
+    },
+    {
+      "name": "any-sgr",
+      "sent_hex": "1b5b3f313030326c1b5b3f31303033681b5b333b314854465f53544147455f345f4d4f5553451b5b31323b3148",
+      "received_hex": "1b5b3c303b373b334d1b5b3c33323b31303b336d1b5b3c333b31303b336d7c"
+    },
+    {
+      "name": "tracking-off",
+      "sent_hex": "1b5b3f313030336c1b5b333b314854465f53544147455f355f4d4f5553451b5b31323b3148",
+      "received_hex": "7c"
+    },
+    {
+      "name": "all-off",
+      "sent_hex": "1b5b3f313030366c1b5b333b314854465f53544147455f365f4d4f5553451b5b31323b3148",
+      "received_hex": "7c"
+    }
+  ],
+  "native_sgr_drag": {
+    "reference_job": "https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532",
+    "matching_fresh_sessions": 2,
+    "columns": 63,
+    "rows": 20,
+    "gesture": "same row 3 and columns 7 to 10; actual foreground Win32 pointer move and SendInput button transitions",
+    "left_down_before_press_after_press_after_move_after_release": [
+      false,
+      true,
+      true,
+      false
+    ],
+    "enabled_modes": [
+      1002,
+      1006
+    ],
+    "peer_with_before_and_after_delimiters_hex": "7c1b5b3c303b373b334d1b5b3c33323b31303b336d1b5b3c333b31303b336d7c",
+    "active_processes_after_each": 0
+  },
+  "hover_after_release": {
+    "matching_fresh_sessions": 2,
+    "columns": 91,
+    "rows": 25,
+    "row": 3,
+    "release_column": 10,
+    "hover_column": 13,
+    "unchanged_stages": [
+      0,
+      1,
+      2,
+      3,
+      5,
+      6
+    ],
+    "any_sgr_with_hover_hex": "1b5b3c303b373b334d1b5b3c33323b31303b336d1b5b3c333b31303b336d1b5b3c33353b31333b336d7c"
+  },
+  "wide_legacy": {
+    "columns": 134,
+    "rows": 25,
+    "press_column": 96,
+    "release_column": 100,
+    "row": 3,
+    "mode": 1000,
+    "received_hex": "1b5b4d2080231b5b4d2384237c",
+    "transport_control": {
+      "configuration": "Microsoft.Windows.Console.ConPTY 1.25.260930003 official x64; VT child ReadConsoleW",
+      "conpty_sha256": "feeef341d891643c62d30b6b07800bc70f0bc148f44cb8c3bee84aa557ae805a",
+      "openconsole_sha256": "3d66b23d0a71bb8eed2b77edc8b9df9bf54ce6c8fb74c863a30e760997f80586",
+      "input_and_units": [
+        [
+          "1b5b4d2084237c",
+          "001b 005b 004d 0020 fffd 0023 007c"
+        ],
+        [
+          "1b5b4d20c284237c",
+          "001b 005b 004d 0020 0084 0023 007c"
+        ]
+      ]
+    }
+  }
+}

@@ -80,9 +80,37 @@ static void bracketed_paste_mode() {
     }
 }
 
+static void mouse_reporting_modes() {
+    for (const auto mode : {ParseMode::strict, ParseMode::recovery}) {
+        Parser p(5, 20, 10, mode);
+        const auto& mouse = p.mouse_reporting();
+        check(!mouse.active() && !mouse.sgr, "default mouse mode differs");
+        p.feed("\x1b[?1003;100");
+        check(!mouse.active(), "partial combined mouse mode was applied");
+        p.feed("6h");
+        check(mouse.any_motion && mouse.sgr, "native mouse subscription did not enable both modes");
+        check(mouse.encode(3, 7, 3, false, true) == "\x1b[<35;7;3M", "hover report differs");
+        p.feed("\x1b[?1003l\x1b[?1002h");
+        check(mouse.encode(3, 7, 3, false, true).empty(), "button tracking reported hover");
+        check(mouse.encode(0, 10, 3, false, true) == "\x1b[<32;10;3M", "pressed drag differs");
+        check(mouse.encode(0, 10, 3, true, false) == "\x1b[<0;10;3m", "left release differs");
+        p.feed("\x1b[?1002l\x1b[?1000h");
+        check(mouse.encode(0, 10, 3, false, true).empty(), "press/release tracking reported motion");
+        p.feed("\x1b[?1006l");
+        check(mouse.encode(0, 7, 3, false, false).empty(), "tracking alone produced a legacy press");
+        check(mouse.encode(0, 100, 3, true, false).empty(), "SGR-off release reached the input stream");
+        p.feed("\x1b[?1006h\x1b" "c");
+        check(!mouse.active() && !mouse.sgr, "RIS retained mouse mode");
+        p.finish();
+    }
+    Parser p(5, 20, 10, ParseMode::recovery);
+    p.feed("\x1b[?1003;9999h");
+    check(!p.mouse_reporting().active(), "rejected mixed mode partially enabled mouse input");
+}
+
 static void unsupported_sequences_still_fail_loudly() {
     check_rejected("\x1b[?2004;1h", "combined private modes must remain unsupported");
-    check_rejected("\x1b[?1000h", "mouse reporting must remain unsupported");
+    check_rejected("\x1b[?1003;9999h", "unknown mixed mouse modes must remain unsupported");
     // CSI t beyond the iconify/move commands are queries; an unanswered query
     // must stay a loud failure so it cannot look like a satisfied request.
     check_rejected("\x1b[4t", "window pixel-size query must remain unsupported");
@@ -237,6 +265,7 @@ int main() {
         window_commands_are_ignored_but_queries_are_not();
         device_attributes_claim_only_vt102();
         bracketed_paste_mode();
+        mouse_reporting_modes();
         unsupported_sequences_still_fail_loudly();
         const auto interrupted_cases = interrupted_private_modes_across_chunks();
         const auto find_cases = alternate_find_epoch_across_chunks();
