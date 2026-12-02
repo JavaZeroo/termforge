@@ -133,6 +133,24 @@ diff --git a/src/host/PtySignalInputThread.hpp b/src/host/PtySignalInputThread.h
 +        void _DoResizeWindow(const ResizeWindowData& data, const std::array<uint8_t, 16>* token = nullptr);
 @@ -80,0 +89 @@
 +        std::optional<std::array<uint8_t, 16>> _earlyResizeToken;
+diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
+--- a/src/host/_stream.cpp
++++ b/src/host/_stream.cpp
+@@ -418,0 +419,11 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
++            if (injection.type == InjectionType::FocusQuerySet || injection.type == InjectionType::FocusQueryReset)
++            {
++                // The leading CSI can already have left this writer in an earlier call.
++                // Cancel it at the final byte so the host cannot answer the query too.
++                write(offset, injection.offset - 1);
++                writer.WriteUTF8("\x18");
++                gci.GetActiveInputBuffer()->WriteString(injection.type == InjectionType::FocusQuerySet ?
++                    L"\x1b[?1004;1$y" : L"\x1b[?1004;2$y");
++                offset = injection.offset;
++                continue;
++            }
+@@ -427 +438 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
+-            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size(), "you need to update the mapping array");
++            static_assert(static_cast<size_t>(InjectionType::FocusQuerySet) == mapping.size(), "you need to update the mapping array");
 diff --git a/src/host/screenInfo.cpp b/src/host/screenInfo.cpp
 --- a/src/host/screenInfo.cpp
 +++ b/src/host/screenInfo.cpp
@@ -204,7 +222,7 @@ diff --git a/src/host/screenInfo.hpp b/src/host/screenInfo.hpp
 diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adaptDispatch.cpp
 --- a/src/terminal/adapter/adaptDispatch.cpp
 +++ b/src/terminal/adapter/adaptDispatch.cpp
-@@ -190,0 +191,7 @@
+@@ -190,0 +191,7 @@ void AdaptDispatch::_WriteToBuffer(const std::wstring_view string)
 +                // Keep end-of-row provenance for resize even when CUP cancels
 +                // the pending cursor motion. A real line feed can still clear
 +                // the wrap; disabling DECAWM never creates it.
@@ -212,18 +230,18 @@ diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adapt
 +                {
 +                    textBuffer.GetMutableRowByOffset(cursorPosition.y).SetWrapForced(true);
 +                }
-@@ -1744,0 +1752 @@
+@@ -1744,0 +1752 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
 +        _primaryCursorAfterAltReset.reset();
-@@ -1748,0 +1757,5 @@
+@@ -1748,0 +1757,5 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
 +        // A new alternate page starts at its own home. Resize maps read this
 +        // native cursor even if no character has yet been written to the page.
 +        const auto alternate = _pages.ActivePage();
 +        alternate.Cursor().ResetDelayEOLWrap();
 +        alternate.Cursor().SetPosition({ 0, alternate.Top() });
-@@ -1750 +1763 @@
+@@ -1750 +1763 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
 -    else
 +    else if (_usingAltBuffer)
-@@ -1755,0 +1769,12 @@
+@@ -1755,0 +1769,12 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
 +    else if (_primaryCursorAfterAltReset)
 +    {
 +        // RIS switches buffers and clears the saved attributes. Only the
@@ -236,15 +254,22 @@ diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adapt
 +        page.Cursor().ResetDelayEOLWrap();
 +        page.Cursor().SetPosition(page.Buffer().ClampPositionWithinLine(position));
 +    }
-@@ -3025 +3050 @@
+@@ -2018,0 +2044,6 @@ void AdaptDispatch::RequestMode(const DispatchTypes::ModeParams param)
++        if (_api.IsConPTY())
++        {
++            _api.GetStateMachine().InjectSequence(state == DispatchTypes::DECRPM_Enabled ?
++                InjectionType::FocusQuerySet : InjectionType::FocusQueryReset);
++            return;
++        }
+@@ -3025 +3056 @@ void AdaptDispatch::HardReset(bool erase)
 -    // If in the alt buffer, switch back to main before doing anything else.
 +    _primaryCursorAfterAltReset.reset();
-@@ -3029,0 +3055,4 @@
+@@ -3029,0 +3061,4 @@ void AdaptDispatch::HardReset(bool erase)
 +        const auto page = _pages.ActivePage();
 +        auto position = page.Cursor().GetPosition();
 +        position.y -= page.Top();
 +        _primaryCursorAfterAltReset = position;
-@@ -3050 +3079,3 @@
+@@ -3050 +3085,3 @@ void AdaptDispatch::HardReset(bool erase)
 -    if (erase)
 +    // Leaving the alternate has already discarded its native page. Keep the
 +    // restored primary cells while resetting its modes and cursor below.
@@ -275,6 +300,12 @@ diff --git a/src/terminal/adapter/adaptDispatch.hpp b/src/terminal/adapter/adapt
 +
 @@ -327,0 +348 @@
 +        std::optional<til::point> _primaryCursorAfterAltReset;
+diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMachine.hpp
+--- a/src/terminal/parser/stateMachine.hpp
++++ b/src/terminal/parser/stateMachine.hpp
+@@ -47,0 +48,2 @@ namespace Microsoft::Console::VirtualTerminal
++        FocusQuerySet,
++        FocusQueryReset,
 diff --git a/src/winconpty/dll/winconpty.def b/src/winconpty/dll/winconpty.def
 --- a/src/winconpty/dll/winconpty.def
 +++ b/src/winconpty/dll/winconpty.def
@@ -300,64 +331,3 @@ diff --git a/src/winconpty/winconpty.cpp b/src/winconpty/winconpty.cpp
 +        ? S_OK : HRESULT_FROM_WIN32(GetLastError());
 +}
 +
-diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
-index 235ba52..a4ceaf2 100644
---- a/src/host/_stream.cpp
-+++ b/src/host/_stream.cpp
-@@ -416,6 +416,17 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
-         // parser tells us the positions of any such relevant VT sequences.
-         for (const auto& injection : injections)
-         {
-+            if (injection.type == InjectionType::FocusQuerySet || injection.type == InjectionType::FocusQueryReset)
-+            {
-+                // The leading CSI can already have left this writer in an earlier call.
-+                // Cancel it at the final byte so the host cannot answer the query too.
-+                write(offset, injection.offset - 1);
-+                writer.WriteUTF8("\x18");
-+                gci.GetActiveInputBuffer()->WriteString(injection.type == InjectionType::FocusQuerySet ?
-+                    L"\x1b[?1004;1$y" : L"\x1b[?1004;2$y");
-+                offset = injection.offset;
-+                continue;
-+            }
-             write(offset, injection.offset);
-             offset = injection.offset;
- 
-@@ -424,7 +435,7 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
-                 { "\x1b[?1004h" }, // DECSET_FOCUS: Focus Event Mode
-                 { "\x1b[?9001h" }, // Win32 Input Mode
-             } };
--            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size(), "you need to update the mapping array");
-+            static_assert(static_cast<size_t>(InjectionType::FocusQuerySet) == mapping.size(), "you need to update the mapping array");
- 
-             writer.WriteUTF8(mapping[static_cast<size_t>(injection.type)]);
-         }
-diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adaptDispatch.cpp
-index 13aa74c..40f9b7a 100644
---- a/src/terminal/adapter/adaptDispatch.cpp
-+++ b/src/terminal/adapter/adaptDispatch.cpp
-@@ -2016,6 +2016,12 @@ void AdaptDispatch::RequestMode(const DispatchTypes::ModeParams param)
-         break;
-     case DispatchTypes::ModeParams::FOCUS_EVENT_MODE:
-         state = mapTemp(_terminalInput.GetInputMode(TerminalInput::Mode::FocusEvent));
-+        if (_api.IsConPTY())
-+        {
-+            _api.GetStateMachine().InjectSequence(state == DispatchTypes::DECRPM_Enabled ?
-+                InjectionType::FocusQuerySet : InjectionType::FocusQueryReset);
-+            return;
-+        }
-         break;
-     case DispatchTypes::ModeParams::ALTERNATE_SCROLL:
-         state = mapTemp(_terminalInput.GetInputMode(TerminalInput::Mode::AlternateScroll));
-diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMachine.hpp
-index 42756ab..7de158e 100644
---- a/src/terminal/parser/stateMachine.hpp
-+++ b/src/terminal/parser/stateMachine.hpp
-@@ -45,6 +45,8 @@ namespace Microsoft::Console::VirtualTerminal
-         RIS, // All of the below
-         DECSET_FOCUS, // CSI ? 1004 h
-         W32IM, // CSI ? 9001 h
-+        FocusQuerySet,
-+        FocusQueryReset,
- 
-         Count,
-     };
