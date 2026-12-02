@@ -19,4 +19,4 @@ WindTerm 2.7.0 的已有两轮 96 DPI 原生采样显示，组合期间 Ctrl+= �
 
 修订配置逐一核对 30 个 EXE、DLL 和字体。相对修改前构建，观察器、独立接收端以及从相同固定源码重编的 ConPTY DLL 与 OpenConsole 有四个不同二进制哈希。额外的两次混配尝试只更换 Qt 观察器，第一次缺少后端清单，第二次将完整原包后端拷入，均在子进程就绪前结束；编译期固定的 DLL/host 哈希会拒绝其它配对。两次的监督回收均已验证。[完整包与混配结果](data/r155-qt-zoom-fix.json) · [后端校验](../../experiments/conpty/backend.hpp)
 
-本次覆盖普通状态放大和组合中按同一快捷键。原版在保持组合且字号实际改变时的候选位置、独立 144 DPI 及最终包完整显示验收仍由 [#155](https://github.com/JavaZeroo/termforge/issues/155) 和 [#35](https://github.com/JavaZeroo/termforge/issues/35) 承接。
+本次覆盖普通状态放大和组合中按同一快捷键。原版在保持组合且字号实际改变时的候选位置见[菜单放大对照](r155-original-menu-zoom.md)。独立 144 DPI 及最终包完整显示验收仍由 [#155](https://github.com/JavaZeroo/termforge/issues/155) 和 [#35](https://github.com/JavaZeroo/termforge/issues/35) 承接。
