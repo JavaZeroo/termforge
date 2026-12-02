@@ -45,7 +45,7 @@ python -m tools.stage_qt_product stage `
 python -m tools.stage_qt_product verify --staging local/qt-product-staging
 ```
 
-staging 核对固定 Qt SDK、ConPTY、CRT、字体、逐文件哈希及许可证据，按清单排除测试夹具和系统 DLL 副本。对应源码与替换条件审查、干净机器运行和 R2 最终包验收仍须完成。 [文件清单](../../packaging/qt-product/manifest.json) · [Qt 部署与许可](../../third_party/qt/README.md#产品-staging-与部署边界)
+解压后可离线打开根目录的 `FEATURES.md` 查阅当前 Qt 功能及已知差异。它取自工程候选源码提交的能力矩阵，仓库内的文档链接固定到该提交，历史证据保留原出处。staging 同时核对固定 Qt SDK、ConPTY、CRT、字体、说明文档、逐文件哈希及许可证据。对应源码与替换条件审查、干净机器运行和 R2 最终包验收仍须完成。[能力矩阵](../../docs/FEATURES.md) · [文件清单](../../packaging/qt-product/manifest.json) · [Qt 部署与许可](../../third_party/qt/README.md#产品-staging-与部署边界)
 
 ## 独立验证面
 

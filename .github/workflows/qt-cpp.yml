@@ -97,6 +97,7 @@ jobs:
           path: |
             local/qt-product-staging.json
             local/qt-product-staging/product-manifest.json
+            local/qt-product-staging/FEATURES.md
             local/qt-product-staging/licenses/qt/components.json
             local/qt-product-staging/QT-THIRD-PARTY-NOTICES.txt
             local/qt-product-staging/THIRD-PARTY-NOTICES.txt

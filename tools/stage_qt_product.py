@@ -19,9 +19,10 @@ import stat
 import struct
 import subprocess
 import tempfile
+from urllib.parse import unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = "termforge-qt-product-manifest-v1"
+SCHEMA = "termforge-qt-product-manifest-v2"
 OPERATION_SCHEMA = "termforge-qt-product-operation-v1"
 CONTRACT_PATH = "packaging/qt-product/manifest.json"
 PREPARATION_SCHEMA = "termforge-qt-build-preparation-v1"
@@ -32,6 +33,9 @@ QT_NOTICES_PATH = "QT-THIRD-PARTY-NOTICES.txt"
 QT_INVENTORY_STAGED = "licenses/qt/components.json"
 QT_LICENSE_DIR = "licenses/qt"
 MANIFEST_PATH = "product-manifest.json"
+FEATURES_SOURCE = "docs/FEATURES.md"
+FEATURES_PATH = "FEATURES.md"
+PROJECT_BLOB = "https://github.com/JavaZeroo/termforge/blob/"
 MAX_DETAIL = 8
 
 if __package__:
@@ -111,16 +115,17 @@ def pe_identity(data: bytes, executable: bool) -> dict:
     return {"machine": "AMD64", "kind": "executable" if executable else "dll"}
 
 
+def git_bytes(root: Path, *arguments: str) -> bytes:
+    try:
+        return subprocess.run(["git", "-C", str(root), *arguments], check=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise StagingError("source_identity") from None
+
+
 def source_identity(root: Path, allow_dirty: bool) -> dict:
     def git(*arguments: str) -> str:
-        try:
-            result = subprocess.run(["git", "-C", str(root), *arguments], check=False,
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
-        except (OSError, subprocess.TimeoutExpired):
-            raise StagingError("source_identity") from None
-        if result.returncode:
-            raise StagingError("source_identity")
-        return result.stdout.decode("utf-8", "replace").strip()
+        return git_bytes(root, *arguments).decode("utf-8", "replace").strip()
 
     commit = git("rev-parse", "HEAD")
     tree = git("rev-parse", "HEAD^{tree}")
@@ -257,6 +262,8 @@ def load_contract(root: Path) -> dict:
         raise StagingError("staging_contract_schema")
     if contract.get("entry_executable") != ENTRY:
         raise StagingError("staging_contract_entry")
+    if contract.get("capabilities_document") != {"source": FEATURES_SOURCE, "bundled_path": FEATURES_PATH}:
+        raise StagingError("staging_contract_capabilities")
     for key in ("qt_deployed", "os_provided", "license_evidence", "claims"):
         if key not in contract:
             raise StagingError("staging_contract_schema")
@@ -449,6 +456,7 @@ def expected_files(root: Path, dependencies: Path, contract: dict, bin_dir: Path
 
     add(NOTICES_PATH, root / CONTRACT_PATH, "termforge", "documentation", False)
     add(QT_NOTICES_PATH, root / CONTRACT_PATH, "qt", "documentation", False)
+    add(FEATURES_PATH, root / FEATURES_SOURCE, "termforge", "documentation", False)
     return expected
 
 
@@ -586,22 +594,45 @@ def notices_text(contract: dict, source: dict, summary: dict, observed_os: list[
     return "\n".join(lines).encode("utf-8")
 
 
+def capability_header(commit: str) -> bytes:
+    canonical = f"{PROJECT_BLOB}{commit}/{FEATURES_SOURCE}"
+    return ("> **Windows x64 工程候选** · 自主 C++ 核心、Qt Widgets、随包固定微软 ConPTY。"
+            "R2 最终开发包仍待验收。下文按构建配置列出当前能力与差异，Win32／Alpha 项记录历史结果。\n"
+            f"> 本文可离线阅读。[源码提交 {commit}]({canonical})。\n\n").encode("utf-8")
+
+
+def capability_snapshot(root: Path, commit: str) -> bytes:
+    try:
+        original = git_bytes(root, "cat-file", "blob", f"{commit}:{FEATURES_SOURCE}").decode("utf-8")
+    except (StagingError, UnicodeDecodeError) as error:
+        raise StagingError("capabilities_source") from error
+    paths = set(git_bytes(root, "ls-tree", "-r", "-t", "-z", "--name-only", commit).split(b"\0"))
+    base = f"{PROJECT_BLOB}{commit}/"
+    canonical = base + FEATURES_SOURCE
+
+    def pin_link(match: re.Match) -> str:
+        target = match.group(1)
+        if target.startswith("#"):
+            return match.group()
+        if target.startswith(PROJECT_BLOB + "main/"):
+            target = base + target.removeprefix(PROJECT_BLOB + "main/")
+        elif urlsplit(target).scheme or target.startswith("//"):
+            return match.group()
+        else:
+            target = urljoin(canonical, target)
+        path = unquote(urlsplit(target).path)
+        prefix = urlsplit(base).path
+        if not path.startswith(prefix) or path.removeprefix(prefix).rstrip("/").encode() not in paths:
+            raise StagingError(f"capabilities_link:{match.group(1)}")
+        return f"]({target})"
+
+    body = re.sub(r"\]\(([^()\s]+)\)", pin_link, original)
+    return capability_header(commit) + body.encode("utf-8")
+
+
 def product_manifest(root: Path, contract: dict, source: dict, build: dict, summary: dict,
-                     expected: dict, observed_os: list[dict], tool_sha256: str,
+                     files: dict, observed_os: list[dict], tool_sha256: str,
                      contract_sha256: str, inventory: dict, inventory_sha256: str) -> dict:
-    files = {}
-    for path, spec in sorted(expected.items()):
-        if path in (MANIFEST_PATH, NOTICES_PATH, QT_NOTICES_PATH):
-            continue
-        data = spec["source"].read_bytes()
-        files[path] = {"bytes": len(data), "sha256": sha256_bytes(data),
-                       "component": spec["component"], "role": spec["role"]}
-    notices = notices_text(contract, source, summary, observed_os, inventory)
-    files[NOTICES_PATH] = {"bytes": len(notices), "sha256": sha256_bytes(notices),
-                           "component": "termforge", "role": "documentation"}
-    qt_notices = qt_component_notices(inventory)
-    files[QT_NOTICES_PATH] = {"bytes": len(qt_notices), "sha256": sha256_bytes(qt_notices),
-                              "component": "qt", "role": "documentation"}
 
     def manifest_sha(relative: str) -> str:
         return sha256_path(root / relative)
@@ -626,6 +657,7 @@ def product_manifest(root: Path, contract: dict, source: dict, build: dict, summ
             "r2_acceptance": False,
         },
         "source": source,
+        "capabilities_document": contract["capabilities_document"],
         "build": build,
         "dependencies": {
             "preparation_schema": PREPARATION_SCHEMA,
@@ -671,9 +703,9 @@ def product_manifest(root: Path, contract: dict, source: dict, build: dict, summ
             "font": {
                 "manifest": "assets/fonts/manifest.json",
                 "manifest_sha256": manifest_sha("assets/fonts/manifest.json"),
-                "files": {name: {"sha256": spec["pinned_sha256"]}
-                          for name, spec in sorted(expected.items())
-                          if spec["component"] == "font" and spec["pinned_sha256"]},
+                "files": {name: {"sha256": identity["sha256"]}
+                          for name, identity in files.items()
+                          if identity["component"] == "font" and identity["role"] != "documentation"},
             },
         },
         "os_provided": observed_os,
@@ -728,11 +760,16 @@ def product_manifest(root: Path, contract: dict, source: dict, build: dict, summ
 def verify_staging(staging: Path) -> dict:
     manifest_path = staging / MANIFEST_PATH
     manifest = read_json(manifest_path)
-    if manifest.get("schema") != SCHEMA or manifest.get("status") != "engineering_candidate":
+    if (manifest.get("schema") not in (SCHEMA, "termforge-qt-product-manifest-v1") or
+            manifest.get("status") != "engineering_candidate"):
         raise StagingError("manifest_schema")
     files = manifest.get("files")
     if not isinstance(files, dict) or not files:
         raise StagingError("manifest_files")
+    if manifest["schema"] == SCHEMA:
+        doc = manifest.get("capabilities_document")
+        if doc != {"source": FEATURES_SOURCE, "bundled_path": FEATURES_PATH} or FEATURES_PATH not in files:
+            raise StagingError("manifest_capabilities")
     actual = set(relative_files(staging))
     declared = set(files) | {MANIFEST_PATH}
     if actual != declared:
@@ -745,6 +782,11 @@ def verify_staging(staging: Path) -> dict:
         data = (staging / path).read_bytes()
         if len(data) != identity.get("bytes") or sha256_bytes(data) != identity.get("sha256"):
             raise StagingError(f"file_identity:{path}")
+        if path == FEATURES_PATH and manifest["schema"] == SCHEMA:
+            commit = manifest.get("source", {}).get("commit")
+            if (not isinstance(commit, str) or not re.fullmatch("[0-9a-f]{40}", commit) or
+                    f"]({PROJECT_BLOB}{commit}/{FEATURES_SOURCE})".encode() not in data.partition(b"\n\n")[0]):
+                raise StagingError("capabilities_source_mismatch")
     entry = manifest.get("identity", {}).get("entry_executable")
     if entry not in files:
         raise StagingError("entry_set")
@@ -791,16 +833,18 @@ def stage(source_root: Path, bin_dir: Path, dependencies: Path, dependency_summa
     observed_os = verify_build(bin_dir, expected, contract, system)
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    notices = notices_text(contract, source, summary, observed_os, inventory)
-    qt_notices = qt_component_notices(inventory)
+    generated = {
+        FEATURES_PATH: capability_snapshot(source_root, source["commit"]),
+        NOTICES_PATH: notices_text(contract, source, summary, observed_os, inventory),
+        QT_NOTICES_PATH: qt_component_notices(inventory),
+    }
     with tempfile.TemporaryDirectory(prefix="qt-product-", dir=out.parent) as temporary:
         staging = Path(temporary) / "product"
         staging.mkdir()
+        files = {}
         for path, spec in sorted(expected.items()):
-            if path == NOTICES_PATH:
-                data = notices
-            elif path == QT_NOTICES_PATH:
-                data = qt_notices
+            if path in generated:
+                data = generated[path]
             else:
                 data = spec["source"].read_bytes()
                 if spec["pinned_sha256"] is not None and sha256_bytes(data) != spec["pinned_sha256"]:
@@ -808,7 +852,9 @@ def stage(source_root: Path, bin_dir: Path, dependencies: Path, dependency_summa
             target = staging / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-        manifest = product_manifest(source_root, contract, source, build, summary, expected,
+            files[path] = {"bytes": len(data), "sha256": sha256_bytes(data),
+                           "component": spec["component"], "role": spec["role"]}
+        manifest = product_manifest(source_root, contract, source, build, summary, files,
                                     observed_os, sha256_path(Path(__file__).resolve()),
                                     sha256_path(source_root / CONTRACT_PATH),
                                     inventory, inventory_sha256)

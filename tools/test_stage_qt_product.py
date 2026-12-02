@@ -10,6 +10,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+import zipfile
 
 if __package__:
     from . import stage_qt_product
@@ -68,11 +69,14 @@ class Fixture:
         self.contract = json.loads(CONTRACT.decode("utf-8"))
         (self.root / "tools").mkdir(parents=True)
         (self.root / "tools/prepare_qt_build.py").write_bytes(PREPARE_TOOL)
-        for directory in ("assets/fonts", "third_party/qt/LICENSES", "third_party/conpty",
+        for directory in ("assets/fonts", "docs", "third_party/qt/LICENSES", "third_party/conpty",
                           "third_party/msvc_runtime", "packaging/qt-product"):
             (self.root / directory).mkdir(parents=True, exist_ok=True)
         (self.root / "packaging/qt-product/manifest.json").write_bytes(CONTRACT)
         (self.root / "LICENSE").write_text("MIT fixture\n", encoding="utf-8")
+        (self.root / "docs/FEATURES.md").write_text(
+            "# 能力\n\n[许可](../LICENSE) [本节](#能力) [上游](https://example.org/info)\n",
+            encoding="utf-8")
         self._fonts()
         self._manifests()
         self._dependencies()
@@ -393,6 +397,52 @@ class StagingTests(unittest.TestCase):
         self.assertEqual((repeated_out / "product-manifest.json").read_bytes(),
                          (out / "product-manifest.json").read_bytes())
         self.assertTrue(summary.is_file())
+
+    def test_offline_capabilities_follow_the_source_commit_and_package_manifest(self):
+        commit = git(self.fixture.root, "rev-parse", "HEAD")
+        (self.fixture.root / "docs/FEATURES.md").write_text("uncommitted claims", encoding="utf-8")
+        _, out, _ = self.fixture.stage(allow_dirty=True)
+        path = out / "FEATURES.md"
+        guide = path.read_text(encoding="utf-8")
+        self.assertIn("Windows x64 工程候选", guide)
+        self.assertIn(f"{stage_qt_product.PROJECT_BLOB}{commit}/docs/FEATURES.md", guide)
+        self.assertIn(f"[许可]({stage_qt_product.PROJECT_BLOB}{commit}/LICENSE)", guide)
+        self.assertIn("[本节](#能力) [上游](https://example.org/info)", guide)
+        self.assertNotIn("uncommitted claims", guide)
+        archive = out.parent / "candidate.zip"
+        extracted = out.parent / "relocated"
+        with zipfile.ZipFile(archive, "w") as bundle:
+            for member in out.rglob("*"):
+                if member.is_file():
+                    bundle.write(member, member.relative_to(out))
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(extracted)
+        self.assertEqual(stage_qt_product.verify_staging(extracted)["status"], "passed")
+        self.assertEqual((extracted / "FEATURES.md").read_bytes(), path.read_bytes())
+        manifest_path = extracted / "product-manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        manifest["source"]["commit"] = "0" * 40
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "capabilities_source_mismatch"):
+            stage_qt_product.verify_staging(extracted)
+        path.write_bytes(path.read_bytes() + b"x")
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "file_identity:FEATURES.md"):
+            stage_qt_product.verify_staging(out)
+        path.unlink()
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "missing_product_file:FEATURES.md"):
+            stage_qt_product.verify_staging(out)
+        manifest_path = out / "product-manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        del manifest["files"]["FEATURES.md"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "manifest_capabilities"):
+            stage_qt_product.verify_staging(out)
+
+    def test_unresolved_capabilities_link_prevents_staging(self):
+        path = self.fixture.root / "docs/FEATURES.md"
+        path.write_text("[missing](absent.md)", encoding="utf-8")
+        git(self.fixture.root, "commit", "-qam", "broken reference fixture")
+        self.assert_failure("capabilities_link:absent.md")
 
     def test_verify_detects_content_change(self):
         _, out, _ = self.fixture.stage()

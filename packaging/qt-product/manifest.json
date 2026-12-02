@@ -2,6 +2,10 @@
   "schema": "termforge-qt-product-staging-contract-v1",
   "scope": "Frozen Windows x64 C++/Qt/ConPTY product staging inputs for the termforge_qt_shell entry. This is an engineering candidate: not a released package, not an accepted R2 deliverable and not a redistribution clearance.",
   "entry_executable": "termforge_qt_shell.exe",
+  "capabilities_document": {
+    "source": "docs/FEATURES.md",
+    "bundled_path": "FEATURES.md"
+  },
   "platform": "windows-x64",
   "configuration": "Release",
   "staging_entry": "python -m tools.stage_qt_product stage",
