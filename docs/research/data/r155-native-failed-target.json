@@ -1,0 +1,585 @@
+{
+  "schema": "termforge-r155-native-failed-target-v1",
+  "date": "2026-12-02",
+  "environment": {
+    "windows_build": 26300,
+    "architecture": "x64",
+    "physical_primary": [
+      1024,
+      768
+    ],
+    "primary_dpi": 96,
+    "secondary_dpi": 120,
+    "qt_product": "6.10.3 windows QPA",
+    "fixed_pinyin": {
+      "clsid": "{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}",
+      "guid": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}",
+      "language": 2052
+    }
+  },
+  "contract_sources": {
+    "issue": 155,
+    "original_issue_body_utc": "2026-10-28T21:14:40Z",
+    "cross_check_comment": 6514769491,
+    "later_limited_acceptance_comment": 6538678912
+  },
+  "qt": {
+    "product_base": "a6ca313",
+    "observer": "f7ba663283f6286fb944aa1d29e32db10fc28c85",
+    "tree": "a6f2444bf4c4841bcbfe1d11f4132d25620aa1d7",
+    "build": {
+      "run": 46868145692,
+      "job": 143414883366,
+      "artifact": 15598345188,
+      "sha256": "e4a04f3357e5bacbdb3fe1f9e284458474d80b81e6cd5071e8a38102637e6414"
+    },
+    "runtime_sha256": {
+      "concrt140.dll": "54716f0738af891f283d213b5c8d11b25896bb8ee3097d301eae718560cf974e",
+      "icuuc.dll": "59d134ddc15ae0594f0a328979f8201662fc82634ddb7c537b156e7cf871f5eb",
+      "msvcp140_1.dll": "206c931bf90fdad8816de3b5e2ef80b2bcaa9406c89ecc05fe6fddffe251e982",
+      "msvcp140_2.dll": "d50d7883f20d1dc6191768d3746f52dd9cac89c346ffaed5be1f110c2f34a838",
+      "msvcp140_atomic_wait.dll": "3d0cbfaa1bf3eecf5a3f4491d2960ee803cb994f30292c6adc4a07c498f60e2b",
+      "msvcp140_codecvt_ids.dll": "8a65c7596ef2e6938731f5a1058e7e40145b6d97967cc649231a076b9a608d78",
+      "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+      "qt_native_ime_tabs_test.exe": "a1f80e8bbd514b74b53e9681a36dae0083de06d2510a2f760f70e76951d51d9c",
+      "Qt6Core.dll": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+      "Qt6Gui.dll": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+      "Qt6Network.dll": "203f8ddf83c015ce56752ebe7a1986472be7dbb95c20e13ac8e1d741d9ac93d1",
+      "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+      "shell_eight_session_client.exe": "81e3fedb5cedc27193c024710399bf9d8ed4cf35a840c1328443cfaab9e01ebd",
+      "vccorlib140.dll": "09f93d5ff96ae09767f3e1af3cdd43a5a58f2598654fc63089429bb6f9f4737f",
+      "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+      "vcruntime140_threads.dll": "40f39e8cee5f5a531b4010e18b807e8fe265b908dc58f959ecb7ebc6ea6cb11a",
+      "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+      "assets/fonts/RobotoMono-Regular.ttf": "af0bff7599c3df3831755c16e39b3c496df74b8c8d8a1161b14dc8461be17cb4",
+      "conpty-backend/conpty.dll": "46a3ab1f46a285c854539665229424e86cc710d4a176ec124b5f9199345418ac",
+      "conpty-backend/OpenConsole.exe": "43f9d1e975003b09e473ab776e3b0ede66d25190dfd76a26e2ad4fff5f7c8dbb",
+      "generic/qtuiotouchplugin.dll": "69498d05870aa583c31159f9350e3d8a598b895f6525de7b6fa382395ad27b9d",
+      "imageformats/qgif.dll": "ded464ef782f41862f391bc5b21c54d58f6aee670fc9f10a2d909ae5b0ba09a7",
+      "imageformats/qico.dll": "0c2abdf95d778bfed9863b8be817dc6cffe2dacdd1a85b2117b4b4ccb1a08e66",
+      "imageformats/qjpeg.dll": "cd965015cce4638361d7bc01193d92a041a227d46d0759ec25d2a1a8608a6b40",
+      "networkinformation/qnetworklistmanager.dll": "4bc26d5b613c507634fd10f07fe031fcbd4f02157d23b9eb1407de4dd6da8278",
+      "platforms/qoffscreen.dll": "a35f87f597b91121cfc0ef39dcb0a5e7ad2876850fbfaf6377edf80eaa067bfd",
+      "platforms/qwindows.dll": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36",
+      "styles/qmodernwindowsstyle.dll": "c279e7a97b21fcd7acdfde88cacb8baa119f563282e09c241acb3edee2bc9bbf",
+      "tls/qcertonlybackend.dll": "99d00b37bb2835c539366e4018a58e0ddad21e1c648a3f44f56335a0c1d34765",
+      "tls/qschannelbackend.dll": "b7035c3689b93f55b48112c3e85cf4b8550fefde3f7a044df2784c29330e6940"
+    },
+    "driver_sha256": "679fd3bf2cc179b8b4cf9b64a4a008cd010a7553797ba8ef70ae8eb9d6dffe0c",
+    "phase_columns": [
+      "phase",
+      "focused_tab",
+      "D_error_while_tab_exists",
+      "physical_system_candidate_rects",
+      "A_file_utf8",
+      "ime_events_as_target_preedit_hex_commit_hex"
+    ],
+    "phases": [
+      [
+        "baseline",
+        "A",
+        "CreateProcess: 2",
+        [],
+        "",
+        []
+      ],
+      [
+        "failed-D-focused",
+        "D",
+        "CreateProcess: 2",
+        [],
+        "",
+        []
+      ],
+      [
+        "failed-D-preedit",
+        "D",
+        "CreateProcess: 2",
+        [
+          "102,127,763,199"
+        ],
+        "",
+        [
+          [
+            "D",
+            "6e",
+            ""
+          ],
+          [
+            "D",
+            "6e69",
+            ""
+          ],
+          [
+            "D",
+            "6e692768",
+            ""
+          ],
+          [
+            "D",
+            "6e69276861",
+            ""
+          ],
+          [
+            "D",
+            "6e692768616f",
+            ""
+          ]
+        ]
+      ],
+      [
+        "failed-D-explicit-commit",
+        "D",
+        "CreateProcess: 2",
+        [],
+        "",
+        [
+          [
+            "D",
+            "",
+            "e4bda0e5a5bd"
+          ]
+        ]
+      ],
+      [
+        "failed-D-second-preedit",
+        "D",
+        "CreateProcess: 2",
+        [
+          "102,127,763,199"
+        ],
+        "",
+        [
+          [
+            "D",
+            "6e",
+            ""
+          ],
+          [
+            "D",
+            "6e69",
+            ""
+          ],
+          [
+            "D",
+            "6e692768",
+            ""
+          ],
+          [
+            "D",
+            "6e69276861",
+            ""
+          ],
+          [
+            "D",
+            "6e692768616f",
+            ""
+          ]
+        ]
+      ],
+      [
+        "failed-D-cancel",
+        "D",
+        "CreateProcess: 2",
+        [],
+        "",
+        [
+          [
+            "D",
+            "",
+            ""
+          ],
+          [
+            "D",
+            "",
+            ""
+          ]
+        ]
+      ],
+      [
+        "failed-D-third-preedit",
+        "D",
+        "CreateProcess: 2",
+        [
+          "102,127,763,199"
+        ],
+        "",
+        [
+          [
+            "D",
+            "6e",
+            ""
+          ],
+          [
+            "D",
+            "6e69",
+            ""
+          ],
+          [
+            "D",
+            "6e692768",
+            ""
+          ],
+          [
+            "D",
+            "6e69276861",
+            ""
+          ],
+          [
+            "D",
+            "6e692768616f",
+            ""
+          ]
+        ]
+      ],
+      [
+        "return-A-from-failed-D",
+        "A",
+        "CreateProcess: 2",
+        [],
+        "",
+        [
+          [
+            "D",
+            "",
+            "6e692768616f"
+          ]
+        ]
+      ],
+      [
+        "healthy-A-preedit",
+        "A",
+        "CreateProcess: 2",
+        [
+          "102,171,763,243"
+        ],
+        "",
+        [
+          [
+            "A",
+            "6e",
+            ""
+          ],
+          [
+            "A",
+            "6e69",
+            ""
+          ],
+          [
+            "A",
+            "6e692768",
+            ""
+          ],
+          [
+            "A",
+            "6e69276861",
+            ""
+          ],
+          [
+            "A",
+            "6e692768616f",
+            ""
+          ]
+        ]
+      ],
+      [
+        "healthy-A-commit",
+        "A",
+        "CreateProcess: 2",
+        [],
+        "e4bda0e5a5bd",
+        [
+          [
+            "A",
+            "",
+            "e4bda0e5a5bd"
+          ]
+        ]
+      ],
+      [
+        "failed-D-revisit",
+        "D",
+        "CreateProcess: 2",
+        [],
+        "e4bda0e5a5bd",
+        []
+      ],
+      [
+        "failed-D-closed",
+        "E",
+        null,
+        [],
+        "e4bda0e5a5bd",
+        []
+      ],
+      [
+        "healthy-A-after-close",
+        "A",
+        null,
+        [],
+        "e4bda0e5a5bd",
+        []
+      ],
+      [
+        "healthy-A-control",
+        "A",
+        null,
+        [],
+        "e4bda0e5a5bd03",
+        []
+      ]
+    ],
+    "error_area_method": "physical screen crop of owned client status; red > green+40 and red > blue+40",
+    "error_ink_fields": [
+      "phase",
+      "physical_size",
+      "red_pixels",
+      "crop_sha256"
+    ],
+    "error_ink": [
+      [
+        "A-initial-status",
+        [
+          540,
+          54
+        ],
+        0,
+        "c2f60322d895a0c7f08ef3b13e8bc71ce18b759c71b8ed5e0e371622beda21c8"
+      ],
+      [
+        "D-startup-status",
+        [
+          540,
+          54
+        ],
+        397,
+        "4740bc77d518415e66e316f63852e80e4cec3e91da829d2ed9b3cf5629bda6de"
+      ],
+      [
+        "D-after-commit-status",
+        [
+          540,
+          54
+        ],
+        397,
+        "4740bc77d518415e66e316f63852e80e4cec3e91da829d2ed9b3cf5629bda6de"
+      ],
+      [
+        "D-revisit-status",
+        [
+          540,
+          54
+        ],
+        397,
+        "4740bc77d518415e66e316f63852e80e4cec3e91da829d2ed9b3cf5629bda6de"
+      ]
+    ],
+    "receiver_files_A_to_H_utf8": [
+      "e4bda0e5a5bd03",
+      "",
+      "",
+      null,
+      "",
+      "",
+      "",
+      ""
+    ],
+    "final_receivers": [
+      {
+        "target": "A",
+        "launched": true,
+        "natural_exit": true,
+        "receiver_exit_if_started": 0,
+        "output_eof": true,
+        "job_verified": true,
+        "remaining": 0
+      },
+      {
+        "target": "B",
+        "launched": true,
+        "natural_exit": true,
+        "receiver_exit_if_started": 0,
+        "output_eof": true,
+        "job_verified": true,
+        "remaining": 0
+      },
+      {
+        "target": "C",
+        "launched": true,
+        "natural_exit": true,
+        "receiver_exit_if_started": 0,
+        "output_eof": true,
+        "job_verified": true,
+        "remaining": 0
+      },
+      {
+        "target": "D",
+        "launched": false,
+        "natural_exit": false,
+        "receiver_exit_if_started": null,
+        "output_eof": true,
+        "job_verified": true,
+        "remaining": 0
+      },
+      {
+        "target": "E",
+        "launched": true,
+        "natural_exit": true,
+        "receiver_exit_if_started": 0,
+        "output_eof": true,
+        "job_verified": true,
+        "remaining": 0
+      },
+      {
+        "target": "F",
+        "launched": true,
+        "natural_exit": true,
+        "receiver_exit_if_started": 0,
+        "output_eof": true,
+        "job_verified": true,
+        "remaining": 0
+      },
+      {
+        "target": "G",
+        "launched": true,
+        "natural_exit": true,
+        "receiver_exit_if_started": 0,
+        "output_eof": true,
+        "job_verified": true,
+        "remaining": 0
+      },
+      {
+        "target": "H",
+        "launched": true,
+        "natural_exit": true,
+        "receiver_exit_if_started": 0,
+        "output_eof": true,
+        "job_verified": true,
+        "remaining": 0
+      }
+    ],
+    "cleanup": {
+      "outer_exit": 0,
+      "outer_cleanup": true,
+      "inner_exit": 0,
+      "inner_forced": false,
+      "inner_remaining": 0
+    }
+  },
+  "reference": {
+    "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+    "version": "WindTerm 2.7.0 x64",
+    "driver_sha256": "6092cae6140f828970dd49526d86a4f22e94394f22666e8a26d9350dfbc64df4",
+    "startup_diagnostic_without_synthetic_path": "WinPty Error: start terminal process -> CreateProcess failed",
+    "disconnected_prompt": "会话已断开连接，按回车重新连接。",
+    "phases": [
+      {
+        "phase": "A-initial",
+        "active_Qt5_tabbar": "A",
+        "uia_startup_error_and_disconnected_prompt": false,
+        "candidate_rects": [],
+        "live_A_UTF16LE": "",
+        "screen_png_sha256": "da3db7133989fcb85bca38861d307b5c656d1c678b93d8e26044e5ec9753182d"
+      },
+      {
+        "phase": "B-attempted-launch",
+        "active_Qt5_tabbar": "B",
+        "uia_startup_error_and_disconnected_prompt": true,
+        "candidate_rects": [],
+        "live_A_UTF16LE": "",
+        "screen_png_sha256": "d1b3b48f0f94f7b4fdaad5de13f1bd942806df89c88ec7032d38ab2a9ea9edd8"
+      },
+      {
+        "phase": "B-physical-pinyin",
+        "active_Qt5_tabbar": "B",
+        "uia_startup_error_and_disconnected_prompt": true,
+        "candidate_rects": [
+          [
+            362,
+            235,
+            1023,
+            307
+          ]
+        ],
+        "live_A_UTF16LE": "",
+        "screen_png_sha256": "bb23fbd19f4b48f02f42e3b394a1d1be2e1de46d374d35c5e04cafd69e43750b"
+      },
+      {
+        "phase": "B-physical-space",
+        "active_Qt5_tabbar": "B",
+        "uia_startup_error_and_disconnected_prompt": true,
+        "candidate_rects": [],
+        "live_A_UTF16LE": "",
+        "screen_png_sha256": "d1b3b48f0f94f7b4fdaad5de13f1bd942806df89c88ec7032d38ab2a9ea9edd8"
+      },
+      {
+        "phase": "B-physical-cancel",
+        "active_Qt5_tabbar": "B",
+        "uia_startup_error_and_disconnected_prompt": true,
+        "candidate_rects": [],
+        "live_A_UTF16LE": "",
+        "screen_png_sha256": "d1b3b48f0f94f7b4fdaad5de13f1bd942806df89c88ec7032d38ab2a9ea9edd8"
+      },
+      {
+        "phase": "A-return",
+        "active_Qt5_tabbar": "A",
+        "uia_startup_error_and_disconnected_prompt": false,
+        "candidate_rects": [],
+        "live_A_UTF16LE": "",
+        "screen_png_sha256": "146423477f714cbb28516add59ed594ae57c2b1688d821bee1398a6c13f7f458"
+      },
+      {
+        "phase": "A-physical-pinyin",
+        "active_Qt5_tabbar": "A",
+        "uia_startup_error_and_disconnected_prompt": false,
+        "candidate_rects": [
+          [
+            362,
+            303,
+            1023,
+            375
+          ]
+        ],
+        "live_A_UTF16LE": "",
+        "screen_png_sha256": "72b04a60ca03e28ed6bbb7dac0c3ce63b92a588e30c944c7442cc4334409c29c"
+      },
+      {
+        "phase": "A-physical-space",
+        "active_Qt5_tabbar": "A",
+        "uia_startup_error_and_disconnected_prompt": false,
+        "candidate_rects": [],
+        "live_A_UTF16LE": "604f7d59",
+        "screen_png_sha256": "146423477f714cbb28516add59ed594ae57c2b1688d821bee1398a6c13f7f458"
+      }
+    ],
+    "receiver_files_UTF16LE": {
+      "A": "604f7d59",
+      "B": null
+    },
+    "cleanup": {
+      "outer_exit": 0,
+      "outer_cleanup": true,
+      "inner_exit": 124,
+      "inner_forced": true,
+      "inner_remaining": 0
+    },
+    "previous_measurement": {
+      "driver_sha256": "023cdff8f7e8153c317752c8da6376b8ab22715d4df9aaded89b567d5b71596d",
+      "phases": [
+        "A-initial",
+        "B-attempted-launch",
+        "A-return",
+        "A-physical-pinyin",
+        "A-physical-space"
+      ],
+      "result": "active TabItem did not expose SelectionItemPattern; no input was sent on failed tab in this run",
+      "cleanup": {
+        "outer_exit": 0,
+        "outer_cleanup": true,
+        "inner_exit": 124,
+        "inner_forced": true,
+        "inner_remaining": 0
+      }
+    }
+  }
+}
