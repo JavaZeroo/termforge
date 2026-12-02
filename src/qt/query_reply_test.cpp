@@ -1047,14 +1047,18 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     }
     if (unicode) compare_unicode_mouse(model, record);
     if (words) compare_word_mouse(model, record);
-    if (native_glyphs) compare_native_glyphs(model, samples, record.value("distinct_rgb_rows").toArray());
+    QByteArray raster;
+    if (native_glyphs) raster = QJsonDocument(compare_native_glyphs(model, samples, record.value("distinct_rgb_rows").toArray()))
+                                    .toJson(QJsonDocument::Compact);
     const auto received = read_binary(directory / "replies.hex");
     require(received == expected_lines, "child received unexpected device replies");
     const auto device_input = termforge::qt::tui_test::input_bytes();
     require(device_input == expected_input, "transport wrote unexpected device replies");
     std::cout << "{\"scenario\":\"" << scenario
               << "\",\"written_hex\":\"" << hex(device_input) << "\",\"received_hex\":\""
-              << QString::fromStdString(received).remove('\n').toStdString() << "\",\"cleanup_verified\":true}\n";
+              << QString::fromStdString(received).remove('\n').toStdString() << "\"";
+    if (native_glyphs) std::cout << ",\"raster\":" << raster.toStdString();
+    std::cout << ",\"cleanup_verified\":true}\n";
     return 0;
 }
 
