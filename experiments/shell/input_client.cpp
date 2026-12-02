@@ -18,7 +18,8 @@ static bool output(const char* value, DWORD size) {
 
 // Each marker follows the child's mode request. The parent sends one group
 // of real key events and a '|' delimiter before the child changes mode again.
-static int cursor_mode_receiver(const wchar_t* path, bool control_letters) {
+static int cursor_mode_receiver(const wchar_t* path, bool control_letters, int stage_limit = 64,
+                                bool default_only = false) {
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD mode = 0;
@@ -33,11 +34,12 @@ static int cursor_mode_receiver(const wchar_t* path, bool control_letters) {
         for (int n = 0;; ++n) {
             wchar_t unit = 0;
             DWORD count = 0;
-            if (n >= 64 || !ReadConsoleW(input, &unit, 1, &count, nullptr) || count != 1 ||
+            if (n >= stage_limit || !ReadConsoleW(input, &unit, 1, &count, nullptr) || count != 1 ||
                 unit > 127 || (!control_letters && unit == 4)) return 6;
             capture.put(static_cast<char>(unit));
             if (unit == L'|') break;
         }
+        if (default_only) break;
     }
     capture.close();
     wchar_t end = 0;
@@ -288,6 +290,8 @@ static int paste_receiver(const wchar_t* path,const wchar_t* prefix) {
 int wmain(int argc,wchar_t** argv) {
     if(argc==2) return keyboard_receiver(argv[1]);
     if(argc==3 && std::wstring(argv[1])==L"--cursor-modes") return cursor_mode_receiver(argv[2], false);
+    if(argc==3 && std::wstring(argv[1])==L"--modified-keys") return cursor_mode_receiver(argv[2], false, 256);
+    if(argc==3 && std::wstring(argv[1])==L"--alt-profile") return cursor_mode_receiver(argv[2], false, 256, true);
     if(argc==3 && std::wstring(argv[1])==L"--control-letters") return cursor_mode_receiver(argv[2], true);
     if(argc!=4 || std::wstring(argv[1])!=L"--paste-gated") return 2;
     try { return paste_receiver(argv[2],argv[3]); }
