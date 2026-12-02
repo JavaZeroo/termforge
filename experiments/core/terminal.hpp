@@ -1,7 +1,9 @@
 // Bounded UTF-8 terminal parser. See README for its contract.
 #pragma once
 #include "default_colors.hpp"
+#include "mouse_reporting.hpp"
 #include "screen.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <limits>
 #include <string>
@@ -36,6 +38,7 @@ class Parser {
     // Bit 0: DECCKM application cursor keys; bit 1: DECTCEM cursor visible.
     uint32_t mode_bits_ = 1u << 1;
     bool bracketed_paste_ = false;
+    MouseReporting mouse_;
     void dispatch(unsigned char final) {
         if (csi_prefix == '>') {
             // Secondary device attributes observed in the fixed WindTerm peer.
@@ -46,6 +49,13 @@ class Parser {
             throw InputError("unsupported secondary CSI command");
         }
         if (csi_prefix == '?') {
+            // Win32 console input can request tracking and SGR in one DECSET.
+            // Validate the entire list before applying it in either parser mode.
+            if ((final == 'h' || final == 'l') && !params.empty() &&
+                std::all_of(params.begin(), params.end(), MouseReporting::recognizes)) {
+                for (const int mode : params) mouse_.set(mode, final == 'h');
+                return;
+            }
             if (params.size() == 1 && params[0] == 2004 && (final == 'h' || final == 'l')) {
                 bracketed_paste_ = final == 'h';
                 return;
@@ -168,6 +178,7 @@ class Parser {
                     screen.reset();
                     mode_bits_ = 1u << 1;
                     bracketed_paste_ = false;
+                    mouse_ = {};
                     state = State::ground;
                     continue;
                 }
@@ -301,6 +312,7 @@ class Parser {
                     screen.reset();
                     mode_bits_ = 1u << 1;
                     bracketed_paste_ = false;
+                    mouse_ = {};
                     reset_sequence();
                     return;
                 }
@@ -358,6 +370,7 @@ public:
     const RecoveryDiagnostics& diagnostics() const { return stats; }
     std::vector<std::string> take_replies() { return std::exchange(pending_replies, {}); }
     uint32_t mode_bits() const { return mode_bits_; }
+    const MouseReporting& mouse_reporting() const { return mouse_; }
     bool bracketed_paste() const { return bracketed_paste_; }
     bool application_cursor_keys() const { return (mode_bits_ & (1u << 0)) != 0; }
     bool cursor_visible() const { return (mode_bits_ & (1u << 1)) != 0; }

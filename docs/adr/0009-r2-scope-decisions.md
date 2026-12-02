@@ -80,6 +80,12 @@
 
 用户看到两种落点的原版结果后确认「双击表情本身就选中该表情，记录与 WindTerm 的差异」。在 TermForge 的上述场景中，双击任一半格均应只选中 U+1F642；高亮范围覆盖该表情，复制的 UTF-8 为 `f0 9f 99 82`，Windows 的 `CF_UNICODETEXT` 为 `d83d de42` 两个 UTF-16 码元及终止符。前缀、分隔符和后缀均在选区之外。其他表情（含多标量序列）按所点表情的实际边界验收，普通文字的词界继续依据原版调查。[文字与输入责任项 #30](https://github.com/JavaZeroo/termforge/issues/30)
 
+## 决策 9　SGR 鼠标拖动保留实际按钮状态（2026-12-02）
+
+用户确认「统一使用正确的拖动状态（推荐）。VT 应用收到标准 SGR，Win32 程序读到左键持续按下；记录与 WindTerm 的字节差异。」适用于本次核对的无修饰左键按下、跨格拖动、松开。Qt 从窗口事件取得网格位置及实际按钮状态，通过现有会话输入队列发送。固定 ConPTY 使用已有 VT 或 Win32 输入路径。默认及关闭鼠标上报后，文字选择沿用本地行为。
+
+WindTerm 2.7.0 的两次实际前台会话均在已按下左键时从 (7,3) 移至 (10,3)，对端仍收到 \`CSI <32;10;3m\`，随后的松开为 \`CSI <3;10;3m\`。固定 ConPTY 读入原样字节时，Win32 记录的左键状态依次为 1、0、0。采用标准 SGR 后，Qt 发 \`CSI <32;10;3M\` 和 \`CSI <0;10;3m\`，Win32 依次得到 1、1、0。原 DLL 的 Vim 编辑中缩放合同仍归 #28。[原版系统鼠标两轮](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [同一实际 Qt 手势的 VT 与 Win32 对照](https://github.com/JavaZeroo/termforge/actions/runs/46856118243/job/143373000754) · [xterm SGR 格式](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Extended-coordinates)
+
 ## 实施边界
 
 本节记录已定方向与实现边界；issue 的关闭不代表未验证能力已通过。数值性能容差仍受 AGENTS.md 和 ADR-0006 的单独确认要求约束。

@@ -61,7 +61,13 @@ jobs:
             "-DTERMFORGE_CONPTY_BACKEND_DIR=$dependencyRoot/conpty" `
             "-DTERMFORGE_MSVC_RUNTIME_DIR=$dependencyRoot/crt"
       - name: Build Qt product and independent smoke
-        run: cmake --build build/qt-cpp --config Release --target termforge_qt_shell qt_cpp_shell_smoke qt_cpp_resize_smoke qt_unicode_input_test qt_unicode_render_test qt_eight_session_test qt_terminal_modes_test qt_hidden_retention_test qt_history_navigation_test qt_selection_migration_test qt_find_test qt_scrollbar_size_test qt_autoscroll_test qt_clipboard_system_test qt_query_reply_test qt_paste_test qt_more_test qt_vim_test --parallel 2
+        run: cmake --build build/qt-cpp --config Release --target termforge_qt_shell qt_cpp_shell_smoke qt_cpp_resize_smoke qt_unicode_input_test qt_unicode_render_test qt_eight_session_test qt_terminal_modes_test qt_hidden_retention_test qt_history_navigation_test qt_selection_migration_test qt_find_test qt_scrollbar_size_test qt_autoscroll_test qt_clipboard_system_test qt_query_reply_test qt_paste_test qt_more_test qt_vim_test qt_mouse_reporting_test --parallel 2
+      - name: Verify a native mouse drag reaches both VT and Win32 children
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: >-
+          python src/qt/run_smoke.py build/qt-cpp/qt-mouse-bin/Release/qt_mouse_reporting_test.exe
+          research/ui/fixtures/2026-12-02-mouse-reporting.json
       - name: Stage the frozen Qt product and verify every file identity
         run: |
           python -m tools.stage_qt_product stage `
@@ -149,7 +155,7 @@ jobs:
             build/qt-cpp/qt-more-bin/Release/runtime-manifest.json
             build/qt-cpp/qt-paste-bin/Release/runtime-manifest.json
       - name: Run Qt offscreen smoke in its owned Job
-        run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_cpp_(shell|resize)|qt_win32_resize_compat|qt_native_resize_map|qt_bcd_local_reference|qt_unicode_input|qt_control_letters|qt_unicode_render|qt_eight_session|qt_terminal_modes(_retained|_resize_repro)?|qt_hidden_retention|qt_history_navigation|qt_selection_migration|qt_find|qt_scrollbar_size|qt_autoscroll|qt_query_reply|qt_device_status|qt_secondary_device_attributes|qt_unicode_cells|qt_unicode_emoji|qt_word_clicks|qt_default_colors|qt_focus_queries|qt_paste|qt_more|qt_vim_fixed_grid)$' --no-tests=error --verbose
+        run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_cpp_(shell|resize)|qt_win32_resize_compat|qt_native_resize_map|qt_bcd_local_reference|qt_unicode_input|qt_control_letters|qt_unicode_render|qt_eight_session|qt_terminal_modes(_retained|_resize_repro)?|qt_hidden_retention|qt_history_navigation|qt_selection_migration|qt_find|qt_scrollbar_size|qt_autoscroll|qt_query_reply|qt_device_status|qt_secondary_device_attributes|qt_unicode_cells|qt_unicode_emoji|qt_word_clicks|qt_default_colors|qt_focus_queries|qt_mouse_reporting|qt_paste|qt_more|qt_vim_fixed_grid)$' --no-tests=error --verbose
       - name: Repeat the fixed-grid Vim edit in fresh shells
         run: ctest --test-dir build/qt-cpp -C Release -R '^qt_vim_fixed_grid$' --no-tests=error --repeat until-fail:3 --verbose
       - name: Compare real Windows foreground changes and fixed ConPTY input
