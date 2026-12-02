@@ -35,6 +35,8 @@ Windows 11 x64（26100.9711）上，两次从相同的 61 文件工程包启动�
 
 两次启动均收到 `ESC[1t ESC[c ESC[?1004h ESC[?9001h`，Qt 在第一条命令之前没有写入字节。两次应用查询均完整出现在 Qt 读取的管道数据中。加入 DA1 的一组，Qt 仍只写入 `1b5b333b3752`，接收程序读回相同的六字节。WindTerm 2.7.0 两次直连 Telnet 对照多出 `CSI ?65;1;2;6;9;15;16;18;21;22;28;29c`。两个产品会话均自然退出 0，外层 Job 分别统计四个进程，活动数和强制终止数均为零。产品二进制绑定 `7e9af04`，源码复核到 `75ac08d` 的 DA1 分派、回复队列和固定 ConPTY 修订一致。应用设备属性声明仍待决定，本组未向 ConPTY 注入 DA1 答复。[原版字节](../../research/ui/fixtures/2026-11-27-device-queries.json) · [核心分派](../../experiments/core/terminal.hpp)
 
+另用诊断宿主向同一固定 ConPTY 写入两组应用回复。保持启动静默时，应用第一次只收到 CPR，第二次收到 DA1 和 CPR。显式回答启动查询的对照中，两次应用回复均完整交付。[输入解析器的截获条件、真实读回与拟议会话契约](r28-da1-startup-handshake.md)
+
 ## 原 DLL 缩放的责任边界
 
 在 Windows 11 的独立运行库诊断中，MSYS 一个线程 Peek 到 resize 事件，释放输入锁发送 SIGWINCH，另一个线程读走该事件。第一个线程恢复后按旧数量调用 Read，实际消费了后到的首键。录得的 `read(0)` 从第二个字节开始。托管 Qt 的缩放失败保留其传输和网格证据。Win32 的 Peek 只读取当前记录，后续 Read 从届时的队首取记录。这两次调用之间并无记录预留。此处的快照有效性由 DLL 内持锁和消费的代码管理。[失败的调用顺序](vim-msys-input-boundary.md) · [固定源码](https://github.com/git-for-windows/msys2-runtime/blob/2e2ef940151485490aff0c7b00c00965ef7a71a4/winsup/cygwin/fhandler/console.cc#L1488) · [PeekConsoleInput](https://learn.microsoft.com/en-us/windows/console/peekconsoleinput) · [ReadConsoleInput](https://learn.microsoft.com/en-us/windows/console/readconsoleinput)

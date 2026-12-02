@@ -1,0 +1,53 @@
+{
+  "project_baseline": "945bf76c58fce79e82f924e2a0d78e7fb54efaac",
+  "upstream_source": "dc8ae365847d41f62d1ebca93815bb00959bc12f",
+  "fixed_conpty": "1.25.260930003-termforge.6",
+  "windows_version": "10.0.26100.9711 (x64)",
+  "conpty_creation_flags": 24,
+  "grid": [
+    91,
+    25
+  ],
+  "probe_compiler": "MinGW GCC 16.2.0",
+  "probe_executable_sha256": "4f4827adc5b801615dd69cab43a518d8c047ca37735b4bcc5d3f4e4aefca0916",
+  "dll_sha256": "9b0144f092895303d46e817b103e39a7d26ba98418dfb90b037c1955e907e2a6",
+  "openconsole_sha256": "69b4ef280792462cfa41d4931145cc056a8c0cc5d1782d8ee67b83cabb1cd079",
+  "supervised_processes": {
+    "total": 6,
+    "active_after": 0,
+    "terminated": 0
+  },
+  "sessions": [
+    {
+      "startup": "silent",
+      "host_writes_hex": [
+        "47",
+        "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b3239631b5b333b3752",
+        "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b3239631b5b343b3852"
+      ],
+      "child_rows_hex": [
+        "47",
+        "1b5b333b3752",
+        "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b3239631b5b343b3852"
+      ],
+      "child_natural_exit_code": 0,
+      "session_active_after": 0
+    },
+    {
+      "startup": "answered",
+      "host_writes_hex": [
+        "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b32396347",
+        "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b3239631b5b333b3752",
+        "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b3239631b5b343b3852"
+      ],
+      "child_rows_hex": [
+        "47",
+        "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b3239631b5b333b3752",
+        "1b5b3f36353b313b323b363b393b31353b31363b31383b32313b32323b32383b3239631b5b343b3852"
+      ],
+      "child_natural_exit_code": 0,
+      "session_active_after": 0
+    }
+  ],
+  "identical_complete_transport_hex": "1b5b31741b5b631b5b3f31303034681b5b3f393030316854462d4441312d4348494c442d52454144591b5b333b37481b5b631b5b366e1b5b343b38481b5b631b5b366e1b5b3f313030346c1b5b3f393030316c"
+}

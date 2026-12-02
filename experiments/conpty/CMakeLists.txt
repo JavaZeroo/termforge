@@ -14,6 +14,15 @@ else()
   target_compile_options(termforge_conpty_probe PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# The handshake probe uses the same verified source-built pair as the Qt host.
+if(TERMFORGE_CONPTY_SOURCE_BUILD AND TERMFORGE_CONPTY_BACKEND_DIR)
+  include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/ConptyBackend.cmake")
+  add_executable(conpty_da1_handshake_probe EXCLUDE_FROM_ALL da1_handshake_probe.cpp)
+  target_compile_features(conpty_da1_handshake_probe PRIVATE cxx_std_17)
+  target_compile_definitions(conpty_da1_handshake_probe PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
+  termforge_use_bundled_conpty(conpty_da1_handshake_probe)
+endif()
+
 # Diagnostic only (issue #145): repeats resize+client size query without
 # changing the lifecycle probe's contract. Built explicitly, not registered.
 add_executable(conpty_resize_reply_probe EXCLUDE_FROM_ALL resize_reply_probe.cpp)
