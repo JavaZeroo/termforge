@@ -12,7 +12,7 @@ inline void paint_cell_text(QPainter& painter, const QRectF& area, std::string_v
     const auto key = bytes.empty() ? '\0' : bytes.front();
     if (bytes.size() >= 4 && ((key >= '0' && key <= '9') || key == '#' || key == '*')) {
         auto marks = bytes.substr(1);
-        if (marks.starts_with(vs16)) {
+        if (marks.substr(0, vs16.size()) == vs16) {
             marks.remove_prefix(vs16.size());
             if (marks.empty()) {
                 painter.drawText(area, align, QString(QLatin1Char(key)));
