@@ -77,8 +77,14 @@ void wait_for_focus(Predicate condition, const char* message) {
     require(condition(), message);
 }
 
-int compare_focus(const std::filesystem::path& exe, const std::filesystem::path& directory) {
+int compare_focus(const std::filesystem::path& exe, const std::filesystem::path& directory,
+                  const std::filesystem::path& reference) {
     require(disposable_windows() && QGuiApplication::platformName() == "windows", "requires hosted Windows QPA");
+    const auto fixture = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
+    const auto sample = fixture.value("foreground").toObject();
+    require(sample.value("matching_sessions").toInt() == 2 &&
+            sample.value("mode_commands_hex").toArray() == QJsonArray{"", "1b5b3f3130303468", "1b5b3f313030346c"} &&
+            sample.value("delimiter_after_each_round_trip_hex").toString() == "7c", "unexpected reference scenario");
     SessionModel model;
     termforge::qt::TerminalWidget terminal(model);
     terminal.resize(960, 480);
@@ -125,13 +131,20 @@ int compare_focus(const std::filesystem::path& exe, const std::filesystem::path&
     require(PostMessageW(other, WM_CLOSE, 0, 0) && peer.waitForFinished(2000) && peer.exitCode() == 0,
             "focus peer did not close");
     std::istringstream evidence(read_binary(directory / "focus-received.txt"));
-    std::string mode, rows;
+    std::string mode;
     require(bool(std::getline(evidence, mode)) && mode.find_first_not_of("0123456789") == std::string::npos &&
             !mode.empty(), "missing original console input mode");
-    rows.assign(std::istreambuf_iterator<char>(evidence), std::istreambuf_iterator<char>());
-    require(rows == "7c\n7c\n7c\n1b5b4f1b5b497c\n4f497c\n", "unexpected focus data or native event sequence");
+    std::string observed_hex, row;
+    for (int i = 0; i < 3; ++i) {
+        require(bool(std::getline(evidence, row)) && !row.empty(), "missing child input for a foreground round trip");
+        observed_hex += row;
+    }
+    require(observed_hex == sample.value("received_hex").toString().toStdString(), "child input differs from WindTerm");
+    require(bool(std::getline(evidence, row)) && row == hex(positive), "VT positive control mismatch");
+    require(bool(std::getline(evidence, row)) && row == hex("OI|") && evidence.peek() == EOF,
+            "native input control did not receive the two expected FOCUS_EVENT records");
     require(termforge::qt::tui_test::input_bytes() == "|||" + positive + positive, "unexpected transport input");
-    std::cout << "{\"scenario\":\"native-focus\",\"peer_hex\":\"7c7c7c\",\"vt_control_hex\":\"1b5b4f1b5b497c\","
+    std::cout << "{\"scenario\":\"native-focus\",\"peer_hex\":\"" << observed_hex << "\",\"vt_control_hex\":\"" << hex(positive) << "\","
                  "\"win32_events\":[false,true],\"initial_console_mode\":" << mode << ",\"cleanup_verified\":true}\n";
     return 0;
 }
