@@ -1,8 +1,11 @@
 #include "terminal.hpp"
+#include "history_view.hpp"
+#include "text_selection.hpp"
 #include <cstdio>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
 void require(bool condition, const char* message) {
@@ -14,11 +17,66 @@ std::string row_text(const termforge::Screen& screen, int row) {
     while (!text.empty() && text.back() == ' ') text.pop_back();
     return text;
 }
+
+// The last nine columns contain the edit in the 2026-12-02 wide-character-edits fixture.
+// Check the document bytes and both halves of each surviving wide cell.
+void check_wide_move(termforge::ParseMode mode, int row_number, size_t marks,
+                     const std::string& before, const std::string& after,
+                     const std::string& edit, int edit_column,
+                     const std::string& moved_before, const std::string& moved_after) {
+    termforge::Parser parser(25, 91, 4, mode);
+    const auto row = std::to_string(row_number);
+    const auto prefix = "TF" + std::string(row_number < 10 ? "0" : "") + row + "|" + std::string(77, '.');
+    std::string wide = "\xe7\x95\x8c";
+    for (size_t i = 0; i < marks; ++i) wide += "\xcc\x81";
+    parser.feed("\x1b[" + row + ";1H" + prefix + before + wide + after + "\x1b[6n");
+    (void)parser.take_replies(); // The original right-edge CPR is observed separately.
+    parser.feed("\x1b[" + row + ";" + std::to_string(edit_column) + "H" + edit + "\x1b[6n");
+    require(parser.take_replies() == std::vector<std::string>{"\x1b[" + row + ";" + std::to_string(edit_column) + "R"},
+            "editing a wide cell changed the addressed cursor");
+
+    const auto line = static_cast<size_t>(row_number - 1);
+    const auto lead = prefix.size() + moved_before.size();
+    const auto& cells = parser.screen.visible_lines()[line];
+    require(cells[lead].text == wide && cells[lead].marks == marks && cells[lead].width == 2 &&
+            cells[lead + 1].width == 0 && cells[lead + 1].text.empty(),
+            "a fully shifted wide cell lost its text or its trailing cell");
+    const termforge::TextDocument document(parser.screen);
+    require(document.line(line).projection.text == prefix + moved_before + wide + moved_after,
+            "a shifted wide cell changed adjacent text or its source order");
+    termforge::TextSelection selection;
+    require(selection.set(document, {*document.position(line, lead), *document.position(line, lead + 2)}),
+            "shifted wide cell could not be selected");
+    const auto copy = selection.copy(document, wide.size());
+    require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == wide,
+            "copying the shifted cell changed its UTF-8");
+    termforge::HistoryViewport viewport;
+    const auto page = viewport.project(parser.screen, 91, 1, {line, 0}, line + 1);
+    require(page.snapshot.lines.size() == 1 && page.snapshot.lines[0][lead].text == wide &&
+            page.snapshot.lines[0][lead + 1].width == 0,
+            "history projection lost the shifted wide pair");
+}
+
+void fully_shifted_wide_cells() {
+    for (const auto mode : {termforge::ParseMode::strict, termforge::ParseMode::recovery}) {
+        int index = 0;
+        for (const size_t marks : {0, 17, 4096}) {
+            check_wide_move(mode, 3 + index, marks, "A", "Z", "\x1b[@", 84, "A ", "Z");
+            check_wide_move(mode, 6 + index, marks, "A", "Z", "\x1b[P", 83, "", "Z");
+            ++index;
+        }
+        check_wide_move(mode, 17, 17, "ABCDEFG", "", "\x1b[P", 83, "BCDEFG", "");
+        check_wide_move(mode, 13, 17, "ABCDEF", "Z", "\x1b[@", 83, " ABCDEF", "");
+        check_wide_move(mode, 3, 0, "ABCDEFG", "", "\x1b[2P", 83, "CDEFG", "");
+        check_wide_move(mode, 4, 17, "ABCDEFG", "", "\x1b[2P", 83, "CDEFG", "");
+    }
+}
 }  // namespace
 
 int main() {
     try {
     using termforge::Parser;
+    fully_shifted_wide_cells();
     Parser parser(3, 10, 10, termforge::ParseMode::recovery);
     parser.feed("abcdef");
     require(row_text(parser.screen, 0) == "abcdef", "baseline text mismatch");

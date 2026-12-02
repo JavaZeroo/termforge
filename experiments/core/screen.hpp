@@ -321,8 +321,7 @@ class Screen {
         else if (line[col].width == 2 && col + 1 < width()) replace_cell(line[col + 1], blank());
         replace_cell(line[col], blank());
     }
-    void clear_range(Line& line, int first, int last) {
-        for (int c = first; c < last; ++c) break_glyph(line, c);
+    void finish_erasure(Line& line, int first, int last) {
         // Erasing the end destroys a recorded continuation, even if the row
         // happens to remain full of visible characters after later edits.
         if (last == width()) {
@@ -332,6 +331,17 @@ class Screen {
         // A complete erasure replaces every remnant of the clipped row.
         // Later real wraps describe new content at the current width.
         if (first == 0 && last == width()) line.cropped = false;
+    }
+    void clear_range(Line& line, int first, int last) {
+        for (int c = first; c < last; ++c) break_glyph(line, c);
+        finish_erasure(line, first, last);
+    }
+    void clear_shift_gap(Line& line, int first, int last) {
+        // The vacated cells can still contain the width of their old glyph.
+        // Its live lead and trail are already at their destination. Discard
+        // each old value, including any remaining text allocation.
+        for (int c = first; c < last; ++c) replace_cell(line[c], blank());
+        finish_erasure(line, first, last);
     }
     void erase_range(Line& line, int first, int last) {
         changed(line);
@@ -1084,7 +1094,7 @@ public:
         if (line[width() - shift].width == 2) break_glyph(line, width() - shift);
         line.invalidate_mark_usage();
         for (int c = width() - 1; c >= column + shift; --c) replace_cell(line[c], std::move(line[c - shift]));
-        erase_range(line, column, column + shift);
+        clear_shift_gap(line, column, column + shift);
         wrap_pending = false; invalidate_attachment();
     }
     void delete_characters(int count) {
@@ -1095,10 +1105,9 @@ public:
         changed(line);
         materialize_columns(line);
         if (column > 0 && line[column].width == 0) break_glyph(line, column);
-        if (line[width() - shift].width == 2) break_glyph(line, width() - shift);
         line.invalidate_mark_usage();
         for (int c = column; c < width() - shift; ++c) replace_cell(line[c], std::move(line[c + shift]));
-        erase_range(line, width() - shift, width());
+        clear_shift_gap(line, width() - shift, width());
         wrap_pending = false; invalidate_attachment();
     }
     void reset() {
