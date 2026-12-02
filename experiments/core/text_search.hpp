@@ -2,8 +2,8 @@
 // Each work unit consumes one UTF-8 byte or loads/checks one bounded physical
 // row; one rewind may also examine at most query_byte_limit preceding bytes'
 // row metadata and prune at most result_hard_limit results. No entire text
-// document is copied. Returned row values are bounded by Screen's 500-cell and
-// 16-combining-mark limits; metadata is bounded by retained history + live rows.
+// document is copied. Its row values are bounded by the screen width and mark
+// budgets. Metadata is bounded by the number of retained history and live rows.
 #pragma once
 #include "text_document.hpp"
 #include <algorithm>

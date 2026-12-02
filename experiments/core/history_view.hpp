@@ -77,12 +77,17 @@ class HistoryViewport {
     uint64_t layout_revision_ = 0;
     uint64_t projection_request_ = 0;
     bool following_ = true;
-    // Projection accepts the core's bounded base-scalar plus combining-mark
-    // representation. Imported Cell values need the same structural check;
-    // accepting arbitrary text would defeat the per-page work bound.
+    // A normal lead contains a base and its marks. A spill fragment occupies
+    // one column but contains only zero-width scalars, including its first.
+    // Imported cells must match one of these shapes before copying any bytes.
     static bool complete_atom(const Cell& cell) {
-        if ((cell.width != 1 && cell.width != 2) || cell.text.empty() ||
-            cell.text.size() > 68 || cell.marks > 16) return false;
+        constexpr size_t maximum_marks = Line::reserved_marks_per_cell + Line::shared_mark_limit;
+        if ((cell.width != 1 && cell.width != 2) || cell.clipped || cell.leading_spacer ||
+            cell.text.empty() || cell.marks > maximum_marks) return false;
+        if (cell.grapheme_fragment && (cell.width != 1 || !cell.written)) return false;
+        const size_t expected_scalars = cell.grapheme_fragment ? cell.marks : cell.marks + 1;
+        const int first_width = cell.grapheme_fragment ? 0 : cell.width;
+        if (cell.text.size() > 4 * expected_scalars) return false;
         size_t count = 0;
         uint32_t scalar = 0, minimum = 0;
         unsigned remaining = 0;
@@ -100,10 +105,10 @@ class HistoryViewport {
                 if (--remaining) continue;
             }
             if (scalar < minimum || scalar > 0x10ffff || (scalar >= 0xd800 && scalar <= 0xdfff) ||
-                scalar_width(scalar) != (count ? 0 : cell.width)) return false;
+                scalar_width(scalar) != (count ? 0 : first_width)) return false;
             ++count;
         }
-        return !remaining && count == cell.marks + 1;
+        return !remaining && count == expected_scalars;
     }
     void sync_epoch(const Screen& screen) {
         if (observed_epoch_ == screen.buffer_epoch()) return;
@@ -246,7 +251,7 @@ public:
                     : line.content_columns;
                 for (size_t index = 0; index < line.size();) {
                     const auto& cell = line[index];
-                    if (!complete_atom(cell) || cell.clipped || cell.grapheme_fragment || cell.leading_spacer)
+                    if (!complete_atom(cell))
                         throw std::invalid_argument("projection requires complete bounded core Unicode atoms");
                     const auto cells = static_cast<size_t>(cell.width);
                     if (cells == 2) {
@@ -329,8 +334,8 @@ public:
         }
     }
     // Explicit, read-only projection of complete core Unicode atoms. At most
-    // 200 source fragments of 500 cells, with 68 bytes per lead, are examined;
-    // no prefix/history expansion is performed. A wide pair never splits.
+    // 200 source fragments of 500 cells are examined. Each lead is validated
+    // against the core mark limit. A wide pair never splits.
     // The result owns display cells (row ids stay zero) and maps them to source
     // identities. It does not infer a display caret from the protocol cursor.
     // Legacy viewport totals describe physical rows, so projected pages leave
@@ -402,7 +407,7 @@ public:
                 : line.content_columns;
             for (size_t index = 0; index < line.size();) {
                 const auto& cell = line[index];
-                if (!complete_atom(cell) || cell.clipped || cell.grapheme_fragment || cell.leading_spacer)
+                if (!complete_atom(cell))
                     throw std::invalid_argument("projection requires complete bounded core Unicode atoms");
                 const auto cells = static_cast<size_t>(cell.width);
                 if (cells == 2) {
