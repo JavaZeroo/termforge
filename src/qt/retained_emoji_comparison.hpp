@@ -115,6 +115,7 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
     };
     quint64 time = 1000;
     int mouse_checks = 0, clipboard_checks = 0;
+    std::string cursor_trace;
     for (int index = 0; index < phases.size(); ++index) {
         const auto phase = phases.at(index).toObject();
         const auto grid = phase.value("grid").toArray();
@@ -134,6 +135,8 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
         const auto selected = phase.value("mouse_triple").toArray();
         require(selected.size() == 4, "missing original mouse selections");
         const auto& screen = model.screen();
+        cursor_trace += " " + std::to_string(width) + "x25 core=" + std::to_string(screen.row + 1) + ";" +
+                        std::to_string(screen.column + 1) + " native=" + read_binary(directory / ("cursor-" + id));
         require(index == 0 || screen.scrollback_lines() >= 6, "the marked rows did not enter scrollback");
         if (long_marks) require(screen.grapheme_overflows() == 1, "resize lost or repeated the mark spill");
         const termforge::TextDocument document(screen);
@@ -192,7 +195,12 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
     wait([&] {return model.finished();}, "retained Unicode child did not finish");
     require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && !model.active_processes_after(), "retained Unicode cleanup failed");
-    require(read_binary(directory / "replies.hex") == expected_replies, "real child received a different CPR");
+    const auto received = read_binary(directory / "replies.hex");
+    if (received != expected_replies) {
+        std::cerr << "retained cursor expected:\n" << expected_replies << "child:\n" << received
+                  << "phase endpoints:" << cursor_trace << '\n';
+        throw std::runtime_error("real child received a different CPR");
+    }
     std::cout << "{\"scenario\":\"" << (long_marks ? "retained-marks-history" : "retained-emoji-history")
               << "\",\"phases\":5,\"mouse_checks\":" << mouse_checks
               << ",\"native_clipboard_checks\":" << clipboard_checks << ",\"find_checks\":" << (long_marks ? phases.size() : 0)
