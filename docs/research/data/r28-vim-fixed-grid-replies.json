@@ -64,5 +64,43 @@
     "error": "unexpected reply during the Vim edit",
     "observed_mismatched_bytes": null
   },
-  "scope": "The original fixed-grid failure did not record the mismatched bytes. These runs do not establish its cause or validate the original MSYS resize case."
+  "scope": "The original fixed-grid failure did not record the mismatched bytes. These runs do not establish its cause or validate the original MSYS resize case.",
+  "fixed_grid_recurrence": {
+    "run": "https://github.com/JavaZeroo/termforge/actions/runs/46890272654/job/143492172940",
+    "commit": "2a74c50",
+    "environment": "GitHub-hosted Windows Server 2025, fixed 80x24, Qt offscreen, bundled Microsoft ConPTY, unmodified pinned Vim 9.1 and MSYS DLL",
+    "failed_repetition": 3,
+    "checked_outbound_input_hex": "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b3152691b5b333b315254465f43414e4449444154455f545549",
+    "mismatched_reply_zero_based_index": 5,
+    "final_reply_byte_offset": 37,
+    "old_expected_hex": "1b5b313b3152",
+    "actual_reply_hex": "1b5b333b3152",
+    "conpty_output_bytes_at_failure": 2447,
+    "conpty_output_sha256": "d8f130c0d2e6def53a00025b829bbcfc8a6ff8ac8e484f2e87383017985b5cb8",
+    "reviewed_output_offset": [
+      2211,
+      2343
+    ],
+    "last_two_cpr_and_intervening_output_hex": "1b5b313b31481b5b3f3235681b5b3f346d1b5b366e1b5b333b3148071b502b71343336661b5c1b502b71366237351b5c1b502b71366236341b5c1b502b71366237321b5c1b502b71366236631b5c1b502b71323333321b5c1b502b71323333341b5c1b502b71323536391b5c1b502b71326133371b5c1b502b71366233311b5c1b5b366e",
+    "visible_insert_mode_and_full_edit_before_failure": true,
+    "save_quit_and_shell_answer_in_this_attempt": null
+  },
+  "fixed_grid_local_capture": {
+    "source": "034f3c7aab6197997213bedb8ab99a703e268396",
+    "runtime_files_checked": 30,
+    "environment": "Windows 11 x64, Qt 6.10.3 offscreen, fixed bundled ConPTY, pinned Vim and original MSYS DLL, fixed 80x24. SHA-256 of all 30 deployed files verified against the source package.",
+    "capture": "In the owned Qt process, observe successful ReadFile on the ConPTY output pipe and successful WriteFile for CPRs. Identify DSR number four and the next one by stream order, independently of their prefixes. Retain only their control interval and the contiguous control prefix before the fourth DSR. The checked outbound bytes are the unmodified test executable’s edit_input_hex from the same run.",
+    "last_two_cpr_and_intervening_output_hex": "1b5b313b31481b5b3f323568071b5b3f346d1b5b366e1b5b313b31481b502b71343336661b5c1b502b71366237351b5c1b502b71366236341b5c1b502b71366237321b5c1b502b71366236631b5c1b502b71323333321b5c1b502b71323333341b5c1b502b71323536391b5c1b502b71326133371b5c1b502b71366233311b5c1b50247120711b5c1b5b3f313224701b5b366e",
+    "checked_outbound_input_hex": "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b3152691b5b313b315254465f43414e4449444154455f545549",
+    "final_reply_byte_offset": 37,
+    "actual_reply_hex": "1b5b313b3152",
+    "saved_hex": "54465f43414e4449444154455f5455490a",
+    "shell_answer": 750,
+    "exit_code": 0,
+    "job_after": {
+      "active": 0,
+      "total": 5,
+      "terminated": 0
+    }
+  }
 }

@@ -1,4 +1,5 @@
 #include "tui_test_support.hpp"
+#include "vim_capability_probe.hpp"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -60,11 +61,18 @@ void check_painted(SessionModel& model, TerminalWidget& window) {
         require(row_text(page->lines[offset + i]) == row_text(rows[i]), "painted Vim row differs");
 }
 
-// The glyph-width probe advances from 2;1 to 2;2. Subsequent CPRs
-// follow a move to 3;1 or home. DA2 triggers Vim's extra capability probes.
+// The first five replies have fixed request positions. For the final CPR the
+// host must return the position in the actual output from that Vim process.
 void check_edit_input(const std::string& bytes, const std::string& transport) {
+    std::string capability_reply;
+    try {
+        capability_reply = vim_capability_reply(transport);
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << " transport_hex=" << QByteArray::fromStdString(transport).toHex().constData() << '\n';
+        throw;
+    }
     const std::vector<std::string> expected{
-        "\x1b[2;2R", "\x1b[3;1R", "\x1b[1;1R", "\x1b[>65;330;0c", "\x1b[1;1R", "\x1b[1;1R"
+        "\x1b[2;2R", "\x1b[3;1R", "\x1b[1;1R", "\x1b[>65;330;0c", "\x1b[1;1R", capability_reply
     };
     std::string keys;
     size_t next = 0;
@@ -84,7 +92,50 @@ void check_edit_input(const std::string& bytes, const std::string& transport) {
     require(next == expected.size() && keys == "iTF_CANDIDATE_TUI", "incomplete Vim replies or edit input");
 }
 
+void check_recorded_probe(const QJsonObject& record) {
+    const auto decoded = [&](const char* key) {
+        const auto hex = record.value(key).toString().toLatin1();
+        const auto data = QByteArray::fromHex(hex);
+        require(!hex.isEmpty() && data.toHex() == hex, "invalid recorded Vim probe bytes");
+        return data.toStdString();
+    };
+    const auto output = decoded("last_two_cpr_and_intervening_output_hex");
+    const auto input = decoded("checked_outbound_input_hex");
+    const auto actual = decoded("actual_reply_hex");
+    const auto offset = record.value("final_reply_byte_offset").toInt(-1);
+    require(offset >= 0 && static_cast<size_t>(offset) <= input.size() &&
+            input.compare(offset, actual.size(), actual) == 0 && vim_capability_reply(output) == actual,
+            "recorded cursor and the last query disagree");
+    check_edit_input(input, output);
+}
+
+void check_recorded_probes(const QString& path) {
+    const auto records = QJsonDocument::fromJson(contents(path)).object();
+    const auto hosted = records.value("fixed_grid_recurrence").toObject();
+    const auto local = records.value("fixed_grid_local_capture").toObject();
+    require(hosted.value("old_expected_hex") == local.value("actual_reply_hex") &&
+            hosted.value("actual_reply_hex") != local.value("actual_reply_hex"),
+            "Vim probe references must exercise both observed cursor positions");
+    check_recorded_probe(hosted);
+    check_recorded_probe(local);
+}
+
+class ObservedSystemClipboard final : public ClipboardReader {
+    SystemClipboardReader reader_;
+public:
+    ClipboardRead read(quintptr owner) override {
+        std::cerr << "Vim hosted paste checkpoint=system-read-started\n";
+        auto result = reader_.read(owner);
+        std::cerr << "Vim hosted paste checkpoint=system-read-returned expected_text="
+                  << (result.status == ClipboardRead::Status::ok && result.text == u"\u4e2d-Z") << '\n';
+        return result;
+    }
+};
+
 QJsonObject scenario(const QString& source, bool clipboard_paste) {
+    const auto checkpoint = [clipboard_paste](const char* phase) {
+        if (clipboard_paste) std::cerr << "Vim hosted paste checkpoint=" << phase << '\n';
+    };
     if (clipboard_paste) {
         require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
                 QGuiApplication::platformName() == "windows", "system clipboard test requires hosted Windows QPA");
@@ -120,10 +171,12 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     require(model.start((QString::fromWCharArray(sys) + "\\cmd.exe").toStdWString(), L"/d /q /k run.cmd",
                         workspace.path().toStdWString(), observe_input), "could not start Vim shell");
     require(model.uses_host_resize_maps(), "Vim requires the fixed-source ConPTY product path");
+    checkpoint("shell-started");
     wait(model, [&] { return contents(workspace.filePath("entered")) == "80x24" &&
         editor_grid(model, 80, 24, "", false); }, "80x24 Vim entry differs");
     check_painted(model, window);
     require(model.application_cursor_keys(), "Vim application cursor mode missing");
+    checkpoint("editor-ready");
     QTest::keyClicks(&window, "i");
     wait(model, [&] { return contents(workspace.filePath("inserted")) == "INSERT" &&
         editor_grid(model, 80, 24, "", true); }, "Vim did not enter insert mode");
@@ -134,19 +187,44 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     check_painted(model, window);
     auto edited_input = input_bytes();
     check_edit_input(edited_input, model.transport_capture());
+    checkpoint("edit-and-replies-verified");
     QByteArray expected_file("TF_CANDIDATE_TUI");
     if (clipboard_paste) {
         require(model.bracketed_paste(), "Vim did not enable bracketed paste");
+        window.setClipboardReaderForTest(std::make_unique<ObservedSystemClipboard>());
         const auto result = SystemClipboardWriter(window).write(u"\u4e2d-Z");
         require(result.status == ClipboardWrite::Status::ok && IsClipboardFormatAvailable(CF_UNICODETEXT),
                 "could not publish the controlled Unicode clipboard");
+        checkpoint("clipboard-published");
+        QTimer modal_check;
+        bool unexpected_dialog = false;
+        QObject::connect(&modal_check, &QTimer::timeout, &window, [&] {
+            if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+                unexpected_dialog = true;
+                checkpoint("unexpected-dialog");
+                dialog->reject();
+            }
+        });
+        modal_check.start(100);
         QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+        checkpoint("shortcut-dispatched");
         expected_file += "\xe4\xb8\xad-Z";
-        wait(model, [&] { return window.paste_notice() == "Pasted" &&
-            editor_grid(model, 80, 24, expected_file.toStdString(), true); }, "Vim did not insert the Unicode paste");
+        QString last_notice;
+        wait(model, [&] {
+            const auto notice = window.paste_notice();
+            if (notice != last_notice) {
+                std::cerr << "Vim hosted paste notice=" << notice.toStdString() << '\n';
+                last_notice = notice;
+            }
+            return unexpected_dialog || (notice == "Pasted" &&
+                editor_grid(model, 80, 24, expected_file.toStdString(), true));
+        }, "Vim did not insert the Unicode paste");
+        require(!unexpected_dialog, "single-line Vim paste unexpectedly opened a dialog");
+        checkpoint("pasted-grid-verified");
         check_painted(model, window);
         edited_input += "\x1b[200~\xe4\xb8\xad-Z\x1b[201~";
         require(input_bytes() == edited_input, "Vim paste did not use one complete bracketed UTF-8 frame");
+        checkpoint("paste-verified");
     }
     expected_file += '\n';
     require(!QFile::exists(workspace.filePath("resized")), "unexpected VimResized during fixed-size edit");
@@ -160,6 +238,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     wait(model, [&] { return has_line("TF_VIM_EXIT_0") && has_line("TF_READY>"); }, "Vim did not return to cmd");
     require(input_bytes() == edited_input + "\x1b:wq\r", "save and quit key bytes differ");
     require(contents(workspace.filePath("editor.txt")) == expected_file, "saved Vim file differs");
+    checkpoint("saved-and-returned");
     require(model.screen().active_buffer() == termforge::ScreenBuffer::primary && !model.application_cursor_keys() &&
             has_line("TF_VIM_PRIMARY"), "original primary screen or cursor mode did not return");
     const auto clean = [](const auto& lines) {
@@ -190,12 +269,17 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
 }
 
 int main(int argc, char** argv) {
-    if (!owned_job_ready()) return 2;
-    QApplication app(argc, argv);
-    const auto arguments = app.arguments();
-    const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
-    if (arguments.size() != 2 && !paste) return 2;
     try {
+        if (argc == 3 && std::string_view(argv[1]) == "--probe-reference") {
+            QCoreApplication app(argc, argv);
+            check_recorded_probes(app.arguments().last());
+            return 0;
+        }
+        if (!owned_job_ready()) return 2;
+        QApplication app(argc, argv);
+        const auto arguments = app.arguments();
+        const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
+        if (arguments.size() != 2 && !paste) return 2;
         std::cout << QJsonDocument(scenario(arguments.last(), paste)).toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& error) {
