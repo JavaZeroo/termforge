@@ -26,11 +26,14 @@ inline void Workspace::scenario_shells() {
             // WSL also has to show a fresh prompt after its marker; record that
             // condition explicitly instead of leaving it to inference.
             const std::string size_marker = "TF_SIZE_" + std::to_string(columns) + "x" + std::to_string(rows);
-            const bool transport_completed = tab.launch->kind != L"wsl" ||
-                tf_shell_test::transport_output_completed(tab.shell->observed_output(), size_marker);
-            if (tab.launch->kind == L"wsl")
+            bool transport_completed = true;
+            if (tab.launch->kind == L"wsl") {
+                const auto observation = tf_shell_test::observe_transport_output(
+                    tab.shell->observed_output(), size_marker, wsl_size_command_echo_);
+                transport_completed = observation.completed();
                 tf_shell_test::local_shell_transport_probe(diagnostic_directory, role,
-                                                           tab.shell->observed_output(), size_marker);
+                                                           tab.shell->observed_output(), size_marker, observation);
+            }
             tf_shell_test::local_shell_size_readiness(
                 diagnostic_directory, role, static_cast<unsigned long>(columns), static_cast<unsigned long>(rows),
                 tab.shell->settled(),
@@ -58,7 +61,9 @@ inline void Workspace::scenario_shells() {
         }
         for (const auto group : {Group::bottom, Group::main}) for (auto& tab : group_tabs(group)) {
             tab.shell->begin_output_observation();
-            tab.shell->check_size(tab.launch && tab.launch->kind==L"wsl"?shell_size_event_:L"");
+            const bool wsl = tab.launch && tab.launch->kind==L"wsl";
+            const auto command = tab.shell->check_size(wsl ? shell_size_event_ : L"");
+            if(wsl) wsl_size_command_echo_ = utf8(command.c_str());
         }
     };
     auto size_markers_ready = [&] {
@@ -75,20 +80,10 @@ inline void Workspace::scenario_shells() {
             if(!tab.launch || tab.launch->kind!=L"wsl") continue;
             const auto [columns,rows]=tab.shell->grid_dimensions();
             const auto marker="TF_SIZE_"+std::to_string(columns)+"x"+std::to_string(rows);
-            // WSL echoes the helper's command line into the same window, and conhost
-            // renders the helper's CRLF as ESC[row;1H, which the transport oracle
-            // must not treat as a record boundary (#80). Drop the echo by reopening
-            // the observation window once the echo is present but the marker is not,
-            // so the oracle judges marker plus prompt only.
-            const auto observed=tab.shell->observed_output();
-            if(observed.find("shell_size_client")!=std::string::npos &&
-               observed.find(marker)==std::string::npos) {
-                tab.shell->begin_output_observation();
-                return false;
-            }
             // WSL's native helper can still own console input after its marker.
             // Wait for its shell's fresh prompt before starting sequential exits.
-            if(!tf_shell_test::transport_output_completed(tab.shell->observed_output(),marker)) return false;
+            if(!tf_shell_test::transport_output_completed(tab.shell->observed_output(),marker,wsl_size_command_echo_))
+                return false;
         }
         return true;
     };

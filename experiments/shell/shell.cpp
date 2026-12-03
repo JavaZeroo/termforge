@@ -269,7 +269,7 @@ class ShellWindow {
             surface_ = std::make_unique<Bitmap>(renderer_->x(parser_.screen.width()), renderer_->y(parser_.screen.height()));
         }
     }
-    void query_size(bool fixture_output_only = false, std::wstring_view release_event = {}) {
+    std::wstring query_size(bool fixture_output_only = false, std::wstring_view release_event = {}) {
         wchar_t path[32768]{};
         const DWORD n = GetModuleFileNameW(nullptr, path, 32768);
         require(n && n < 32768, "size client path failed");
@@ -279,8 +279,8 @@ class ShellWindow {
         // Absolute synthetic helper; it independently queries the child console.
         auto command=command_prefix_ + L"\"" + file + L"\"";
         if(!release_event.empty()) command+=L" --wait-event \""+std::wstring(release_event)+L"\"";
-        command+=L"\r";
-        if(fixture_output_only) fixture_command(command); else type(command);
+        if(fixture_output_only) fixture_command(command+L"\r"); else type(command+L"\r");
+        return command;
     }
 
     bool line_is(const std::string& expected) const {
@@ -1416,7 +1416,7 @@ public:
     bool closing() const { return closing_; }
     void close() { begin_close(); }
     void command(const std::wstring& text) { type(text); }
-    void check_size(std::wstring_view release_event = {}) { query_size(false,release_event); }
+    std::wstring check_size(std::wstring_view release_event = {}) { return query_size(false,release_event); }
     void fixture_command(const std::wstring& text) {
         // Producer control for the owned history fixture, not a UI input
         // gesture: background output must be tested without typing in a view.

@@ -51,6 +51,7 @@ class Workspace {
     std::unique_ptr<tf_shell_test::WorkflowSystemState> workflow_system_;
     tf_conpty::Handle shell_size_release_;
     std::wstring shell_size_event_;
+    std::string wsl_size_command_echo_;
     bool shell_size_fence_observed_ = false;
     // Elapsed milliseconds from workspace startup, for the four-shell scenario.
     int64_t wsl_exit_posted_ms_ = 0, wsl_collection_observed_ms_ = 0;
