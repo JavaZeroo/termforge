@@ -1,0 +1,162 @@
+{
+  "schema": "termforge-r28-vim-native-paste-wait-v1",
+  "fixture": {
+    "vim_exe_sha256": "2e0fda63a89171adfc46c9417d5105cc39ed778cc69a890b83a4eabc34e7646a",
+    "original_msys_dll_sha256": "3096d2ba9be20e90be1399edd391bac65d84bc387f5a419b502c9b326081930f",
+    "grid": [80, 24],
+    "locale": "C.UTF-8",
+    "clipboard": "eager CF_UNICODETEXT, U+4E2D U+002D U+005A",
+    "shortcut": "QTest::keyClick on the focused terminal widget, Ctrl+Shift+V",
+    "windows_qpa": "Qt 6.10.3 windows, GitHub-hosted Windows Server 2025 x64",
+    "fixed_conpty": "1.25.260930003-termforge.6",
+    "supervisor_timeout_seconds": 25,
+    "grid_wait_ms": 4000,
+    "paste_wire_hex": "1b5b3230307ee4b8ad2d5a1b5b3230317e",
+    "saved_file_hex": "54465f43414e4449444154455f545549e4b8ad2d5a0a"
+  },
+  "prior_timeouts": [
+    {
+      "source": "a79269a",
+      "job": "https://github.com/JavaZeroo/termforge/actions/runs/46895247916/job/143509754901",
+      "timed_out": true,
+      "active_at_timeout": 5,
+      "checkpoint_coverage": "No per-paste checkpoint."
+    },
+    {
+      "source": "59c26c07b5446f0695ad54308e677672ffb98b95",
+      "job": "https://github.com/JavaZeroo/termforge/actions/runs/46898062274/job/143519751309",
+      "timed_out": true,
+      "active_at_timeout": 5,
+      "last_checkpoint": "clipboard-published",
+      "next_implemented_checkpoint": "paste-verified",
+      "unobserved_between": ["shortcut dispatch", "worker clipboard read", "GUI callback", "transfer", "Vim edit", "painted page and wire comparison"]
+    }
+  ],
+  "alternative_failure": {
+    "source": "eb6af5f",
+    "job": "https://github.com/JavaZeroo/termforge/actions/runs/46895422929/job/143510373608",
+    "last_stage": "initial 80x24 editor grid, before keyboard edit or clipboard publication",
+    "input_hex": "1b5b323b3252",
+    "timed_out": false,
+    "exit": 1
+  },
+  "official_checkpoints": {
+    "source": "9c69c86d9189fc0673b7a4898bdcde0d3eaef3a1",
+    "job": "https://github.com/JavaZeroo/termforge/actions/runs/46901308341/job/143531362150",
+    "result": "Completed the hosted Vim paste and restored the original shell after adding shortcut and clipboard-reader checkpoints."
+  },
+  "instrumented_sessions": {
+    "source": "c2f3b23059029c6a3929e5338bb29bcee0a41001",
+    "base": "9c69c86d9189fc0673b7a4898bdcde0d3eaef3a1",
+    "job": "https://github.com/JavaZeroo/termforge/actions/runs/47049067586/job/144056083167",
+    "windows_image_version": "20261123.321.1",
+    "conpty_dll_sha256": "fb425de93de8a510acb3351d4a9e5926cbdb5cb5cea32e01d327a352b5f62bf3",
+    "openconsole_exe_sha256": "b70feb3a9471702a207d8eb0e42d25fb797193aaa4523b98a2aed93d23422350",
+    "readconsole_control": {"trials": 1, "matched_utf8": true, "job_active": 0, "job_total": 4, "job_terminated": 0},
+    "vim_trials": 12,
+    "vim_trials_passed": 12,
+    "all_vim_saved_file_matched": true,
+    "all_restored_shell_answers": 750,
+    "each_vim_job": {"active": 0, "total": 5, "terminated": 0},
+    "only_slow_snapshot": {
+      "vim_trial": 1,
+      "clock": "GetTickCount64 milliseconds on the runner",
+      "publication_and_shortcut_return": 507328,
+      "worker_clipboard_closed_expected_utf16": 507343,
+      "gui_join_returned": 507343,
+      "complete_transport_write": 507343,
+      "snapshot": 509140,
+      "clipboard_open": false,
+      "clipboard_still_owned_by_test": true,
+      "gui_wait_chain": {"nodes": 1, "type": "WctThreadType", "status": "WctStatusRunning", "cycle": false},
+      "reader_wait_chain_error": 87,
+      "eventual_result": "notice Pasted, grid and physical paint verified, expected file saved and original cmd restored"
+    }
+  },
+  "application_and_paint": {
+    "source": "7e328c07593c80a0b22079bf65d0f96b13042a8a",
+    "job": "https://github.com/JavaZeroo/termforge/actions/runs/47050565884/job/144061159735",
+    "conpty_dll_sha256": "4f3a157dea053b8a9dfc43e6ac66bac78303d70cd25910169b45d92292cffe90",
+    "openconsole_exe_sha256": "4e2f78ed0cc9b56de6c4d47aeac5acd1c479f38cc0f7c8e0d4396df004a8953b",
+    "witness": "A Vim TextChangedI autocommand created a marker only when getline(1) matched the entire expected line. An independent worker checked the file. The ConPTY reader recorded a chunk containing the expected UTF-8 sequence before queuing output for Qt. Qt recorded event durations using GetTickCount64. All original checks remained active.",
+    "clock": "GetTickCount64 milliseconds, at the observer (first two witnesses may share a clock tick)",
+    "sessions": [
+      {
+        "order": "Vim before clipboard control",
+        "shortcut_start": 525500,
+        "pipe_write": 525500,
+        "qt_set_pasted": 525515,
+        "vim_marker_observed": 525781,
+        "conpty_output_with_cjk": 525781,
+        "snapshot": {"tick": 527312, "event": 12, "class": "QWidget", "vim_marker_present": true, "clipboard_open": false},
+        "nested_event_ms": {"Paint": 3000, "UpdateRequest": 3000},
+        "grid_verified": 528781
+      },
+      {
+        "order": "new Vim process after independent ReadConsoleW control",
+        "shortcut_start": 531015,
+        "pipe_write": 531031,
+        "conpty_output_with_cjk": 531031,
+        "qt_set_pasted": 531046,
+        "vim_marker_observed": 531046,
+        "nested_event_ms": {"Paint": 219, "UpdateRequest": 219},
+        "grid_verified": 531265
+      }
+    ],
+    "readconsole_matched": true,
+    "both_vim_files_and_shell_answers_matched": true
+  },
+  "first_glyph_controls": {
+    "source": "201705f3713ea13a853d137e36529371da4fd05b",
+    "windows_image_version": "20261123.321.1",
+    "qt_archive_sha256": "4db84dee7fe3c558f242bef0a88852613af76580dc6d2b24596479f47004dad7",
+    "method": "On each of two fresh hosts, before publishing the clipboard, draw one cell to a 2-column QImage using the terminal font and production paint_cell_text function. Time the QPainter::drawText call for U+4E2D in the real widget after paste. Preserve the exact Vim edit, bracketed wire, actual grid, saved file, restored shell and supervision assertions.",
+    "ascii": {
+      "job": "https://github.com/JavaZeroo/termforge/actions/runs/47051856724/job/144065503601",
+      "conpty_dll_sha256": "7cf366094d0951bad21736e959c2c086322bb0ff123c2e880a412c792b3cc668",
+      "openconsole_exe_sha256": "ae8ae1871dd9836bda2c930fb283480d1f295799bd8342d4e92b4141064c3e67",
+      "control_text": "A",
+      "control_draw_ms": 0,
+      "pipe_write": 467140,
+      "qt_set_pasted": 467140,
+      "vim_marker_observed": 467140,
+      "conpty_output_with_cjk": 467140,
+      "first_widget_han_draw_start": 467156,
+      "snapshots": [
+        {"tick": 468937, "event": 12, "receiver": "QWidget", "drawing_han": true, "vim_marker_present": true, "clipboard_open": false, "gui_wait_chain_cycle": false},
+        {"tick": 473703, "event": 12, "receiver": "QWidget", "drawing_han": true, "vim_marker_present": true, "clipboard_open": false, "gui_wait_chain_cycle": false}
+      ],
+      "first_widget_han_draw_end": 478468,
+      "draw_ms_by_call": [11312, 0],
+      "nested_event_ms": {"Paint": 11312, "UpdateRequest": 11312},
+      "grid_verified": 478468
+    },
+    "han": {
+      "job": "https://github.com/JavaZeroo/termforge/actions/runs/47051856724/job/144065503970",
+      "conpty_dll_sha256": "cef426ca9cddb0e110d90e710259b522c1a743bb6e3bb00b0881a5e93069f357",
+      "openconsole_exe_sha256": "6197562f8af6abbc6e39e066bcbe9997da1d397845c8096485ec5160ff9f4e89",
+      "control_text": "中",
+      "control_draw_ms": 2703,
+      "pipe_write": 547718,
+      "qt_set_pasted": 547734,
+      "vim_marker_observed": 547734,
+      "conpty_output_with_cjk": 547734,
+      "first_widget_han_draw_start": 547734,
+      "first_widget_han_draw_end": 547734,
+      "draw_ms_by_call": [0, 0],
+      "grid_verified": 547734
+    },
+    "both_sessions": {
+      "post_paste_QTextLayout": {"requested_family": "Roboto Mono", "reported_raw_family": "MS UI Gothic", "glyph_count": 1, "glyph_index": 2928},
+      "file_bytes": 22, "saved_file_matched": true, "shell_answer": 750,
+      "each_job": {"active": 0, "total": 5, "terminated": 0}
+    }
+  },
+  "limitations": [
+    "The two 25-second timeouts did not record the thread and application witnesses available on the diagnostic branches. The root cause of either timeout is unknown.",
+    "Times are GetTickCount64 readings or differences on a single runner. The Vim marker is sampled after Vim created it. Observers and additional writes to the log can affect scheduling.",
+    "The hosted Windows Server 2025 runs use the windows QPA and real system clipboard. Ctrl+Shift+V is delivered by QTest::keyClick. These observations do not provide Windows 11 or physical-keyboard acceptance.",
+    "The independent ReadConsoleW process and Vim run in separate jobs. Vim uses its original MSYS DLL. Its own buffer marker and saved file establish what Vim accepted.",
+    "The first-glyph controls run on separate hosts with separately built fixed-ConPTY binaries from the same source. Zero elapsed means both clock reads fell in one clock tick. The post-paste QTextLayout is a separate observation and does not identify the internal call or font responsible for the original QPainter time."
+  ]
+}
