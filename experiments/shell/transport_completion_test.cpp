@@ -10,6 +10,23 @@ static void check(bool value, const char* detail) {
 int main() {
     try {
         using tf_shell_test::transport_output_completed;
+        const std::string size_command="\"/mnt/d/build/shell_size_client.exe\"";
+        const std::string size_marker="TF_SIZE_54x12";
+        const std::string size_frame="\x1b[10;1H"+size_marker+"\r\n";
+        const std::string size_prompt="TF> \x1b]0;shell_size_client.exe\a\x1b[?25h";
+        const std::string size_echo="\"\x1b[?1004h\x1b[?25l"+size_command.substr(1);
+        check(transport_output_completed(size_echo+size_frame+size_prompt, size_marker, size_command),
+              "coalesced WSL command echo, CUP, native size and returned prompt");
+        check(!transport_output_completed(size_echo+size_frame, size_marker, size_command),
+              "a held native size helper has no fresh WSL prompt");
+        check(!transport_output_completed(size_echo+size_frame+size_prompt, size_marker),
+              "unidentified command echo cannot frame a CUP record");
+        check(!transport_output_completed("echo "+size_command+size_frame+size_prompt, size_marker, size_command),
+              "a different echoed command cannot frame size output");
+        check(!transport_output_completed(size_echo+"\x1b[10;2H"+size_marker+"\r\n"+size_prompt, size_marker, size_command),
+              "a non-column-one move does not frame size output");
+        check(!transport_output_completed(size_echo+size_frame+"\x1b]0;TF> \a", size_marker, size_command),
+              "a prompt in a title cannot establish return");
         const std::string marker="TF_CMD_DIR=restore-cmd \xe7\x9b\xae\xe5\xbd\x95";
         const std::string line=marker+"\r\n";
         const std::string title="\x1b]0;cmd.exe - echo  "+marker;
