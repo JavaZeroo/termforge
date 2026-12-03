@@ -19,7 +19,7 @@ python -m tools.prepare_qt_build --conpty-pair local/conpty-source-build/candida
 
 准备脚本核对源码、补丁、许可、NOTICE 和双文件实际哈希，并生成这次构建的固定清单。CI 在同一作业构建与验证文件对。原生源码、构建输出和准备目录均保存在忽略的 `local/` 下。本地 Qt SDK、CRT 及应用构建参数见 [Qt 复建说明](../qt/README.md)。
 
-根构建将 `TERMFORGE_CONPTY_BACKEND_DIR` 设为准备目录下 `conpty/` 的绝对路径。配置和每次构建都核对双文件、MIT 许可和 NOTICE，再部署至程序旁的 `conpty-backend/`。运行时 `Backend::for_qt_product()` 以编译时绑定的哈希查验文件对，并加载有序焦点查询创建接口和有序重排接口。后端模块在 create/resize/close 期间保持加载。Console 字符宽度策略沿用 `0x18`；完整 Unicode 与原生控制台匹配仍须验证。
+根构建将 `TERMFORGE_CONPTY_BACKEND_DIR` 设为准备目录下 `conpty/` 的绝对路径。配置和每次构建都核对双文件、MIT 许可和 NOTICE，再部署至程序旁的 `conpty-backend/`。运行时 `Backend::for_qt_product()` 以编译时绑定的哈希查验文件对，并加载有序焦点查询创建接口和有序重排接口。后端模块在 create/resize/close 期间保持加载。正式 Qt 使用 Console 字宽和固定宿主的组合标记存储，共同创建标志为 `0x58`。
 
 修订版 `termforge.2` 在进入备用屏时将原生光标移至该页起点。备用屏宽度变化时同步限制保存的主屏列，保留隐藏正文直到返回时按实际宽度裁剪。两种返回顺序的固定样本均检查下一字符的写入位置。[WindTerm 对照](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/research/ui/results/2026-11-02-resize-frame-reference/README.md#2026-11-25-补充主屏保存格超出新宽度)
 
@@ -30,6 +30,8 @@ python -m tools.prepare_qt_build --conpty-pair local/conpty-source-build/candida
 修订版 `termforge.5` 修复了备用屏 RIS 切回主屏时再次清掉主屏正文的问题。主屏自身执行 RIS 仍清除内容。[原生读回与用户决定](../../docs/research/r334-ris-content.md)
 
 修订版 `termforge.6` 通过创建方的私有信号管道建立会话标识，把应用查询时的焦点模式交给同一条有序回复队列。[原版行为和固定接口](../../docs/research/r28-focus-mode-query.md)
+
+修订版 `termforge.7` 将同一格的组合标记保存在原生行，按物理列重排。正式 Qt 在 Console 字宽 `0x18` 上启用 `0x40`，底字保留每格 16 个标记名额，同一行再共享 4080 个。额度用完后下一个标记独占一列。Win32 原生格提供可表示的 BMP 底字及宽格属性。固定源码构建会校验项目共用的标量宽度表、容量和 UTF-16 转换头。为检查多个满额源行重排后的整行文字、偏移和覆盖，可向上述构建脚本传入 `-VerifyMarkRows`。[固定回放与 Win32 读回](../../docs/research/r30-win32-mark-readback.md)
 
 ## 官方包对照
 
