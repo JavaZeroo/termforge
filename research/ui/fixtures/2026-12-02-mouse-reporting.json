@@ -113,5 +113,35 @@
         ]
       ]
     }
+  },
+  "vertical_wheel": {
+    "matching_fresh_sessions": 2,
+    "input": "Qt5 viewport QWheelEvent, no buttons or keyboard modifiers. One period key after each event, then a vertical bar to end the phase. Same session writes, mode transitions and 91x25 grid as stages.",
+    "row": 3,
+    "first_column": 7,
+    "angle_deltas": [
+      120,
+      -120,
+      240,
+      -240,
+      60,
+      60,
+      -60,
+      -60
+    ],
+    "peer_hex_by_stage": [
+      "2e2e2e2e2e2e2e2e7c",
+      "1b5b4d6027232e1b5b4d6128232e1b5b4d6029232e1b5b4d612a232e1b5b4d602b232e1b5b4d602c232e1b5b4d612d232e1b5b4d612e232e7c",
+      "1b5b3c36343b373b334d2e1b5b3c36353b383b334d2e1b5b3c36343b393b334d2e1b5b3c36353b31303b334d2e1b5b3c36343b31313b334d2e1b5b3c36343b31323b334d2e1b5b3c36353b31333b334d2e1b5b3c36353b31343b334d2e7c",
+      "1b5b3c36343b373b334d2e1b5b3c36353b383b334d2e1b5b3c36343b393b334d2e1b5b3c36353b31303b334d2e1b5b3c36343b31313b334d2e1b5b3c36343b31323b334d2e1b5b3c36353b31333b334d2e1b5b3c36353b31343b334d2e7c",
+      "1b5b3c36343b373b334d2e1b5b3c36353b383b334d2e1b5b3c36343b393b334d2e1b5b3c36353b31303b334d2e1b5b3c36343b31313b334d2e1b5b3c36343b31323b334d2e1b5b3c36353b31333b334d2e1b5b3c36353b31343b334d2e7c",
+      "2e2e2e2e2e2e2e2e7c",
+      "2e2e2e2e2e2e2e2e7c"
+    ],
+    "per_session_cleanup": {
+      "active": 0,
+      "total": 1,
+      "terminated": 0
+    }
   }
 }

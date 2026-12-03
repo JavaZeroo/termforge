@@ -64,9 +64,14 @@ class WindowMouseEvents : public QObject {
     TerminalWidget& terminal_;
 public:
     std::vector<SampledMouse> samples;
+    std::vector<std::pair<QPoint, int>> wheel_samples;
     explicit WindowMouseEvents(TerminalWidget& terminal) : terminal_(terminal) {}
     bool eventFilter(QObject*, QEvent* event) override {
         const auto type = event->type();
+        if (event->spontaneous() && type == QEvent::Wheel) {
+            const auto* wheel = static_cast<QWheelEvent*>(event);
+            wheel_samples.emplace_back(wheel->position().toPoint(), wheel->angleDelta().y());
+        }
         if (event->spontaneous() && (type == QEvent::MouseButtonPress || type == QEvent::MouseMove ||
                                      type == QEvent::MouseButtonRelease || type == QEvent::MouseButtonDblClick)) {
             const auto* mouse = static_cast<QMouseEvent*>(event);
@@ -81,24 +86,29 @@ public:
     }
 };
 
-void physical_drag(TerminalWidget& terminal, const QPoint& start, const QPoint& end) {
+HWND activate_mouse_target(TerminalWidget& terminal) {
     require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
             QGuiApplication::platformName() == "windows", "requires disposable Windows QPA");
     terminal.activateWindow();
     terminal.setFocus();
     const auto owner = reinterpret_cast<HWND>(terminal.winId());
     SetForegroundWindow(owner);
+    require(GetDpiForWindow(owner) == 96 && terminal.devicePixelRatioF() == 1.0, "expected the hosted 96-DPI display");
+    return owner;
+}
+
+POINT screen_point(HWND owner, QPoint p) {
+    POINT out{p.x(), p.y()};
+    require(ClientToScreen(owner, &out), "native pointer coordinate unavailable");
+    return out;
+}
+
+void physical_drag(TerminalWidget& terminal, const QPoint& start, const QPoint& end) {
+    const auto owner = activate_mouse_target(terminal);
     const auto verify_owner = [&](POINT p) {
         return GetForegroundWindow() == owner && GetAncestor(WindowFromPoint(p), GA_ROOT) == owner;
     };
-    // Get the client origin in physical screen coordinates. This lane uses 96 DPI.
-    require(GetDpiForWindow(owner) == 96 && terminal.devicePixelRatioF() == 1.0, "expected the hosted 96-DPI display");
-    const auto device_point = [&](QPoint p) {
-        POINT out{p.x(), p.y()};
-        require(ClientToScreen(owner, &out), "native pointer coordinate unavailable");
-        return out;
-    };
-    const auto a = device_point(start), b = device_point(end);
+    const auto a = screen_point(owner, start), b = screen_point(owner, end);
     for (int i = 0; i < 50 && !verify_owner(a); ++i) QTest::qWait(10);
     require(verify_owner(a) && verify_owner(b) && !(GetAsyncKeyState(VK_LBUTTON) & 0x8000), "pointer ownership or initial state differs");
     require(SetCursorPos(a.x, a.y), "could not position native pointer");
@@ -132,6 +142,38 @@ void physical_drag(TerminalWidget& terminal, const QPoint& start, const QPoint& 
             v[0].buttons == Qt::LeftButton && v[1].buttons == Qt::LeftButton && v[2].buttons == Qt::NoButton &&
             v[0].row == 3 && v[1].row == 3 && v[2].row == 3 &&
             v[0].column == 7 && v[1].column == 10 && v[2].column == 10, "Qt physical mouse identity differs");
+}
+
+void wheel_events(TerminalWidget& terminal, const QJsonArray& deltas, QPoint first, bool physical) {
+    const auto owner = physical ? activate_mouse_target(terminal) : nullptr;
+    WindowMouseEvents witness(terminal);
+    terminal.installEventFilter(&witness);
+    auto remove = qScopeGuard([&] { terminal.removeEventFilter(&witness); });
+    for (qsizetype i = 0; i < deltas.size(); ++i) {
+        const int delta = deltas[i].toInt();
+        const QPoint point(first.x() + static_cast<int>(i) * terminal.cell_width(), first.y());
+        if (physical) {
+            const auto screen = screen_point(owner, point);
+            require(QTest::qWaitFor([&] {
+                return GetForegroundWindow() == owner && GetAncestor(WindowFromPoint(screen), GA_ROOT) == owner;
+            }), "wheel target is not the foreground terminal");
+            require(SetCursorPos(screen.x, screen.y), "failed to position the system wheel");
+            INPUT input{};
+            input.type = INPUT_MOUSE;
+            input.mi.dwFlags = MOUSEEVENTF_WHEEL;
+            input.mi.mouseData = static_cast<DWORD>(delta);
+            const auto before = witness.wheel_samples.size();
+            require(SendInput(1, &input, sizeof(input)) == 1 && QTest::qWaitFor([&] {
+                return witness.wheel_samples.size() > before;
+            }) && witness.wheel_samples.back() == std::make_pair(point, delta), "native wheel event differed");
+        } else {
+            QWheelEvent event(point, terminal.mapToGlobal(point), {}, QPoint(0, delta), Qt::NoButton,
+                              Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(&terminal, &event);
+        }
+        QTest::keyClicks(&terminal, ".");
+    }
+    QTest::keyClicks(&terminal, "|");
 }
 
 QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool hover = false,
@@ -170,7 +212,10 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
         wait(model, [&] { return row_text(model.screen().visible_lines()[2]) == marker &&
                                  model.screen().row == 11 && model.screen().column == 0; }, "missing phase or CUP");
         terminal.repaint();
-        if (physical) {
+        const auto deltas = phases.at(i).toObject()["wheel_deltas"].toArray();
+        if (!deltas.isEmpty()) {
+            wheel_events(terminal, deltas, point(7), physical);
+        } else if (physical) {
             physical_drag(terminal, point(7), point(10));
             QTest::keyClicks(&terminal, "|");
         } else {
@@ -247,6 +292,54 @@ void expect_single(const QJsonObject& observation, const QByteArray& bytes, bool
     require(observation["selection_after"].toArray() == QJsonArray{local_selection},
             "application mouse and local selection ownership differ");
 }
+
+void compare_wheel(const QJsonObject& reference, QJsonArray phases, bool physical) {
+    const auto wheel = reference["vertical_wheel"].toObject();
+    const auto deltas = wheel["angle_deltas"].toArray();
+    const auto peer = wheel["peer_hex_by_stage"].toArray();
+    require(deltas.size() == 8 && peer.size() == phases.size() && wheel["row"].toInt() == 3 &&
+            wheel["first_column"].toInt() == 7, "invalid original wheel samples");
+    QJsonArray expected;
+    QString writes;
+    for (qsizetype i = 0; i < phases.size(); ++i) {
+        auto phase = phases.at(i).toObject();
+        phase["wheel_deltas"] = deltas;
+        phases[i] = phase;
+        // Legacy (non-SGR) handling remains local, as in the drag contract.
+        const auto bytes = i == 1 ? peer.at(0).toString() : peer.at(i).toString();
+        expected.append(bytes);
+        writes += bytes;
+    }
+    if (physical) {
+        auto active = stage(phases.at(0).toObject(), "\x1b[?1000h\x1b[?1006h");
+        const auto vt = sample(QJsonArray{active}, false, true);
+        require(vt["child"].toArray() == QJsonArray{peer.at(2)} && vt["transport_hex"] == peer.at(2),
+                "system wheel did not reach the VT receiver with the original bytes");
+        const auto native = sample(QJsonArray{phases.at(0)}, true, true);
+        const auto records = native["child"].toArray().at(0).toString().split('/', Qt::SkipEmptyParts);
+        int count = 0;
+        for (const auto& record : records) {
+            const auto fields = record.split(',');
+            require(fields.size() == 4, "incomplete Win32 mouse record");
+            if (fields[3].toUInt() == MOUSE_MOVED && fields[2].toUInt() == 0) continue;
+            require(count < deltas.size() && fields[3].toUInt() == MOUSE_WHEELED &&
+                    fields[0].toInt() == 6 + count && fields[1].toInt() == 2 &&
+                    LOWORD(fields[2].toUInt()) == 0 &&
+                    static_cast<SHORT>(HIWORD(fields[2].toUInt())) * deltas.at(count).toInt() > 0,
+                    "real Win32 wheel position, buttons or direction differs");
+            ++count;
+        }
+        require(count == deltas.size(), "real Win32 wheel event count differs");
+        std::cout << QJsonDocument(QJsonObject{{"system_wheel_vt",vt},{"system_wheel_win32",native}})
+            .toJson(QJsonDocument::Compact).constData() << '\n';
+    } else {
+        const auto vt = sample(phases, false, false);
+        if (vt["child"].toArray() != expected || vt["transport_hex"].toString() != writes) {
+            std::cerr << QJsonDocument(vt).toJson(QJsonDocument::Compact).constData() << '\n';
+            throw std::runtime_error("live wheel mode or byte framing differs");
+        }
+    }
+}
 }
 
 int main(int argc, char** argv) {
@@ -257,13 +350,16 @@ int main(int argc, char** argv) {
     try {
         QFile reference(app.arguments()[1]);
         require(reference.open(QIODevice::ReadOnly), "missing reference");
-        const auto phases = QJsonDocument::fromJson(reference.readAll()).object()["stages"].toArray();
+        const auto record = QJsonDocument::fromJson(reference.readAll()).object();
+        const auto phases = record["stages"].toArray();
         require(phases.size() == 7, "incomplete WindTerm reference");
         // Baseline press/release bytes come from the original peer. The user
         // selected SGR's left button identity and held-motion final for this drag.
         const QByteArray press("\x1b[<0;7;3M"), move("\x1b[<32;10;3M"), release("\x1b[<0;10;3m");
         const auto standard = QString::fromLatin1((press + move + release + '|').toHex());
-        if (QGuiApplication::platformName() == "windows") {
+        const bool physical = QGuiApplication::platformName() == "windows";
+        compare_wheel(record, phases, physical);
+        if (physical) {
             QJsonObject tracking = phases[0].toObject();
             tracking["sent_hex"] = QStringLiteral("1b5b3f31303032681b5b3f3130303668") + tracking["sent_hex"].toString();
             const auto vt = sample(QJsonArray{tracking}, false, true);
