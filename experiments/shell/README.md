@@ -73,7 +73,7 @@ R1 的 [#12–#17 限定合同](../../docs/milestones/R1-local-text.md)和 [#18 
 | `termforge-output-heartbeat-v1` | 每 500 ms 一行：`consumed/ticks/closing/complete/pid/child_signaled/exit_code/read_error`，用于区分"静默但会话仍活着"与"子进程已退出" |
 | `termforge-resize-trace-v1` | 每次应用新网格：`old_columns/old_rows/columns/rows` 与时刻，用于判断某批重绘是在几何切换之前还是之后被消费 |
 
-`ui-shells` 场景超时时另写两份逐会话文件：`shells-size-readiness.jsonl`（`settled/marker_present/transport_completed/observed_output_tail_bytes`）与 `shells-transport-probe.jsonl`（WSL 的 `output_seen/prompt_seen/malformed/last_line`，复刻传输 oracle 的行规则）。它们只在失败路径产生，用来把"stage 5 超时"细分到具体会话与缺失条件。
+`ui-shells` 场景超时时另写两份逐会话文件：`shells-size-readiness.jsonl`（`settled/marker_present/transport_completed/observed_output_tail_bytes`）与 `shells-transport-probe.jsonl`（WSL 的 `output_seen/prompt_seen/malformed/last_line`，取自决定该次验收的同一传输解析结果）。它们只在失败路径产生，用来把"stage 5 超时"细分到具体会话与缺失条件。
 
 分析上述产物可用 `research/ui/analyze_output_trace.py <run 目录>`：它按场景汇总选区丢弃原因、心跳静默窗口与子进程状态、以及几何切换与后续重绘批次的配对。
 

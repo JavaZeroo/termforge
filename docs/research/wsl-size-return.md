@@ -34,3 +34,11 @@ ctest --test-dir build -C Release --output-on-failure
 同源码默认/system 完整 CTest 为 46/46，283.89 秒；shell 为 39 方法、81.664 秒，其中 3 项真实系统剪贴板保护跳过。全套共 12 个内部跳过，完整清单和原日志哈希列于记录，包括可选候选/真实应用依赖、hosted CF 保护、opt-in 原版故障注入和私有窗口站 OpenClipboard 拒绝；这些项目没有因 CTest 聚合通过而验收。新握手、原两轮以及 #72 保存/恢复方法在本次完整 shell 回归中均通过。
 
 candidate/system、实验官方后端及 hosted 合并配置需要各自验证。没有实际呈现、WindTerm 行为/性能等价或 R2 完成声明。#38/#35 的其余真实阻塞继续开放。
+
+## 命令回显与尺寸输出同批到达
+
+一次默认 Windows 构建在 stage5 的四个网格里都读到了实际尺寸。WSL 的 185 字节窗口含有完整的尺寸命令回显，随后是列一 CUP、`TF_SIZE_54x12`、CRLF 和新提示符 `TF> `。旧检查尝试在单独看到回显时清空观察窗口。两者同批到达时，它拒绝了完整输出，四个会话均未开始顺序退出。[原始执行](https://github.com/JavaZeroo/termforge/actions/runs/47048112560/job/144052856671)
+
+四会话检查现在保留连续的观察窗口，仅在列一 CUP 前的文字与实际发给 WSL 的命令完全匹配时识别该回显边界。这个边界之后仍须出现完整尺寸和新提示符。185 字节现场在修订前被拒绝，修订后通过。受控负例覆盖尺寸程序仍持有输入、不同命令、非第一列定位和 OSC 标题里的伪提示符。[判定与负例](../../experiments/shell/transport_completion_test.cpp)
+
+修订后的 hosted Windows 默认构建通过 141 项 CTest。四会话的两轮原场景与控制尺寸 helper 返回的场景均记录四次正常退出；后者在释放 helper 前仍会等待新提示符。[完整默认构建](https://github.com/JavaZeroo/termforge/actions/runs/47050894432/job/144062254767) · [三次会话原件](https://github.com/JavaZeroo/termforge/actions/runs/47050894432/artifacts/15693242327)
