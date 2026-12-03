@@ -495,6 +495,10 @@ class TerminalWidget final : public QWidget {
         const int distance = QGuiApplication::styleHints()->mouseDoubleClickDistance();
         return qAbs(delta.x()) <= distance && qAbs(delta.y()) <= distance;
     }
+    QPoint mouse_cell(QPointF position) const {
+        return {1 + qFloor((position.x() - margin) / cell_width_),
+                1 + qFloor((position.y() - margin) / cell_height_)};
+    }
     // Unmodified left-button reporting uses live grid coordinates. History
     // browsing, other buttons and modifiers retain their own widget actions.
     bool report_mouse(QMouseEvent* event) {
@@ -508,10 +512,8 @@ class TerminalWidget final : public QWidget {
         if (!reporting_left_ && (event->modifiers() != Qt::NoModifier || !preedit_.isEmpty() ||
                                  !viewport_.following() || selection_anchor_ || release || (move && left)))
             return false;
-        const auto position = event->position();
         const auto& screen = model_.screen();
-        QPoint cell(1 + qFloor((position.x() - margin) / cell_width_),
-                    1 + qFloor((position.y() - margin) / cell_height_));
+        QPoint cell = mouse_cell(event->position());
         if (cell.x() < 1 || cell.x() > screen.width() || cell.y() < 1 || cell.y() > screen.height()) {
             if (!reporting_left_) return false;
             cell.setX(std::clamp(cell.x(), 1, static_cast<int>(screen.width())));
@@ -626,6 +628,18 @@ class TerminalWidget final : public QWidget {
         const int delta = event->angleDelta().y();
         if (delta == 0) {
             QWidget::wheelEvent(event); return;
+        }
+        const auto& mode = model_.mouse_reporting();
+        if (mode.sgr && mode.active() && viewport_.following() && preedit_.isEmpty() &&
+            event->modifiers() == Qt::NoModifier && event->buttons() == Qt::NoButton) {
+            const auto cell = mouse_cell(event->position());
+            const auto& screen = model_.screen();
+            if (cell.x() >= 1 && cell.x() <= screen.width() && cell.y() >= 1 && cell.y() <= screen.height()) {
+                // The application receives one report per vertical wheel event, including a partial detent.
+                model_.send(mode.encode(delta > 0 ? 64 : 65, cell.x(), cell.y(), false, false));
+                event->accept();
+                return;
+            }
         }
         wheel_remainder_ += delta;
         const int detents = wheel_remainder_ / 120;
