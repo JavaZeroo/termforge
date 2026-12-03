@@ -56,6 +56,15 @@ void check_edit_mark_attachment(termforge::ParseMode mode) {
                 require(cell.text != wide + acute, "a mark attached to a removed or shifted wide glyph");
         }
     }
+    for (const auto edit : {"\x1b[1K", "\x1b[2K"}) {
+        termforge::Parser p(2, 12, 4, mode);
+        p.feed(std::string("e") + edit + acute + "X\x1b[6n");
+        const auto& cells = p.screen.visible_lines()[0];
+        require(cells[0].text == " " + acute && cells[0].marks == 1 && cells[1].text == "X" &&
+                p.diagnostics().replaced_scalars == 0 &&
+                p.take_replies() == std::vector<std::string>{"\x1b[1;3R"},
+                "a mark after EL1/EL2 did not attach to the erased blank");
+    }
 }
 
 // The last nine columns contain the edit in the 2026-12-02 wide-character-edits fixture.

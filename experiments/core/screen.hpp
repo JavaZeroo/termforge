@@ -294,12 +294,12 @@ class Screen {
         if (line[base].width < 1) return;
         last_row = row; last_column = base;
     }
-    // Horizontal edits cancel delayed wrap. Text to the left of their effective
-    // footprint can still receive a mark; a wide glyph edited through its tail cannot.
-    void finish_cell_edit(int first_changed) {
+    // A horizontal edit cancels delayed wrap. The preceding complete cell
+    // can receive a mark, including a blank explicitly supplied by erasure.
+    void finish_cell_edit(bool preceding_cell_available) {
         wrap_pending = false;
-        if (first_changed < column) invalidate_attachment();
-        else attach_before_cursor();
+        if (preceding_cell_available) attach_before_cursor();
+        else invalidate_attachment();
     }
     // Editing a retained row uses the current protocol footprint. Preserve the
     // surviving document extent separately from Cell::written so erased blanks
@@ -1053,12 +1053,14 @@ public:
         auto& line = lines[row];
         changed(line);
         materialize_columns(line);
-        const int first = mode == 0 ? glyph_start(line, column) : 0;
+        // EL1/EL2 explicitly replace the preceding cell with a blank.
+        // EL0 through a wide tail also removes its former lead.
+        const bool preceding_cell_available = mode != 0 || glyph_start(line, column) == column;
         clear_range(line, mode == 0 ? column : 0, mode == 1 ? column + 1 : width());
         // EL0/EL2 discard the retained document tail from the protocol cursor.
         // EL1 preserves the content extent, including erased prefix blanks.
         if (mode != 1) line.content_columns = (std::min)(line.content_columns, static_cast<size_t>(column));
-        finish_cell_edit(first);
+        finish_cell_edit(preceding_cell_available);
     }
     void erase_characters(int count) {
         if (count < 1) throw InputError("invalid erase character count");
@@ -1066,7 +1068,7 @@ public:
         erase_range(lines[row], column, column + (std::min)(count, width() - column));
         // ECH edits the current physical row without moving the cursor. The
         // Microsoft Terminal ECH contract explicitly cancels delayed wrapping.
-        finish_cell_edit(first);
+        finish_cell_edit(first == column);
     }
     void insert_lines(int count) {
         if (count < 1) throw InputError("invalid insert line count");
@@ -1117,7 +1119,7 @@ public:
         clear_shift_gap(line, first, first + shift);
         if (replaces_wide)
             line.content_columns = (std::max)(line.content_columns, static_cast<size_t>(first + shift));
-        finish_cell_edit(first);
+        finish_cell_edit(first == column);
     }
     void delete_characters(int count) {
         if (count < 1) throw InputError("invalid delete character count");
@@ -1131,7 +1133,7 @@ public:
         line.invalidate_mark_usage();
         for (int c = column; c < width() - shift; ++c) replace_cell(line[c], std::move(line[c + shift]));
         clear_shift_gap(line, width() - shift, width());
-        finish_cell_edit(first);
+        finish_cell_edit(first == column);
     }
     void reset() {
         // Clear the active text/history and reset the supported modes before
