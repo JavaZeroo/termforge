@@ -1,0 +1,158 @@
+{
+  "schema": "termforge-r30-edit-mark-attachment-v1",
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "grid": [
+    91,
+    25
+  ],
+  "matching_fresh_processes_per_trajectory": 2,
+  "lifecycle_per_process": {
+    "active": 0,
+    "total": 1,
+    "terminated": 0
+  },
+  "method": "Each phase clears the grid, homes the cursor and writes UTF-8 followed by DSR 6n. Before the next phase the loopback Telnet peer receives that CPR and public activeText on the owned non-input desktop reports lineText and the rect for the X suffix. x_delta is the signed distance from line start to X in pixels; a narrow cell measures eight pixels.",
+  "cases": [
+    {
+      "name": "EL0",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b48651b5b4bcc81581b5b366e",
+      "visible_utf8_hex": "65cc8158"
+    },
+    {
+      "name": "ECH1",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b48651b5b3158cc81581b5b366e",
+      "visible_utf8_hex": "65cc8158"
+    },
+    {
+      "name": "DCH1",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b48651b5b3150cc81581b5b366e",
+      "visible_utf8_hex": "65cc8158"
+    },
+    {
+      "name": "CUP-1-2",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b48651b5b313b3248cc81581b5b366e",
+      "visible_utf8_hex": "65cc8158"
+    },
+    {
+      "name": "ICH1",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b48651b5b3140cc81581b5b366e",
+      "visible_utf8_hex": "65cc8158"
+    },
+    {
+      "name": "no-edit",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b4865cc81581b5b366e",
+      "visible_utf8_hex": "65cc8158"
+    }
+  ],
+  "edges": [
+    {
+      "name": "empty-EL0",
+      "reply_hex": "1b5b313b3252",
+      "x_delta": 0,
+      "output_hex": "1b5b324a1b5b481b5b4bcc81581b5b366e",
+      "visible_utf8_hex": "58"
+    },
+    {
+      "name": "erase-base-EL1",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b48651b5b314bcc81581b5b366e",
+      "visible_utf8_hex": "20cc8158"
+    },
+    {
+      "name": "erase-all-EL2",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b48651b5b324bcc81581b5b366e",
+      "visible_utf8_hex": "20cc8158"
+    },
+    {
+      "name": "removed-ECH-start",
+      "reply_hex": "1b5b313b3252",
+      "x_delta": 0,
+      "output_hex": "1b5b324a1b5b48651b5b313b31481b5b3158cc81581b5b366e",
+      "visible_utf8_hex": "58"
+    },
+    {
+      "name": "written-space",
+      "reply_hex": "1b5b313b3452",
+      "x_delta": 16,
+      "output_hex": "1b5b324a1b5b4865201b5b4bcc81581b5b366e",
+      "visible_utf8_hex": "6520cc8158"
+    },
+    {
+      "name": "CUP-blank",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b481b5b313b32481b5b4bcc81581b5b366e",
+      "visible_utf8_hex": "20cc8158"
+    },
+    {
+      "name": "after-wide",
+      "reply_hex": "1b5b313b3452",
+      "x_delta": 16,
+      "output_hex": "1b5b324a1b5b48e7958c1b5b4bcc81581b5b366e",
+      "visible_utf8_hex": "e7958ccc8158"
+    },
+    {
+      "name": "EL-trailer",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 0,
+      "output_hex": "1b5b324a1b5b48e7958c1b5b313b32481b5b4bcc81581b5b366e",
+      "visible_utf8_hex": "58"
+    },
+    {
+      "name": "ECH-trailer",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 0,
+      "output_hex": "1b5b324a1b5b48e7958c1b5b313b32481b5b3158cc81581b5b366e",
+      "visible_utf8_hex": "58"
+    },
+    {
+      "name": "DCH-trailer",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 0,
+      "output_hex": "1b5b324a1b5b48e7958c1b5b313b32481b5b3150cc81581b5b366e",
+      "visible_utf8_hex": "58"
+    },
+    {
+      "name": "ICH-trailer",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 0,
+      "output_hex": "1b5b324a1b5b48e7958c1b5b313b32481b5b3140cc81581b5b366e",
+      "visible_utf8_hex": "58e7958c"
+    },
+    {
+      "name": "after-17",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_hex": "1b5b324a1b5b4865cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc811b5b4bcca7581b5b366e",
+      "visible_utf8_hex": "65cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cc81cca758"
+    },
+    {
+      "name": "after-4096",
+      "reply_hex": "1b5b313b3352",
+      "x_delta": 8,
+      "output_recipe": "ED2, home, e, 4096 × U+0301, EL0, U+0327, X, DSR6",
+      "output_utf8_bytes": 8210,
+      "output_sha256": "adaac5da59d067e608070d818fcfd84afce6c89268e277ee191c02119fa4b0c8",
+      "visible_utf8_bytes": 8196,
+      "visible_sha256": "07363684ce8bf68377bacf4278dc364e25636cfc92c9408daefa9aa938ea36df",
+      "visible_suffix_hex": "cc81cc81cca758"
+    }
+  ]
+}

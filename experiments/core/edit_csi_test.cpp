@@ -18,6 +18,46 @@ std::string row_text(const termforge::Screen& screen, int row) {
     return text;
 }
 
+void check_edit_mark_attachment(termforge::ParseMode mode) {
+    const std::string acute = "\xcc\x81";
+    const std::string cedilla = "\xcc\xa7";
+    const std::string wide = "\xe7\x95\x8c";
+    std::string full;
+    for (size_t i = 0; i < 4096; ++i) full += acute;
+    for (const auto edit : {"\x1b[K", "\x1b[1X", "\x1b[1P", "\x1b[1@"}) {
+        for (const auto& base : {std::string("e"), std::string(" "), wide}) {
+            const int columns = base == wide ? 2 : 1;
+            termforge::Parser p(2, 12, 4, mode);
+            p.feed(base + edit + acute + "X\x1b[6n");
+            const auto& line = p.screen.visible_lines()[0];
+            require(line[0].text == base + acute && line[0].marks == 1 &&
+                    line[columns].text == "X" && p.diagnostics().replaced_scalars == 0,
+                    "a horizontal edit lost the surviving base of a mark");
+            require(p.take_replies() == std::vector<std::string>{"\x1b[1;" + std::to_string(columns + 2) + "R"},
+                    "a mark on the preceding base advanced the cursor");
+            p.feed("\x1b[2J\x1b[H" + base + full + edit + cedilla + "X\x1b[6n");
+            const auto& saturated = p.screen.visible_lines()[0];
+            require(saturated[0].text == base + full && saturated[columns].grapheme_fragment &&
+                    saturated[columns].text == cedilla && saturated[columns + 1].text == "X" &&
+                    p.grapheme_overflows() == 1 && p.diagnostics().replaced_scalars == 0,
+                    "a mark after editing a full base lost its source or continuation");
+            require(p.take_replies() == std::vector<std::string>{"\x1b[1;" + std::to_string(columns + 3) + "R"},
+                    "a continuation after editing used the wrong column");
+        }
+        for (const auto& before : {std::string("\x1b[H"), wide + "\x1b[1;2H"}) {
+            termforge::Parser p(2, 12, 4, mode);
+            p.feed(before + edit);
+            bool rejected = false;
+            try { p.feed(acute); }
+            catch (const termforge::InputError&) { rejected = true; }
+            require(rejected == (mode == termforge::ParseMode::strict),
+                    "an edit without a surviving predecessor did not keep the orphan policy");
+            for (const auto& cell : p.screen.visible_lines()[0])
+                require(cell.text != wide + acute, "a mark attached to a removed or shifted wide glyph");
+        }
+    }
+}
+
 // The last nine columns contain the edit in the 2026-12-02 wide-character-edits fixture.
 // Check the document bytes and both halves of each surviving wide cell.
 void check_wide_move(termforge::ParseMode mode, int row_number, size_t marks,
@@ -352,6 +392,8 @@ int main() {
         require(plain_json.str() == "{\"fg\":-1,\"bg\":-1,\"bold\":false}",
                 "default style JSON shape changed");
     }
+    check_edit_mark_attachment(termforge::ParseMode::strict);
+    check_edit_mark_attachment(termforge::ParseMode::recovery);
     std::puts("edit csi contracts passed");
     return 0;
     } catch (const std::exception& error) {
