@@ -22,6 +22,8 @@ jobs:
       - name: Verify preparation failure contracts
         run: python -m unittest tools.test_prepare_qt_build tools.test_prepare_msvc_runtime tools.test_msvc_runtime tools.test_stage_qt_product tools.test_build_qt_component_inventory -v
       - uses: ./.github/actions/build-fixed-conpty
+        with:
+          verify-marked-rows: 'true'
       - name: Prepare manifest-pinned Qt qtbase, Microsoft ConPTY and CRT
         run: python -m tools.prepare_qt_build --conpty-pair local/conpty-source-build/candidate-pair
       - name: Verify deployed Qt component inventory against the pinned archive and SBOM
