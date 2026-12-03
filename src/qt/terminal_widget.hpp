@@ -369,10 +369,14 @@ class TerminalWidget final : public QWidget {
     void check_paste_completion() {
         const auto progress = paste_transfer_->progress();
         if (!tf_shell::paste_terminal(progress.state)) {
+            TERMFORGE_VIM_PASTE_PHASE("waiting-for-transfer-completion");
             QTimer::singleShot(5, this, [this] { check_paste_completion(); });
             return;
         }
-        if (progress.state == tf_shell::PasteState::completed) set_paste_notice(QStringLiteral("Pasted"));
+        if (progress.state == tf_shell::PasteState::completed) {
+            TERMFORGE_VIM_PASTE_PHASE("ui-set-pasted");
+            set_paste_notice(QStringLiteral("Pasted"));
+        }
         else if (progress.state == tf_shell::PasteState::cancelled) set_paste_notice(QStringLiteral("Paste cancelled"));
         else set_paste_notice(QStringLiteral("Paste failed: ") + QString::fromStdString(progress.error));
         paste_transfer_.reset();

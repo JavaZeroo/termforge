@@ -16,12 +16,23 @@ class PasteApplication final : public QApplication {
 public:
     using QApplication::QApplication;
     bool notify(QObject* target, QEvent* event) override {
-        const bool key_event = vim_paste_trace::armed.load() &&
-            (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease ||
+        if (!vim_paste_trace::armed.load() || GetCurrentThreadId() != vim_paste_trace::gui_thread.load())
+            return QApplication::notify(target, event);
+        const auto start = GetTickCount64();
+        const int event_type = event->type();
+        const auto previous_event = vim_paste_trace::current_event.exchange(event_type);
+        const auto* receiver = target->metaObject()->className();
+        const auto* previous_receiver = vim_paste_trace::current_receiver.exchange(receiver);
+        const bool key_event = (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease ||
              event->type() == QEvent::ShortcutOverride);
         if (key_event) std::fprintf(stderr, "paste-key enter type=%d key=%d\n", event->type(),
                                     static_cast<QKeyEvent*>(event)->key());
         const bool result = QApplication::notify(target, event);
+        vim_paste_trace::current_event.store(previous_event);
+        vim_paste_trace::current_receiver.store(previous_receiver);
+        const auto elapsed = GetTickCount64() - start;
+        if (elapsed > 150) std::fprintf(stderr, "paste-slow-notify elapsed=%llu event=%d target=%s\n",
+                                        elapsed, event_type, receiver);
         if (key_event) std::fprintf(stderr, "paste-key leave type=%d\n", event->type());
         return result;
     }
@@ -219,7 +230,12 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     // Autocommands only observe Vim state. All buffer edits and the save/quit
     // command enter through the widget, using the original MSYS DLL at a fixed 80x24.
     QByteArray observation;
-    if (clipboard_paste) observation += "set encoding=utf-8 fileencoding=utf-8\n";
+    if (clipboard_paste) {
+        observation += "set encoding=utf-8 fileencoding=utf-8\n";
+        if (std::getenv("TERMFORGE_VIM_PASTE_TRACE"))
+            observation += "autocmd TextChangedI * if getline(1) ==# 'TF_CANDIDATE_TUI\xe4\xb8\xad-Z' "
+                "| call writefile(['observed'], 'paste-in-vim', 'b') | endif\n";
+    }
     write_file(workspace.filePath("observe.vim"), observation +
         "autocmd VimEnter * call writefile([printf('%dx%d', &columns, &lines)], 'entered', 'b')\n"
         "autocmd InsertEnter * call writefile(['INSERT'], 'inserted', 'b')\n"
@@ -269,7 +285,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         require(result.status == ClipboardWrite::Status::ok && IsClipboardFormatAvailable(CF_UNICODETEXT),
                 "could not publish the controlled Unicode clipboard");
         checkpoint("clipboard-published");
-        vim_paste_trace::SlowWait slow_wait;
+        vim_paste_trace::SlowWait slow_wait(workspace.filePath("paste-in-vim").toStdWString());
         TERMFORGE_VIM_PASTE_PHASE("published-with-owned-window");
         QTimer modal_check;
         bool unexpected_dialog = false;
@@ -297,6 +313,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
                 editor_grid(model, 80, 24, expected_file.toStdString(), true));
         }, "Vim did not insert the Unicode paste");
         require(!unexpected_dialog, "single-line Vim paste unexpectedly opened a dialog");
+        TERMFORGE_VIM_PASTE_PHASE("ui-verified-edited-grid");
         checkpoint("pasted-grid-verified");
         check_painted(model, window);
         edited_input += "\x1b[200~\xe4\xb8\xad-Z\x1b[201~";
@@ -315,6 +332,8 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     wait(model, [&] { return has_line("TF_VIM_EXIT_0") && has_line("TF_READY>"); }, "Vim did not return to cmd");
     require(input_bytes() == edited_input + "\x1b:wq\r", "save and quit key bytes differ");
     require(contents(workspace.filePath("editor.txt")) == expected_file, "saved Vim file differs");
+    if (clipboard_paste) std::fprintf(stderr, "Vim TextChangedI saw complete synthetic line=%d\n",
+                                      contents(workspace.filePath("paste-in-vim")) == "observed");
     checkpoint("saved-and-returned");
     require(model.screen().active_buffer() == termforge::ScreenBuffer::primary && !model.application_cursor_keys() &&
             has_line("TF_VIM_PRIMARY"), "original primary screen or cursor mode did not return");

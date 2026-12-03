@@ -62,19 +62,19 @@ jobs:
             "-DTERMFORGE_MSVC_RUNTIME_DIR=$dependencyRoot/crt"
       - name: Build the original-runtime Qt Vim fixture and product
         run: cmake --build build/qt-cpp --config Release --target qt_vim_test termforge_qt_shell --parallel 2
-      - name: Check the physical clipboard, fixed ConPTY input and independent ReadConsoleW receipt
+      - name: Trace fixed Vim as the first clipboard user on the fresh runner
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows
           TERMFORGE_VIM_PASTE_TRACE: '1'
-        run: python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --hosted-paste-readconsole
-      - name: Follow twelve original DLL Vim pastes to the first failure on real Windows
+        run: python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --hosted-paste local/r28-vim/fixture
+      - name: Check the physical clipboard, fixed ConPTY input and independent ReadConsoleW receipt
         if: ${{ !cancelled() }}
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows
           TERMFORGE_VIM_PASTE_TRACE: '1'
-        run: |
-          foreach ($trial in 1..12) {
-            Write-Host "Fixed paste trial $trial"
-            python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --hosted-paste local/r28-vim/fixture
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+        run: python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --hosted-paste-readconsole
+      - name: Trace the same Vim after the independent clipboard process
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+          TERMFORGE_VIM_PASTE_TRACE: '1'
+        run: python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --hosted-paste local/r28-vim/fixture
