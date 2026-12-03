@@ -26,6 +26,8 @@
 
 修订版首轮 `termforge.7` 工程包在 Windows 11 重放相同三种旧配置。未开启新标志 0x40 时，0x08、0x10、0x18 各两轮的整份 TSV 与上述 .6 同标志记录逐字节相同。六次各有 4 个受监督进程自然结束，Job 活跃数归零。工程包对应补丁 `4525598cfa500253b583d64de774e8ddd6cf5b256402c3ca58772045f584719a`，OpenConsole `b4e6e6ddb9364b6e427e0a4d77de97c978877035bb983564da8c83f460ee0a30`，DLL `23dd5e48d5d3ab11914e2fd8cac051733e83fe0e649bd1d8c5c7dfd68ca78540`。[固定构建](https://github.com/JavaZeroo/termforge/actions/runs/47051619845)
 
+正式修订 `f8b7e85` 开启 0x58 后，两写入 API 的整写和拆写均通过 32 组读回。另用九个各带 4096 枚标记的底字，从 8 列扩到 91 列，再经 61、91、8 列，每阶段均核对真实子进程 CPR、CSBI、原生底字和后缀位置，以及 Qt 的完整 UTF-8。独立的微软 TAEF 测试从原生 ROW 核对相邻宽字的完整 UTF-16、超过 32767 的偏移、正反列映射，以及覆写后的全行正文。[Windows Qt 验收](https://github.com/JavaZeroo/termforge/actions/runs/47051832039/job/144065413752) · [微软原生单测构建与运行身份](https://github.com/JavaZeroo/termforge/actions/runs/47051832039/artifacts/15693192779)
+
 ## Win32 调用方的合同
 
 正式 Qt 的 `primary_checks` 已要求 `ReadConsoleOutputW` 在正确位置读出 BMP 底字 `中`、`e`，并核对核心保有完整组合标记；`qt_win32_resize_compat` 另外要求 `WriteConsoleW(W32EDGE)`、`WriteConsoleOutputW(Z)`、矩形读回、属性及 CSBIEX 在缩放后成立。[Qt 主屏检查](../../src/qt/terminal_modes_test.cpp) · [Win32 缩放检查](../../src/qt/resize_fixture.hpp)
