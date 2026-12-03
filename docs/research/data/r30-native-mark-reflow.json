@@ -1,0 +1,144 @@
+{
+  "upstream": "dc8ae365847d41f62d1ebca93815bb00959bc12f",
+  "fixed_conpty": "1.25.260930003-termforge.6",
+  "creation_flags": 24,
+  "windterm_fixture": "2026-12-02-retained-marks-history.json",
+  "windterm_cpr_1_based": [
+    [
+      25,
+      3
+    ],
+    [
+      25,
+      5
+    ],
+    [
+      25,
+      5
+    ],
+    [
+      25,
+      5
+    ],
+    [
+      25,
+      6
+    ]
+  ],
+  "hosted_product": {
+    "run": "https://github.com/JavaZeroo/termforge/actions/runs/46894860602/job/143508389723",
+    "build": "d40fefa",
+    "configuration": "Windows Server 2025, Qt 6.10.3, bundled fixed-source ConPTY. Both offscreen and Windows QPA ran the retained-history replay with a real child.",
+    "core_win32_and_child_1_based": [
+      [
+        25,
+        3
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        20,
+        5
+      ],
+      [
+        20,
+        6
+      ]
+    ],
+    "stopped_at": "Final exact CPR comparison; five history phases completed in each invocation."
+  },
+  "windows_11_product_control": {
+    "build": "7e9af04",
+    "configuration": "Previously staged engineering product on a private Windows desktop, independent child. This older application precedes the lossless-mark change.",
+    "win32_and_child_1_based": [
+      [
+        25,
+        3
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        20,
+        5
+      ],
+      [
+        20,
+        6
+      ]
+    ],
+    "host_pipe_cpr_hex": [
+      "1b5b32343b3152",
+      "1b5b32343b3152",
+      "1b5b32343b3152",
+      "1b5b32353b3352",
+      "1b5b32353b3552",
+      "1b5b32353b3552",
+      "1b5b32353b3552",
+      "1b5b32303b3552",
+      "1b5b32303b3552",
+      "1b5b32303b3652"
+    ]
+  },
+  "detached_core_and_win32_control": {
+    "configuration": "Standalone C++ host using the same fixed ConPTY. No QWidget, Find or pointer actions.",
+    "conpty_dll_sha256": "9b0144f092895303d46e817b103e39a7d26ba98418dfb90b037c1955e907e2a6",
+    "openconsole_sha256": "69b4ef280792462cfa41d4931145cc056a8c0cc5d1782d8ee67b83cabb1cd079",
+    "with_marks_win32_and_child_1_based": [
+      [
+        25,
+        3
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        20,
+        5
+      ],
+      [
+        20,
+        6
+      ]
+    ],
+    "without_marks_win32_and_child_1_based": [
+      [
+        25,
+        3
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        25,
+        5
+      ],
+      [
+        25,
+        6
+      ]
+    ],
+    "control_input": "Identical five writes and grid changes, removing all U+0301 and U+0327 bytes only."
+  }
+}
