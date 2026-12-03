@@ -1,6 +1,6 @@
 {
   "name": "Microsoft Windows Console ConPTY (TermForge source revision)",
-  "version": "1.25.260930003-termforge.7",
+  "version": "1.25.260930003-termforge.8",
   "architecture": "win-x64",
   "license": "MIT",
   "source_commit": "dc8ae365847d41f62d1ebca93815bb00959bc12f",
@@ -12,7 +12,7 @@
   "configured_creation_flags": 88,
   "layout_sources": {
     "experiments/conpty/upstream/termforge_mark_layout.hpp": "e6a174e4a4581ac9645073b0c0e431de161b40a7923fdb221f50c76cc47f5672",
-    "experiments/core/grapheme_capacity.hpp": "6e254fba23fb4202e94643059c385fb69b1bcdb8dc90e8033b5771e253eb23e8",
+    "experiments/core/grapheme_capacity.hpp": "4fdd06512aa442e2d1ce3a825fe1ae72cf733c53a537739ced592f4f397b8cb2",
     "experiments/core/unicode_width.hpp": "e9dc4b16c7b50798d8941f10832e9d8c62096ac3fc273bfee4de855d4f417286"
   }
 }

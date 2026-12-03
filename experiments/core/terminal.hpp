@@ -224,7 +224,7 @@ class Parser {
     void reset_utf8() { remaining = 0; encoded.clear(); scalar = minimum = 0; }
     void replacement() { screen.put(0xFFFD, "\xEF\xBF\xBD"); }
     void put_recovering(uint32_t cp, const std::string& text) {
-        try { screen.put(cp, text); }
+        try { screen.put(cp, text, true); }
         catch (const InputError&) { count(stats.replaced_scalars); replacement(); }
     }
     void utf8_error() { count(stats.malformed_utf8); reset_utf8(); replacement(); }
