@@ -7,6 +7,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
+#include <QTextLayout>
+#include <QGlyphRun>
+#include <QRawFont>
 
 namespace {
 using namespace termforge::qt;
@@ -281,6 +284,20 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     if (clipboard_paste) {
         require(model.bracketed_paste(), "Vim did not enable bracketed paste");
         window.setClipboardReaderForTest(std::make_unique<ObservedSystemClipboard>());
+        const auto preparation = qgetenv("TERMFORGE_VIM_GLYPH_CONTROL");
+        if (!preparation.isEmpty()) {
+            require(preparation == "ascii" || preparation == "han", "unknown diagnostic draw control");
+            const auto text = preparation == "ascii" ? std::string_view("A") : std::string_view("\xe4\xb8\xad");
+            QImage surface(window.cell_width() * 2, window.cell_height(), QImage::Format_ARGB32_Premultiplied);
+            surface.fill(Qt::black);
+            QPainter painter(&surface);
+            painter.setFont(window.font());
+            painter.setPen(Qt::white);
+            const auto started = GetTickCount64();
+            paint_cell_text(painter, surface.rect(), text);
+            std::fprintf(stderr, "offscreen-draw-control kind=%s elapsed=%llu\n", preparation.constData(),
+                         GetTickCount64() - started);
+        }
         const auto result = SystemClipboardWriter(window).write(u"\u4e2d-Z");
         require(result.status == ClipboardWrite::Status::ok && IsClipboardFormatAvailable(CF_UNICODETEXT),
                 "could not publish the controlled Unicode clipboard");
@@ -319,6 +336,16 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         edited_input += "\x1b[200~\xe4\xb8\xad-Z\x1b[201~";
         require(input_bytes() == edited_input, "Vim paste did not use one complete bracketed UTF-8 frame");
         checkpoint("paste-verified");
+        QTextLayout sample(QString::fromUtf8("\xe4\xb8\xad"), window.font(), &window);
+        sample.beginLayout(); auto line = sample.createLine();
+        if (line.isValid()) line.setLineWidth(window.cell_width() * 2);
+        sample.endLayout();
+        for (const auto& run : sample.glyphRuns()) {
+            const auto glyphs = run.glyphIndexes();
+            std::fprintf(stderr, "post-paste-layout request=%s resolved=%s glyphs=%lld first=%u\n",
+                         window.font().family().toUtf8().constData(), run.rawFont().familyName().toUtf8().constData(),
+                         static_cast<long long>(glyphs.size()), glyphs.isEmpty() ? 0 : glyphs.front());
+        }
     }
     expected_file += '\n';
     require(!QFile::exists(workspace.filePath("resized")), "unexpected VimResized during fixed-size edit");

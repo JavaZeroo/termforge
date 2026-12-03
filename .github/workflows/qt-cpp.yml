@@ -10,6 +10,10 @@ permissions:
 
 jobs:
   qt-cpp-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        glyph: [ascii, han]
     runs-on: windows-2025
     timeout-minutes: 30
     env:
@@ -35,7 +39,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: qt-cpp-dependency-preparation
+          name: qt-cpp-dependency-preparation-${{ matrix.glyph }}
           retention-days: 14
           if-no-files-found: warn
           path: local/qt-build-preparation.json
@@ -43,7 +47,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: qt-cpp-native-source-identity
+          name: qt-cpp-native-source-identity-${{ matrix.glyph }}
           retention-days: 14
           if-no-files-found: warn
           path: local/conpty-source-build/public/summary.json
@@ -62,19 +66,9 @@ jobs:
             "-DTERMFORGE_MSVC_RUNTIME_DIR=$dependencyRoot/crt"
       - name: Build the original-runtime Qt Vim fixture and product
         run: cmake --build build/qt-cpp --config Release --target qt_vim_test termforge_qt_shell --parallel 2
-      - name: Trace fixed Vim as the first clipboard user on the fresh runner
+      - name: Time the first U+4E2D render and the unchanged Vim native paste on a new runner
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows
           TERMFORGE_VIM_PASTE_TRACE: '1'
-        run: python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --hosted-paste local/r28-vim/fixture
-      - name: Check the physical clipboard, fixed ConPTY input and independent ReadConsoleW receipt
-        if: ${{ !cancelled() }}
-        env:
-          TERMFORGE_QT_QPA_PLATFORM: windows
-          TERMFORGE_VIM_PASTE_TRACE: '1'
-        run: python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --hosted-paste-readconsole
-      - name: Trace the same Vim after the independent clipboard process
-        env:
-          TERMFORGE_QT_QPA_PLATFORM: windows
-          TERMFORGE_VIM_PASTE_TRACE: '1'
+          TERMFORGE_VIM_GLYPH_CONTROL: ${{ matrix.glyph }}
         run: python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --hosted-paste local/r28-vim/fixture

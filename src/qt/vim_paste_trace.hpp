@@ -14,6 +14,7 @@ inline std::atomic<DWORD> reader_thread{0};
 inline std::atomic<DWORD> gui_thread{0};
 inline std::atomic<int> current_event{-1};
 inline std::atomic<const char*> current_receiver{"outside-Qt-notify"};
+inline std::atomic<bool> drawing_han{false};
 inline void mark(const char* phase) {
     if (armed.load()) {
         std::fprintf(stderr, "paste-trace tick=%llu tid=%lu phase=%s\n",
@@ -72,11 +73,12 @@ public:
                 GUITHREADINFO info{sizeof(info)};
                 GetGUIThreadInfo(gui, &info);
                 std::fprintf(stderr, "paste-state tick=%llu gui=%lu reader=%lu clipboard_open=%d open_is_self=%d "
-                    "owner_is_self=%d gui_flags=%lu sequence=%lu event=%d receiver=%s vim_buffer_marker=%d\n",
+                    "owner_is_self=%d gui_flags=%lu sequence=%lu event=%d receiver=%s vim_buffer_marker=%d drawing_han=%d\n",
                     GetTickCount64(), gui, reader_thread.load(),
                     lock != nullptr, held_by == GetCurrentProcessId(), owned_by == GetCurrentProcessId(),
                     info.flags, GetClipboardSequenceNumber(), current_event.load(), current_receiver.load(),
-                    !marker.empty() && GetFileAttributesW(marker.c_str()) != INVALID_FILE_ATTRIBUTES);
+                    !marker.empty() && GetFileAttributesW(marker.c_str()) != INVALID_FILE_ATTRIBUTES,
+                    drawing_han.load());
                 HWCT session = OpenThreadWaitChainSession(0, nullptr);
                 chain(session, gui);
                 chain(session, reader_thread.load());
@@ -96,3 +98,4 @@ public:
 };
 }
 #define TERMFORGE_VIM_PASTE_PHASE(name) ::vim_paste_trace::mark(name)
+#define TERMFORGE_VIM_PASTE_DRAW_TIMER

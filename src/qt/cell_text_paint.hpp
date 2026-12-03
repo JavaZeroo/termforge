@@ -36,6 +36,17 @@ inline void paint_cell_text(QPainter& painter, const QRectF& area, std::string_v
             return;
         }
     }
+#ifdef TERMFORGE_VIM_PASTE_DRAW_TIMER
+    if (vim_paste_trace::armed.load() && bytes == "\xe4\xb8\xad") {
+        vim_paste_trace::drawing_han.store(true);
+        const auto start = GetTickCount64();
+        vim_paste_trace::mark("native-cjk-cell-draw-start");
+        painter.drawText(area, align, QString::fromUtf8(bytes.data(), static_cast<qsizetype>(bytes.size())));
+        vim_paste_trace::drawing_han.store(false);
+        std::fprintf(stderr, "paste-cjk-draw tick=%llu elapsed=%llu\n", GetTickCount64(), GetTickCount64() - start);
+        return;
+    }
+#endif
     painter.drawText(area, align, QString::fromUtf8(bytes.data(), static_cast<qsizetype>(bytes.size())));
 }
 }  // namespace termforge::qt
