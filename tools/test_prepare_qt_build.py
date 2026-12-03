@@ -123,6 +123,11 @@ class PreparationCommandTests(unittest.TestCase):
         self.assertEqual(result["source_commit"], source["source_commit"])
         self.assertEqual(result["builder_tools"], build["tools"])
 
+        header.write_bytes(b"changed layout source")
+        with self.assertRaisesRegex(prepare_qt_build.PreparationError, "^conpty_source_identity$"):
+            prepare_qt_build.source_conpty_metadata(self.root, pair)
+        header.write_bytes(b"reviewed layout source")
+
         (pair / "conpty.dll").write_bytes(b"dli")
         with self.assertRaisesRegex(prepare_qt_build.PreparationError, "^conpty_file_identity$"):
             prepare_qt_build.source_conpty_metadata(self.root, pair)
