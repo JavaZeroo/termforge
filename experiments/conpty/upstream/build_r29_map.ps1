@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$Source,
     [Parameter(Mandatory)][string]$Vcpkg,
     [Parameter(Mandatory)][string]$Out,
-    [switch]$CandidateOnly
+    [switch]$CandidateOnly,
+    [switch]$VerifyMarkRows
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -92,6 +93,7 @@ try {
         'src/buffer/out/Row.hpp' = '6b1cc3b3fbdd7e64afdf65b034c13d77c736aed06e7353a0459f4fb2df5a4aa9'
         'src/buffer/out/textBuffer.cpp' = 'dc25f6e18843c2edad5c74ca32a16e376d3c03b227fc2a35cda3735c4b3061ad'
         'src/buffer/out/textBuffer.hpp' = '27dd2ed20e7b19508b0e4a2adfc9490b10e3515aef7dcb62d751472c029afd0a'
+        'src/buffer/out/ut_textbuffer/ReflowTests.cpp' = 'a20ec86dff85bb27cfb5fa0b992bf5517b83a1b38024ad2d606e948483ff377e'
         'src/host/ConsoleArguments.cpp' = '238fad43ee223c48ebd28046b90eaadc2733bfe1f9ec1dba00675d72a86e70b3'
         'src/host/ConsoleArguments.hpp' = '2f544bf77104ef74a9538298b4c1c3ec97db28097dd4a72e3c87886534fed81d'
         'src/host/PtySignalInputThread.cpp' = '285f07b9881b9bc08009093c42969ffc7e9b45124f70c81653a578447e579ecb'
@@ -201,6 +203,15 @@ try {
     Build-Project 'candidate-render-base-build' 'src/renderer/base/lib/base.vcxproj'
     Build-Project 'candidate-render-gdi-build' 'src/renderer/gdi/lib/gdi.vcxproj'
     Build-HostPair 'candidate'
+    if ($VerifyMarkRows) {
+        Build-Project 'candidate-mark-row-tests' 'src/buffer/out/ut_textbuffer/TextBuffer.Unit.Tests.vcxproj'
+        $runner = "$Source/packages/Microsoft.Taef.10.100.251104001/build/Binaries/x64/TE.exe"
+        $testDll = "$Source/bin/x64/Release/TextBuffer.Unit.Tests.dll"
+        [void](Invoke-Native 'candidate-mark-row-tests-run' $runner @($testDll, '/name:ReflowTests::TermForgeDenseMarkedRowOffsets'))
+        if (-not (Select-String -Quiet -LiteralPath "$Out/_private/candidate-mark-row-tests-run.log" -Pattern 'Total=1, Passed=1, Failed=0')) {
+            throw 'The selected native marked-row test did not report a pass.'
+        }
+    }
     $currentStage = 'candidate-pair-identity'
     $state.candidate_files = Copy-Pair 'candidate-pair'
     if (-not $CandidateOnly -and

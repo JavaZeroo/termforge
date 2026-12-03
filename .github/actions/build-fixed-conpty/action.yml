@@ -1,5 +1,10 @@
 name: Build the fixed Microsoft ConPTY source revision
 description: Build and identify the Windows x64 ConPTY pair used by the Qt product
+inputs:
+  verify-marked-rows:
+    description: Exercise dense marked rows inside the pinned native buffer
+    required: false
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -25,7 +30,9 @@ runs:
       shell: pwsh
       env:
         NUGET_CLI_LANGUAGE: en-us
+        VERIFY_MARKED_ROWS: ${{ inputs.verify-marked-rows }}
       run: >-
         ./experiments/conpty/upstream/build_r29_map.ps1
         -Source ./local/conpty-upstream -Vcpkg ./local/conpty-vcpkg
         -Out ./local/conpty-source-build -CandidateOnly
+        -VerifyMarkRows:($env:VERIFY_MARKED_ROWS -eq 'true')
