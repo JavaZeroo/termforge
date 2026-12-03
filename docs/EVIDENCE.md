@@ -9,6 +9,7 @@
 | 配置 | 证据定位 | 覆盖边界 |
 |---|---|---|
 | 固定 TUI 与应用输入（#28） | [应用、协议及接收端矩阵](research/r28-application-matrix.md) | More 分页中缩窄、Vim 固定尺寸编辑和系统剪贴板粘贴均有应用端结果，Vim 原 DLL 编辑中缩放仍会丢首键。[实际 Vim 粘贴、保存与恢复](https://github.com/JavaZeroo/termforge/actions/runs/46856402715/job/143373985897) |
+| 固定 ConPTY 的组合标记与 Win32 字符读回（#30） | [91×60 的三组 flags、两种写入和两种读回](research/r30-win32-mark-readback.md) | 记录真实子进程 CPR、原生 CSBI、逐列和矩形读回；按正式 Qt 与旧候选分别列出合同。 |
 | Unicode 字形在 Windows 客户区的可见性（#30） | [固定原版两轮、读取方法和比较范围](research/r30-native-glyphs.md) | 12 行覆盖 ASCII、汉字、两个笑脸、ZWJ、键帽、空格和替换字符，保留每格有墨/空白、全色摘要和对端光标回复。实际采用的回退字体名称和物理呈现仍待核实。 |
 | 窗口焦点与应用模式（#28） | [WindTerm 三阶段对端字节与独立模式查询](../research/ui/fixtures/2026-12-02-focus.json) · [原版前台窗口与 Qt 状态](https://github.com/JavaZeroo/termforge/actions/runs/46828606052/job/143279785403) · [正式 Qt 子进程对照](../src/qt/focus_comparison.hpp) | 两次原版 Telnet 会话在默认、开启、关闭 `?1004` 后均实际切换到外部进程窗口再返回，每次含一个分隔键，合计收到 `7c7c7c`。模式查询依次回复 2、1、2。两组混合查询核对焦点事件和 DSR 5n 的实际回复顺序，同时覆盖拆开的公有查询、传输记录分块及子进程自行写出的伪造记录。[源码行为与五阶段产品合同](research/r28-focus-mode-query.md) |
 | Win32 / system ConPTY 的占用后显式重试（#99） | [受控重试读失败与 launcher 超时](research/clipboard-stage-observation.md#显式重试读失败的受控对照) | 原失败谱系的两次负对照，核对第二个读取进程已退出、产品错误反馈和接收端的 256 B 基线。原 45 秒事件中第二次读取的状态仍未知。 |
