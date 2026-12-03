@@ -21,6 +21,7 @@
 #include "font_observation.hpp"
 #include "tui_test_support.hpp"
 #include "../../experiments/conpty/session.hpp"
+#include "../../experiments/conpty/mark_readback_probe.hpp"
 #include "../../experiments/core/text_projection.hpp"
 #include "../../experiments/core/text_selection.hpp"
 
@@ -1194,8 +1195,75 @@ void emit_raw(const char* name, const RawStage& stage) {
 }
 }  // namespace
 
+static int compare_native_mark_readback(const std::filesystem::path& exe, const std::filesystem::path& directory) {
+    SessionModel model;
+    require(model.resize(91, 60) && model.start(exe.wstring(), L"--native-mark-child", directory.wstring(),
+                                                termforge::qt::tui_test::observe_input),
+            "native mark readback child did not start");
+    require(QTest::qWaitFor([&] { return model.finished(); }, product_finish_timeout_ms) &&
+            model.natural_exit() && model.exit_code() == 0 && model.error().isEmpty() &&
+            model.output_eof() && model.cleanup_verified() && model.active_processes_after() == 0,
+            "native mark readback child lifecycle differs");
+    std::string marking = "\xe7\x95\x8c";
+    for (int i = 0; i < 4096; ++i) marking += "\xcc\x81";
+    marking += "\xcc\xa7X";
+    const auto& row = model.screen().visible_lines().front();
+    require(termforge::project_line(row).text == marking && row[0].width == 2 && row[1].width == 0 &&
+            row[2].grapheme_fragment && row[3].text == "X", "Qt changed the last wide marked row");
+
+    const auto records = QByteArray::fromStdString(read_binary(directory / "mark-readback.tsv")).trimmed().split('\n');
+    require(records.size() == 33, "native mark readback records incomplete");
+    int index = 0, mismatches = 0;
+    const auto delivered = QByteArray::fromStdString(termforge::qt::tui_test::input_bytes());
+    qsizetype input_offset = 0;
+    for (const auto marks : {1, 17, 4096, 4097}) {
+        for (const bool wide : {false, true}) {
+            for (const bool console_w : {false, true}) {
+                for (const bool split : {false, true}) {
+                    const auto fields = records.at(++index).trimmed().split('\t');
+                    require(fields.size() == 11 && fields[0] == (console_w ? "WriteConsoleW" : "WriteFile") &&
+                            fields[1] == (split ? "1" : "0") && fields[2] == (wide ? "U+754C" : "e") &&
+                            fields[3] == QByteArray::number(marks), "native mark case identity differs");
+                    const int suffix = (wide ? 2 : 1) + (marks == 4097 ? 1 : 0);
+                    const auto position = "1;" + QByteArray::number(suffix + 2);
+                    const auto reply = "\x1b[" + fields[4] + 'R';
+                    const auto delivered_offset = delivered.indexOf(reply, input_offset);
+                    require(delivered_offset >= 0, "child CPR absent from Qt's ordered input writes");
+                    input_offset = delivered_offset + reply.size();
+                    const auto cells = fields[8].split('|');
+                    const auto chars = fields[9].split('|');
+                    require(cells.size() == 5 && chars.size() == 5, "native mark single-cell records incomplete");
+                    const auto glyph = wide ? QByteArray("754c") : QByteArray("65");
+                    const auto bulk_cells = fields[6].split(',');
+                    const auto bulk_chars = fields[7].split(',');
+                    const bool base_matches = cells[0].startsWith(glyph + '/') &&
+                        bulk_cells.first().startsWith(glyph + '/') && bulk_chars.first() == glyph;
+                    const auto flags = [](QByteArray cell) { return cell.mid(cell.indexOf('/') + 1).toUInt(nullptr, 16); };
+                    const bool width_matches = (flags(cells[0]) & 0x300) == (wide ? 0x100u : 0u) &&
+                        (!wide || (cells[1].startsWith("754c/") && (flags(cells[1]) & 0x300) == 0x200u));
+                    const bool matches = fields[4] == position && fields[5] == position &&
+                        base_matches && width_matches && cells[suffix].startsWith("58/") && chars[suffix] == "58";
+                    if (!matches) {
+                        ++mismatches;
+                        std::cerr << "native mark " << fields.mid(0, 10).join('\t').constData()
+                                  << " expected-cursor=" << position.constData() << '\n';
+                    }
+                }
+            }
+        }
+    }
+    require(!mismatches, "native coordinates, base character or suffix differ from the Qt row");
+    std::cout << "{\"schema\":\"termforge-native-mark-readback-v1\",\"cases\":32}\n";
+    return 0;
+}
+
 int main(int argc, char** argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    if (argc == 2 && std::string_view(argv[1]) == "--native-mark-child") {
+        try { return tf_mark_readback::child(); }
+        catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 2; }
+    }
+    const bool native_marks = argc == 2 && std::string_view(argv[1]) == "--native-mark-readback";
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
     const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
@@ -1228,7 +1296,7 @@ int main(int argc, char** argv) {
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+    if (argc != 1 && !native_marks && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
         std::cerr << "usage: qt_query_reply_test [--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
@@ -1249,6 +1317,7 @@ int main(int argc, char** argv) {
         require(length && length < 32768, "query reply test executable path unavailable");
         const std::filesystem::path exe(executable);
         const std::filesystem::path directory(workspace.path().toStdWString());
+        if (native_marks) return compare_native_mark_readback(exe, directory);
 
         if (focus_query) return compare_focus_queries(exe, directory, argv[2]);
         if (focus) return compare_focus(exe, directory, argv[2]);
