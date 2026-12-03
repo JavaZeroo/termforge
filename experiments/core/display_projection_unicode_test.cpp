@@ -181,6 +181,35 @@ static void check_find(const TextDocument& document, const std::string& query, T
           "literal Find did not return the complete source cells across marks");
 }
 
+static void retained_mark_density() {
+    Parser parser(4, 8, 32, ParseMode::strict);
+    std::string original;
+    const auto accents = repeated("\xcc\x81", 4096);
+    for (char id = 'A'; id <= 'I'; ++id)
+        original += std::string(1, id) + accents + "1234567";
+    original += "X";
+    parser.feed(original);
+    check(parser.screen.history_size() == 6 && parser.screen.retained_size() == 10 &&
+          parser.grapheme_overflows() == 0, "dense source must retain all its soft wraps");
+    const auto before = parser.screen;
+    const TextDocument document(parser.screen);
+    check_copy(document, {*document.position(0, 0), *document.position(9, 1)}, original);
+    HistoryViewport viewport;
+    for (const unsigned width : {91u, 61u, 91u, 8u}) {
+        const auto page = viewport.project(parser.screen, width, 12, {0, 0}, 10);
+        std::string projected;
+        for (const auto& line : page.snapshot.lines) projected += project_line(line).text;
+        check(projected == original, "dense retained projection lost or repeated UTF-8 after resizing");
+        for (size_t i = 0; i < 9; ++i) {
+            const size_t position = i * 8;
+            const auto& cell = page.snapshot.lines.at(position / width).at(position % width);
+            check(cell.text == std::string(1, static_cast<char>('A' + i)) + accents &&
+                  cell.width == 1 && cell.marks == 4096, "marked base lost its full source after resizing");
+        }
+    }
+    same_source(before, parser.screen);
+}
+
 static void fixed_mark_counts(ParseMode mode, bool bytewise) {
     for (const size_t count : {1, 16, 17, 32, 4096}) {
         Parser parser(2, 6, 0, mode);
@@ -614,6 +643,7 @@ int main() {
     run("width-one", [] { invalid_atom_request(false); });
     run("invalid-imported-atoms", invalid_imported_atoms);
     run("imported-marks-share-future-capacity", imported_marks_share_future_capacity);
+    run("retained-mark-density", retained_mark_density);
     run("exhausted-mark-write", exhausted_mark_write_preserves_retained_width);
     for (const auto entry : {
         std::pair{InvalidSource::orphan_trail, "orphan-trail"},
