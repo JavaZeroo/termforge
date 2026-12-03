@@ -270,8 +270,10 @@ class RecoveryTests(unittest.TestCase):
                         self.assertEqual(screen["column"], rows[-1]["cursor_column"] - 1 + len("|Z"))
                         self.assertEqual(value["diagnostics"]["replaced_scalars"], 0)
 
-    def test_combining_without_base_replacement(self):
-        self.expect("\u0301Z".encode(), "\ufffdZ", stats={"replaced_scalars": 1})
+    def test_isolated_acute_occupies_one_column_with_its_original_bytes(self):
+        self.expect("\u0301Z".encode(), "\u0301Z", stats={"replaced_scalars": 0, "grapheme_overflows": 0})
+        self.expect("\u0301\u0301Z".encode(), "\u0301\u0301Z", stats={"replaced_scalars": 0, "grapheme_overflows": 0})
+        self.expect("\u200cZ".encode(), "\ufffdZ", stats={"replaced_scalars": 1})
 
     def test_combining_spill_preserves_source_and_reports_its_count(self):
         for count, fragments in ((17, 0), (4096, 0), (4097, 1)):

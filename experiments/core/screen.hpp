@@ -53,7 +53,7 @@ struct Cell {
     size_t marks = 0;
     bool written = false; // Distinguish explicit spaces from unused terminal padding.
     bool clipped = false; // Candidate retains full text in a constrained footprint.
-    bool grapheme_fragment = false; // Lossless fragment after the bounded EGC budget.
+    bool grapheme_fragment = false; // One-column cell whose source starts with a zero-width mark.
     bool leading_spacer = false; // Autowrap padding; paint it but never copy it as text.
 };
 enum class LineEnding { none, hard_break, soft_wrap };
@@ -972,15 +972,20 @@ public:
         lines.erase(lines.begin()); lines.push_back(make_line(width(), Cell{}, next_id_));
         advance_order(ordered_);
     }
-    void put(uint32_t cp, const std::string& utf8) {
+    void put(uint32_t cp, const std::string& utf8, bool allow_isolated_mark = false) {
         int cells = scalar_width(cp);
         if (cells < 0) throw InputError("unsupported Unicode scalar or sequence component");
         const bool mark = cells == 0;
         Style ink = style;
         int destination = column;
         bool pending = wrap_pending;
-        if (mark) {
-            if (last_row != row || last_column < 0) throw InputError("combining mark without adjacent base");
+        const bool has_base = last_row == row && last_column >= 0;
+        const bool standalone = allow_isolated_mark && mark && !has_base && column == 0 &&
+                                !pending && supports_isolated_nonspacing_mark(cp);
+        if (standalone) {
+            cells = 1;
+        } else if (mark) {
+            if (!has_base) throw InputError("combining mark without adjacent base");
             auto& source = lines[last_row];
             require_content_revision();
             const auto maximum = (std::numeric_limits<uint64_t>::max)();
@@ -1042,7 +1047,7 @@ public:
         materialize_columns(line);
         for (int c = destination; c < destination + cells; ++c) break_glyph(line, c);
         line[destination] = {utf8, cells, ink, mark ? size_t{1} : size_t{0}, true, false, mark};
-        if (mark && grapheme_overflows_ != (std::numeric_limits<uint64_t>::max)()) ++grapheme_overflows_;
+        if (mark && !standalone && grapheme_overflows_ != (std::numeric_limits<uint64_t>::max)()) ++grapheme_overflows_;
         if (cells == 2) line[destination + 1] = {"", 0, style, 0, true};
         last_row = row; last_column = destination;
         if (destination + cells == width()) { column = width() - 1; wrap_pending = true; }

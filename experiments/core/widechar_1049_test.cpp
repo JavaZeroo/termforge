@@ -208,9 +208,8 @@ static void combining_both_frames_independent(ParseMode mode) {
     p.finish();
 }
 
-// Strict rejects a combining mark without an adjacent base; recovery replaces it
-// with U+FFFD and records the replacement. This also covers the cleared-alternate
-// case after a 1049 entry.
+// A cleared alternate page has no base at column zero. Strict diagnostics
+// reject the mark; the normal terminal keeps the isolated acute on that page.
 static void combining_without_base_handling(ParseMode mode) {
     if (mode == ParseMode::strict) {
         Parser p(3, 4, 2, mode);
@@ -225,10 +224,11 @@ static void combining_without_base_handling(ParseMode mode) {
         Parser p(3, 4, 2, mode);
         p.feed("\x1b[?1049h");
         p.feed(COMB_ACUTE);
-        check(p.diagnostics().replaced_scalars == 1 &&
-              p.screen.visible_lines()[0][0].text == UFFFD &&
-              p.screen.visible_lines()[0][0].width == 1,
-              "recovery combining without adjacent base did not replace with U+FFFD");
+        const auto& cell = p.screen.visible_lines()[0][0];
+        check(p.diagnostics().replaced_scalars == 0 && p.grapheme_overflows() == 0 &&
+              cell.text == COMB_ACUTE && cell.width == 1 && cell.grapheme_fragment &&
+              cell.marks == 1 && p.screen.column == 1,
+              "isolated acute lost its source or physical column");
         p.finish();
     }
 }

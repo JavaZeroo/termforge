@@ -67,6 +67,34 @@ void check_edit_mark_attachment(termforge::ParseMode mode) {
     }
 }
 
+void check_isolated_nonspacing_marks() {
+    using namespace termforge;
+    const std::string acute = "\xcc\x81";
+    for (const auto& mark : {std::string("\xcc\x80"), acute, std::string("\xcc\xa7")}) {
+        Parser p(2, 8, 4, ParseMode::recovery);
+        p.feed(mark + mark + "X\x1b[6n");
+        const auto& cells = p.screen.visible_lines()[0];
+        require(cells[0].text == mark + mark && cells[0].grapheme_fragment &&
+                cells[0].width == 1 && cells[0].marks == 2 && cells[1].text == "X" &&
+                p.grapheme_overflows() == 0 && p.diagnostics().replaced_scalars == 0 &&
+                p.take_replies() == std::vector<std::string>{"\x1b[1;3R"},
+                "an isolated visible mark lost its exact scalar or physical column");
+        p.feed("\b\bY");
+        require(row_text(p.screen, 0) == "YX", "backspace overwrote more than the isolated mark cell");
+    }
+    for (const auto cp : {0x034f, 0x17b4, 0x180b, 0x180f, 0xfe0f, 0xe0100, 0x200d})
+        require(!supports_isolated_nonspacing_mark(cp), "a default-ignorable scalar received a presentation base");
+    Parser bounded(2, 8, 4, ParseMode::recovery);
+    std::string full;
+    for (int i = 0; i < 4096; ++i) full += acute;
+    bounded.feed(full + "\xcc\xa7X\x1b[6n");
+    const auto& row = bounded.screen.visible_lines()[0];
+    require(row[0].text == full && row[0].marks == 4096 && row[1].text == "\xcc\xa7" &&
+            row[1].grapheme_fragment && row[2].text == "X" && bounded.grapheme_overflows() == 1 &&
+            bounded.take_replies() == std::vector<std::string>{"\x1b[1;4R"},
+            "an isolated mark did not retain its row budget and lossless overflow");
+}
+
 // The last nine columns contain the edit in the 2026-12-02 wide-character-edits fixture.
 // Check the document bytes and both halves of each surviving wide cell.
 void check_wide_move(termforge::ParseMode mode, int row_number, size_t marks,
@@ -401,6 +429,7 @@ int main() {
         require(plain_json.str() == "{\"fg\":-1,\"bg\":-1,\"bold\":false}",
                 "default style JSON shape changed");
     }
+    check_isolated_nonspacing_marks();
     check_edit_mark_attachment(termforge::ParseMode::strict);
     check_edit_mark_attachment(termforge::ParseMode::recovery);
     std::puts("edit csi contracts passed");
