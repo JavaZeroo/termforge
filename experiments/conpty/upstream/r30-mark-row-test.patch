@@ -1,0 +1,69 @@
+diff --git a/src/buffer/out/ut_textbuffer/ReflowTests.cpp b/src/buffer/out/ut_textbuffer/ReflowTests.cpp
+--- a/src/buffer/out/ut_textbuffer/ReflowTests.cpp
++++ b/src/buffer/out/ut_textbuffer/ReflowTests.cpp
+@@ -692,6 +692,65 @@
+         }
+     }
+ 
++    TEST_METHOD(TermForgeDenseMarkedRowOffsets)
++    {
++        // Each source row has its own mark budget. Reflow copies their stored
++        // glyphs into one row while the following X remains independently addressable.
++        TextBuffer source{ { 2, 12 }, TextAttribute{ 0x7 }, 0, false, &renderer };
++        const std::wstring marks(4096, L'\u0301');
++        std::wstring expected;
++        for (til::CoordType index = 0; index < 9; ++index)
++        {
++            auto& row = source.GetMutableRowByOffset(index);
++            const auto wide = index == 8;
++            const wchar_t base = wide ? L'\u754c' : static_cast<wchar_t>(L'A' + index);
++            row.ReplaceCharacters(0, wide ? 2 : 1, { &base, 1 });
++            VERIFY_ARE_EQUAL(marks.size(), row.AppendBoundedMarks(0, marks));
++            expected += base;
++            expected += marks;
++            if (!wide)
++            {
++                row.ReplaceCharacters(1, 1, L"|");
++                expected += L'|';
++            }
++            row.SetWrapForced(true);
++        }
++        source.GetMutableRowByOffset(9).ReplaceCharacters(0, 1, L"X");
++        source.GetCursor().SetPosition({ 1, 9 });
++        expected += L"X   ";
++        auto reflowed = _textBufferByReflowingTextBuffer(source, { 22, 12 });
++        auto& row = reflowed->GetMutableRowByOffset(0);
++
++        // The ninth base is wide and all its code units have physical
++        // leading/trailing columns 16/17. Its text begins above 0x7fff.
++        const size_t wideOffset = 8 * (marks.size() + 2);
++        const size_t suffix = wideOffset + marks.size() + 1;
++        const auto view = std::wstring_view{ expected };
++        VERIFY_IS_TRUE(row.GetText() == view);
++        VERIFY_IS_TRUE(row.GetText(16, 18) == view.substr(wideOffset, marks.size() + 1));
++        VERIFY_IS_TRUE(row.GlyphAt(16) == row.GetText(16, 18));
++        VERIFY_IS_TRUE(row.GlyphAt(17) == row.GlyphAt(16));
++        VERIFY_ARE_EQUAL(wideOffset, row.GetCharOffset(16));
++        VERIFY_ARE_EQUAL(wideOffset, row.GetCharOffset(17));
++        VERIFY_ARE_EQUAL(suffix, row.GetCharOffset(18));
++        VERIFY_ARE_EQUAL(expected.size(), row.GetCharOffset(22));
++        VERIFY_ARE_EQUAL(14, row.GetLeadingColumnAtCharOffset(0x7fff));
++        VERIFY_ARE_EQUAL(14, row.GetLeadingColumnAtCharOffset(0x8000));
++        VERIFY_ARE_EQUAL(16, row.GetLeadingColumnAtCharOffset(static_cast<ptrdiff_t>(suffix - 1)));
++        VERIFY_ARE_EQUAL(17, row.GetTrailingColumnAtCharOffset(static_cast<ptrdiff_t>(wideOffset)));
++        VERIFY_ARE_EQUAL(18, row.GetLeadingColumnAtCharOffset(static_cast<ptrdiff_t>(suffix)));
++
++        // Replace a previously materialized marked base. Text and inverse
++        // offsets must move together and the unchanged glyphs remain complete.
++        row.ReplaceCharacters(0, 1, L"a");
++        expected.replace(0, marks.size() + 1, L"a");
++        VERIFY_IS_TRUE(row.GetText() == std::wstring_view{ expected });
++        VERIFY_ARE_EQUAL(suffix - marks.size(), row.GetCharOffset(18));
++        VERIFY_ARE_EQUAL(17, row.GetTrailingColumnAtCharOffset(static_cast<ptrdiff_t>(suffix - marks.size() - 1)));
++        VERIFY_IS_TRUE(row.GetText(18, 19) == L"X");
++    }
++
++
+     TEST_METHOD(TestReflowCases)
+     {
+         BEGIN_TEST_METHOD_PROPERTIES()
