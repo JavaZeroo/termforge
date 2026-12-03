@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QTextLayout>
+#include <QElapsedTimer>
 #include <QGlyphRun>
 #include <QRawFont>
 
@@ -290,6 +291,43 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
             const auto text = preparation == "ascii" ? std::string_view("A") : std::string_view("\xe4\xb8\xad");
             QImage surface(window.cell_width() * 2, window.cell_height(), QImage::Format_ARGB32_Premultiplied);
             surface.fill(Qt::black);
+            // Keep one window font, paint device and glyph throughout this
+            // diagnostic so text shaping and rasterization can be timed separately.
+            QElapsedTimer timer;
+            timer.start();
+            qint64 previous = 0;
+            const auto phase = [&](const char* name) {
+                const auto elapsed = timer.nsecsElapsed() / 1000;
+                std::fprintf(stderr, "glyph-phase input=%s phase=%s us=%lld total_us=%lld\n",
+                             preparation.constData(), name, static_cast<long long>(elapsed - previous),
+                             static_cast<long long>(elapsed));
+                previous = elapsed;
+            };
+            const auto label = QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
+            QTextLayout layout(label, window.font(), &surface);
+            phase("construct-layout");
+            layout.beginLayout();
+            phase("begin-layout");
+            auto line = layout.createLine();
+            require(line.isValid(), "missing diagnostic glyph line");
+            phase("create-line");
+            line.setLineWidth(surface.width());
+            phase("set-line-width");
+            layout.endLayout();
+            phase("end-layout");
+            const auto runs = layout.glyphRuns();
+            require(runs.size() == 1 && runs.front().glyphIndexes().size() == 1,
+                    "expected exactly one glyph run for the diagnostic control");
+            const auto glyph = runs.front().glyphIndexes().front();
+            const auto font = runs.front().rawFont();
+            require(font.isValid() && glyph != 0, "missing diagnostic glyph");
+            phase("get-glyph-run");
+            const auto alpha = font.alphaMapForGlyph(glyph);
+            require(!alpha.isNull(), "missing diagnostic raster");
+            phase("raster-glyph");
+            std::fprintf(stderr, "glyph-control input=%s family=%s glyph=%u width=%d height=%d\n",
+                         preparation.constData(), font.familyName().toUtf8().constData(), glyph,
+                         alpha.width(), alpha.height());
             QPainter painter(&surface);
             painter.setFont(window.font());
             painter.setPen(Qt::white);

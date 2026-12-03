@@ -66,7 +66,7 @@ jobs:
             "-DTERMFORGE_MSVC_RUNTIME_DIR=$dependencyRoot/crt"
       - name: Build the original-runtime Qt Vim fixture and product
         run: cmake --build build/qt-cpp --config Release --target qt_vim_test termforge_qt_shell --parallel 2
-      - name: Time the first U+4E2D render and the unchanged Vim native paste on a new runner
+      - name: Separate text layout, glyph rasterization and drawing before the fixed Vim paste
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows
           TERMFORGE_VIM_PASTE_TRACE: '1'
