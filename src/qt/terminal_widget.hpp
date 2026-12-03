@@ -293,7 +293,9 @@ class TerminalWidget final : public QWidget {
     }
     void finish_paste_read(ClipboardRead result) {
         const auto finish_read = qScopeGuard([this] { paste_reading_ = false; });
+        TERMFORGE_VIM_PASTE_PHASE("finish-ui-join-start");
         if (paste_read_thread_.joinable()) paste_read_thread_.join();
+        TERMFORGE_VIM_PASTE_PHASE("finish-ui-join-done");
         if (result.status == ClipboardRead::Status::empty) {
             set_paste_notice(QStringLiteral("Paste: clipboard empty"));
             return;
@@ -357,6 +359,7 @@ class TerminalWidget final : public QWidget {
                 return;
             }
             paste_transfer_ = std::move(transfer);
+            TERMFORGE_VIM_PASTE_PHASE("queue-transfer-started");
         } catch (const std::exception& error) {
             set_paste_notice(QStringLiteral("Paste failed: ") + QString::fromUtf8(error.what()));
             return;
@@ -375,6 +378,7 @@ class TerminalWidget final : public QWidget {
         paste_transfer_.reset();
     }
     void initiate_paste() {
+        TERMFORGE_VIM_PASTE_PHASE("shortcut-entered");
         if (paste_reading_ || paste_transfer_) {
             set_paste_notice(QStringLiteral("Paste busy"));
             return;
@@ -400,7 +404,9 @@ class TerminalWidget final : public QWidget {
             QMetaObject::invokeMethod(qApp, [self, value = std::move(value)] {
                 if (self) self->finish_paste_read(std::move(value));
             }, Qt::QueuedConnection);
+            TERMFORGE_VIM_PASTE_PHASE("worker-callback-posted");
         });
+        TERMFORGE_VIM_PASTE_PHASE("shortcut-returned");
     }
     ClipboardWrite copy_selection_to_clipboard() {
         const TextDocument document(model_.screen());

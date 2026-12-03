@@ -1,3 +1,4 @@
+#include "vim_paste_trace.hpp"
 #include "tui_test_support.hpp"
 #include "vim_capability_probe.hpp"
 #include <QApplication>
@@ -10,6 +11,28 @@
 namespace {
 using namespace termforge::qt;
 using namespace termforge::qt::tui_test;
+
+class PasteApplication final : public QApplication {
+public:
+    using QApplication::QApplication;
+    bool notify(QObject* target, QEvent* event) override {
+        const bool key_event = vim_paste_trace::armed.load() &&
+            (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease ||
+             event->type() == QEvent::ShortcutOverride);
+        if (key_event) std::fprintf(stderr, "paste-key enter type=%d key=%d\n", event->type(),
+                                    static_cast<QKeyEvent*>(event)->key());
+        const bool result = QApplication::notify(target, event);
+        if (key_event) std::fprintf(stderr, "paste-key leave type=%d\n", event->type());
+        return result;
+    }
+};
+void input_trace(const void* sender, bool delivered, std::string_view bytes, bool accepted) {
+    observe_input(sender, delivered, bytes, accepted);
+    if (vim_paste_trace::armed.load() && delivered) {
+        std::fprintf(stderr, "paste-pipe tick=%llu accepted=%d data=%s\n", GetTickCount64(), accepted,
+                     QByteArray(bytes.data(), bytes.size()).toHex().constData());
+    }
+}
 
 void stage_vim(const QString& source, const QDir& workspace) {
     const struct { const char* name; const char* sha256; } files[] = {
@@ -124,6 +147,7 @@ class ObservedSystemClipboard final : public ClipboardReader {
     SystemClipboardReader reader_;
 public:
     ClipboardRead read(quintptr owner) override {
+        vim_paste_trace::reader_thread.store(GetCurrentThreadId());
         std::cerr << "Vim hosted paste checkpoint=system-read-started\n";
         auto result = reader_.read(owner);
         std::cerr << "Vim hosted paste checkpoint=system-read-returned expected_text="
@@ -131,6 +155,55 @@ public:
         return result;
     }
 };
+
+int readconsole_child() {
+    BOOL owned = FALSE;
+    if (!IsProcessInJob(GetCurrentProcess(), nullptr, &owned) || !owned) return 3;
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE), output = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0, count = 0;
+    if (!SetConsoleMode(input, ENABLE_VIRTUAL_TERMINAL_INPUT) || !GetConsoleMode(output, &mode) ||
+        !SetConsoleMode(output, mode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING)) return 4;
+    constexpr char ready[] = "\x1b[?2004hTF_READCONSOLE_READY\r\n";
+    if (!WriteFile(output, ready, sizeof(ready) - 1, &count, nullptr) || count != sizeof(ready) - 1) return 5;
+    std::wstring units;
+    do {
+        wchar_t unit = 0;
+        if (!ReadConsoleW(input, &unit, 1, &count, nullptr) || count != 1 || units.size() > 128) return 6;
+        if (unit == 4) break;
+        units += unit;
+    } while (true);
+    write_file(QStringLiteral("received.utf8"), QString::fromStdWString(units).toUtf8());
+    return 0;
+}
+
+QJsonObject readconsole_control() {
+    require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
+            QGuiApplication::platformName() == "windows", "clipboard control requires hosted Windows");
+    QTemporaryDir workspace;
+    require(workspace.isValid(), "missing workspace");
+    SessionModel model;
+    TerminalWidget window(model);
+    resize(window, 80, 24);
+    window.show(); QApplication::setActiveWindow(&window); window.setFocus(); QApplication::processEvents();
+    require(model.start(QCoreApplication::applicationFilePath().toStdWString(), L"--readconsole-child",
+                        workspace.path().toStdWString(), input_trace), "ReadConsoleW child did not start");
+    wait(model, [&] { return model.bracketed_paste() &&
+        row_text(model.screen().visible_lines()[0]) == "TF_READCONSOLE_READY"; }, "reader not ready");
+    window.setClipboardReaderForTest(std::make_unique<ObservedSystemClipboard>());
+    require(SystemClipboardWriter(window).write(u"\u4e2d-Z").status == ClipboardWrite::Status::ok,
+            "could not publish control text");
+    vim_paste_trace::SlowWait slow_wait;
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+    wait(model, [&] { return window.paste_notice() == "Pasted"; }, "ReadConsoleW control did not paste");
+    require(model.send(std::string(1, 4)), "child EOT was rejected");
+    wait(model, [&] { return model.finished(); }, "control child did not exit");
+    const auto expected = QByteArray::fromHex("1b5b3230307ee4b8ad2d5a1b5b3230317e");
+    const auto received = contents(workspace.filePath("received.utf8"));
+    require(received == expected && QByteArray::fromStdString(input_bytes()) == expected + '\x04' &&
+            model.natural_exit() && model.exit_code() == 0 && model.cleanup_verified() &&
+            !model.active_processes_after(), "ReadConsoleW paste did not match the transport");
+    return {{"scenario", "ReadConsoleW-paste-control"}, {"received_utf8", QString::fromLatin1(received.toHex())}};
+}
 
 QJsonObject scenario(const QString& source, bool clipboard_paste) {
     const auto checkpoint = [clipboard_paste](const char* phase) {
@@ -169,7 +242,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     window.setFocus();
     QApplication::processEvents();
     require(model.start((QString::fromWCharArray(sys) + "\\cmd.exe").toStdWString(), L"/d /q /k run.cmd",
-                        workspace.path().toStdWString(), observe_input), "could not start Vim shell");
+                        workspace.path().toStdWString(), input_trace), "could not start Vim shell");
     require(model.uses_host_resize_maps(), "Vim requires the fixed-source ConPTY product path");
     checkpoint("shell-started");
     wait(model, [&] { return contents(workspace.filePath("entered")) == "80x24" &&
@@ -196,6 +269,8 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         require(result.status == ClipboardWrite::Status::ok && IsClipboardFormatAvailable(CF_UNICODETEXT),
                 "could not publish the controlled Unicode clipboard");
         checkpoint("clipboard-published");
+        vim_paste_trace::SlowWait slow_wait;
+        TERMFORGE_VIM_PASTE_PHASE("published-with-owned-window");
         QTimer modal_check;
         bool unexpected_dialog = false;
         QObject::connect(&modal_check, &QTimer::timeout, &window, [&] {
@@ -206,7 +281,9 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
             }
         });
         modal_check.start(100);
+        TERMFORGE_VIM_PASTE_PHASE("qtest-start");
         QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+        TERMFORGE_VIM_PASTE_PHASE("qtest-returned");
         checkpoint("shortcut-dispatched");
         expected_file += "\xe4\xb8\xad-Z";
         QString last_notice;
@@ -270,14 +347,19 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
 
 int main(int argc, char** argv) {
     try {
+        if (argc == 2 && std::string_view(argv[1]) == "--readconsole-child") return readconsole_child();
         if (argc == 3 && std::string_view(argv[1]) == "--probe-reference") {
             QCoreApplication app(argc, argv);
             check_recorded_probes(app.arguments().last());
             return 0;
         }
         if (!owned_job_ready()) return 2;
-        QApplication app(argc, argv);
+        PasteApplication app(argc, argv);
         const auto arguments = app.arguments();
+        if (arguments.size() == 2 && arguments[1] == "--hosted-paste-readconsole") {
+            std::cout << QJsonDocument(readconsole_control()).toJson(QJsonDocument::Compact).constData() << '\n';
+            return 0;
+        }
         const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
         if (arguments.size() != 2 && !paste) return 2;
         std::cout << QJsonDocument(scenario(arguments.last(), paste)).toJson(QJsonDocument::Compact).constData() << '\n';
