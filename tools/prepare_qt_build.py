@@ -147,7 +147,10 @@ def source_conpty_metadata(root, pair):
     source = json.loads((root / CONPTY_SOURCE_MANIFEST).read_text(encoding="utf-8"))
     build = json.loads((pair / "summary.json").read_text(encoding="utf-8-sig"))
     patch_path = root / "experiments/conpty/upstream/r29-native-map.patch"
+    layout_sources = source["layout_sources"]
     if (build.get("schema") != CONPTY_BUILD_SCHEMA or build.get("status") != "built" or
+            build.get("layout_sources") != layout_sources or
+            any(sha256(root / name) != digest for name, digest in layout_sources.items()) or
             build.get("upstream_source") != source["source_commit"] or
             build.get("vcpkg_source") != source["vcpkg_commit"] or
             build.get("configuration") != source["configuration"] or

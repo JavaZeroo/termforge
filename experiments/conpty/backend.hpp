@@ -139,6 +139,7 @@ private:
         auto backend = load_side_by_side(std::filesystem::path(image).parent_path() / L"conpty-backend",
                                          GlyphWidth::Console, TERMFORGE_CONPTY_DLL_SHA256, TERMFORGE_CONPTY_HOST_SHA256,
                                          focus_identity);
+        if (focus_identity) backend.creation_flags_ |= 0x40; // Fixed Qt host's bounded mark layout.
 #ifdef TERMFORGE_CONPTY_REQUIRE_RESIZE_MAP
         if (!backend.supports_resize_map()) throw std::runtime_error("ConPTY native resize map API missing");
 #endif
@@ -154,7 +155,7 @@ public:
         return configured_pair(&focus_identity);
     }
     HRESULT create(COORD size, HANDLE input, HANDLE output, DWORD flags, HPCON* console) const {
-        if (creation_flags_ && (flags & 0x18) && (flags & 0x18) != creation_flags_) return E_INVALIDARG;
+        if ((creation_flags_ & 0x18) && (flags & 0x18) && (flags & 0x18) != (creation_flags_ & 0x18)) return E_INVALIDARG;
         if (api_->create_with_focus)
             return api_->create_with_focus(size, input, output, flags | creation_flags_, api_->focus_identity.data(), console);
         return api_->create(size, input, output, flags | creation_flags_, console);

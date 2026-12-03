@@ -1,21 +1,287 @@
+diff --git a/src/buffer/out/Row.cpp b/src/buffer/out/Row.cpp
+--- a/src/buffer/out/Row.cpp
++++ b/src/buffer/out/Row.cpp
+@@ -4,0 +5 @@
++#include "termforge_mark_layout.hpp"
+@@ -83 +84 @@
+-CharToColumnMapper::CharToColumnMapper(const wchar_t* chars, const uint16_t* charOffsets, ptrdiff_t charsLength, til::CoordType currentColumn, til::CoordType columnCount) noexcept :
++CharToColumnMapper::CharToColumnMapper(const wchar_t* chars, const uint16_t* charOffsets, ptrdiff_t charsLength, til::CoordType currentColumn, til::CoordType columnCount, const size_t* expandedOffsets) noexcept :
+@@ -85,0 +87 @@
++    _expandedOffsets{ expandedOffsets },
+@@ -96,0 +99,7 @@
++    if (_expandedOffsets)
++    {
++        const auto stop = std::upper_bound(_expandedOffsets, _expandedOffsets + _columnCount + 1, static_cast<size_t>(targetOffset));
++        auto col = gsl::narrow_cast<til::CoordType>(stop - _expandedOffsets - 1);
++        while (WI_IsFlagSet(_charOffsets[col], CharOffsetsTrailer)) --col;
++        return col;
++    }
+@@ -227,0 +237 @@
++    _marked.reset();
+@@ -571,0 +582,58 @@
++static size_t sharedMarks(size_t count) noexcept
++{
++    return count > termforge::reserved_grapheme_marks ? count - termforge::reserved_grapheme_marks : 0;
++}
++
++void ROW::_eraseBoundedMarks(til::CoordType first, til::CoordType last)
++{
++    _marked->expanded.reset();
++    for (auto it = _marked->glyphs.lower_bound(first); it != _marked->glyphs.end() && it->first < last;)
++    {
++        _marked->usedShared -= sharedMarks(it->second.marks);
++        it = _marked->glyphs.erase(it);
++    }
++    if (_marked->glyphs.empty()) _marked.reset();
++}
++
++void ROW::_copyBoundedMarks(const ROW& source, til::CoordType first, til::CoordType last, til::CoordType destination)
++{
++    if (!source._marked) return;
++    for (auto it = source._marked->glyphs.lower_bound(first); it != source._marked->glyphs.end() && it->first < last; ++it)
++    {
++        if (!_marked) _marked = std::make_unique<MarkStorage>();
++        _marked->expanded.reset();
++        const auto inserted = _marked->glyphs.emplace(destination + it->first - first, it->second);
++        if (inserted.second) _marked->usedShared += sharedMarks(it->second.marks);
++    }
++}
++
++size_t ROW::AppendBoundedMarks(til::CoordType column, std::wstring_view input)
++{
++    if (!_marked) _marked = std::make_unique<MarkStorage>();
++    auto it = _marked->glyphs.find(column);
++    const auto base = GlyphAt(column);
++    const auto before = it == _marked->glyphs.end() ? termforge::native_marks::count(base) : it->second.marks;
++    const auto reserved = termforge::reserved_grapheme_marks - std::min(before, termforge::reserved_grapheme_marks);
++    const auto shared = termforge::shared_grapheme_marks - std::min(_marked->usedShared, termforge::shared_grapheme_marks);
++    size_t units = 0, added = 0;
++    while (added < reserved + shared && units < input.size())
++    {
++        const auto size = termforge::native_marks::mark_units(input.substr(units));
++        if (!size) break;
++        units += size;
++        ++added;
++    }
++    if (added)
++    {
++        if (it == _marked->glyphs.end())
++        {
++            it = _marked->glyphs.emplace(column, MarkedGlyph{std::wstring(base), before}).first;
++        }
++        _marked->expanded.reset();
++        it->second.text.append(input.substr(0, units));
++        it->second.marks += added;
++        _marked->usedShared += sharedMarks(before + added) - sharedMarks(before);
++    }
++    return units;
++}
++
+@@ -576 +644,25 @@
+-    WriteHelper h{ *this, columnBegin, _columnCount, chars };
++    // A cell iterator used for an edit may refer to an existing marked glyph in this same row.
++    // Own the input before Finish() clears the overwritten cells.
++    std::wstring marked;
++    size_t marks = 0;
++    std::wstring_view base = chars;
++    if (chars.size() > 1 && CodepointWidthDetector::Singleton().UseBoundedMarkLayout())
++    {
++        uint32_t cp{};
++        const auto baseUnits = termforge::native_marks::scalar(chars, cp);
++        size_t units = baseUnits;
++        while (units < chars.size())
++        {
++            const auto n = termforge::native_marks::mark_units(chars.substr(units));
++            if (!n) break;
++            ++marks;
++            units += n;
++        }
++        if (marks && units == chars.size())
++        {
++            marks += termforge::scalar_width(cp) == 0;
++            marked = chars;
++            base = std::wstring_view(marked).substr(0, baseUnits);
++        }
++    }
++    WriteHelper h{ *this, columnBegin, _columnCount, base };
+@@ -582,0 +675,6 @@
++    if (!marked.empty() && h.colEnd > h.colBeg)
++    {
++        if (!_marked) _marked = std::make_unique<MarkStorage>();
++        _marked->glyphs.emplace(h.colBeg, MarkedGlyph{std::move(marked), marks});
++        _marked->usedShared += sharedMarks(marks);
++    }
+@@ -810,0 +909 @@
++    _copyBoundedMarks(source, sourceColBeg, state.sourceColumnEnd, h.colBeg);
+@@ -865,0 +965 @@
++    if (row._marked) row._eraseBoundedMarks(colBegDirty, colEndDirty);
+@@ -1004 +1104 @@
+-    const auto text = GetText();
++    const auto text = _baseText();
+@@ -1024 +1124,7 @@
+-    return gsl::narrow_cast<til::CoordType>(GetReadableColumnCount() - (end - it));
++    const auto last = gsl::narrow_cast<til::CoordType>(GetReadableColumnCount() - (end - it));
++    if (_marked)
++    {
++        const auto after = _marked->glyphs.lower_bound(GetReadableColumnCount());
++        if (after != _marked->glyphs.begin()) return std::max(last, NavigateToNext(std::prev(after)->first));
++    }
++    return last;
+@@ -1029 +1135 @@
+-    const auto text = GetText();
++    const auto text = _baseText();
+@@ -1042 +1148,2 @@
+-    return gsl::narrow_cast<til::CoordType>(it - beg);
++    const auto first = gsl::narrow_cast<til::CoordType>(it - beg);
++    return _marked && !_marked->glyphs.empty() ? std::min(first, _marked->glyphs.begin()->first) : first;
+@@ -1064 +1171 @@
+-    const auto text = GetText();
++    const auto text = _baseText();
+@@ -1077 +1184 @@
+-    return false;
++    return _marked && !_marked->glyphs.empty() && _marked->glyphs.begin()->first < GetReadableColumnCount();
+@@ -1083,0 +1191,5 @@
++    if (_marked)
++    {
++        const auto found = _marked->glyphs.find(AdjustToGlyphStart(col));
++        if (found != _marked->glyphs.end()) return found->second.text;
++    }
+@@ -1116 +1228,25 @@
+-std::wstring_view ROW::GetText() const noexcept
++const ROW::ExpandedText& ROW::_expandedText() const
++{
++    if (!_marked->expanded)
++    {
++        ExpandedText value;
++        value.offsets.resize(static_cast<size_t>(_columnCount) + 1);
++        for (til::CoordType column = 0; column < _columnCount; )
++        {
++            const auto next = NavigateToNext(column);
++            std::fill(value.offsets.begin() + column, value.offsets.begin() + next, value.text.size());
++            value.text.append(GlyphAt(column));
++            column = next;
++        }
++        value.offsets.back() = value.text.size();
++        _marked->expanded.emplace(std::move(value));
++    }
++    return *_marked->expanded;
++}
++
++std::wstring_view ROW::GetText() const
++{
++    return _marked ? GetText(0, GetReadableColumnCount()) : _baseText();
++}
++
++std::wstring_view ROW::_baseText() const noexcept
+@@ -1125 +1261 @@
+-std::wstring_view ROW::GetText(til::CoordType columnBegin, til::CoordType columnEnd) const noexcept
++std::wstring_view ROW::GetText(til::CoordType columnBegin, til::CoordType columnEnd) const
+@@ -1129,0 +1266,6 @@
++    if (_marked)
++    {
++        const auto& expanded = _expandedText();
++        const auto begin = expanded.offsets[colBeg];
++        return std::wstring_view(expanded.text).substr(begin, expanded.offsets[colEnd] - begin);
++    }
+@@ -1136 +1278 @@
+-til::CoordType ROW::GetLeadingColumnAtCharOffset(const ptrdiff_t offset) const noexcept
++til::CoordType ROW::GetLeadingColumnAtCharOffset(const ptrdiff_t offset) const
+@@ -1141 +1283 @@
+-til::CoordType ROW::GetTrailingColumnAtCharOffset(const ptrdiff_t offset) const noexcept
++til::CoordType ROW::GetTrailingColumnAtCharOffset(const ptrdiff_t offset) const
+@@ -1146 +1288 @@
+-uint16_t ROW::GetCharOffset(til::CoordType col) const noexcept
++size_t ROW::GetCharOffset(til::CoordType col) const
+@@ -1149,0 +1292 @@
++    if (_marked) return _expandedText().offsets[colBeg];
+@@ -1238,2 +1381,7 @@
+-CharToColumnMapper ROW::_createCharToColumnMapper(ptrdiff_t offset) const noexcept
+-{
++CharToColumnMapper ROW::_createCharToColumnMapper(ptrdiff_t offset) const
++{
++    if (_marked)
++    {
++        const auto& expanded = _expandedText();
++        return CharToColumnMapper{expanded.text.data(), _charOffsets.data(), gsl::narrow<ptrdiff_t>(expanded.text.size()), 0, _columnCount, expanded.offsets.data()};
++    }
+diff --git a/src/buffer/out/Row.hpp b/src/buffer/out/Row.hpp
+--- a/src/buffer/out/Row.hpp
++++ b/src/buffer/out/Row.hpp
+@@ -6,0 +7 @@
++#include <map>
+@@ -79 +80 @@
+-    CharToColumnMapper(const wchar_t* chars, const uint16_t* charOffsets, ptrdiff_t lastCharOffset, til::CoordType currentColumn, til::CoordType columnCount) noexcept;
++    CharToColumnMapper(const wchar_t* chars, const uint16_t* charOffsets, ptrdiff_t lastCharOffset, til::CoordType currentColumn, til::CoordType columnCount, const size_t* expandedOffsets = nullptr) noexcept;
+@@ -92,0 +94 @@
++    const size_t* _expandedOffsets;
+@@ -142,0 +145 @@
++    size_t AppendBoundedMarks(til::CoordType column, std::wstring_view input);
+@@ -171,5 +174,5 @@
+-    std::wstring_view GetText() const noexcept;
+-    std::wstring_view GetText(til::CoordType columnBegin, til::CoordType columnEnd) const noexcept;
+-    til::CoordType GetLeadingColumnAtCharOffset(ptrdiff_t offset) const noexcept;
+-    til::CoordType GetTrailingColumnAtCharOffset(ptrdiff_t offset) const noexcept;
+-    uint16_t GetCharOffset(til::CoordType col) const noexcept;
++    std::wstring_view GetText() const;
++    std::wstring_view GetText(til::CoordType columnBegin, til::CoordType columnEnd) const;
++    til::CoordType GetLeadingColumnAtCharOffset(ptrdiff_t offset) const;
++    til::CoordType GetTrailingColumnAtCharOffset(ptrdiff_t offset) const;
++    size_t GetCharOffset(til::CoordType col) const;
+@@ -263 +266 @@
+-    CharToColumnMapper _createCharToColumnMapper(ptrdiff_t offset) const noexcept;
++    CharToColumnMapper _createCharToColumnMapper(ptrdiff_t offset) const;
+@@ -307,0 +311,16 @@
++    // The native UTF-16 offset array reserves one of its 16 bits for wide-cell trailers.
++    // Mark suffixes live on the source row so reflow can merge previously full rows without overflowing it.
++    struct MarkedGlyph { std::wstring text; size_t marks; };
++    struct ExpandedText { std::wstring text; std::vector<size_t> offsets; };
++    struct MarkStorage
++    {
++        std::map<til::CoordType, MarkedGlyph> glyphs;
++        size_t usedShared{};
++        std::optional<ExpandedText> expanded;
++    };
++    // Expanded offsets are for rich-text consumers. The native ROW keeps its compact physical offsets.
++    const ExpandedText& _expandedText() const;
++    std::wstring_view _baseText() const noexcept;
++    void _copyBoundedMarks(const ROW& source, til::CoordType first, til::CoordType last, til::CoordType destination);
++    std::unique_ptr<MarkStorage> _marked;
++    void _eraseBoundedMarks(til::CoordType first, til::CoordType last);
 diff --git a/src/buffer/out/textBuffer.cpp b/src/buffer/out/textBuffer.cpp
 --- a/src/buffer/out/textBuffer.cpp
 +++ b/src/buffer/out/textBuffer.cpp
-@@ -2970 +2970 @@
+@@ -549 +548,0 @@
+-        .text = scratch.GetText(state.columnBegin, state.columnLimit),
+@@ -553 +552,13 @@
+-    r.ReplaceText(restoreState);
++    if (CodepointWidthDetector::Singleton().UseBoundedMarkLayout())
++    {
++        RowCopyTextFromState copy{.source = scratch, .columnBegin = restoreState.columnBegin, .columnLimit = restoreState.columnLimit,
++                                  .sourceColumnBegin = state.columnBegin, .sourceColumnLimit = state.columnLimit};
++        r.CopyTextFrom(copy);
++        restoreState.columnEnd = copy.columnEnd;
++        restoreState.columnEndDirty = copy.columnEndDirty;
++    }
++    else
++    {
++        restoreState.text = scratch.GetText(state.columnBegin, state.columnLimit);
++        r.ReplaceText(restoreState);
++    }
+@@ -2970 +2981 @@
 -void TextBuffer::Reflow(TextBuffer& oldBuffer, TextBuffer& newBuffer, const Viewport* lastCharacterViewport, PositionInformation* positionInfo)
 +void TextBuffer::Reflow(TextBuffer& oldBuffer, TextBuffer& newBuffer, const Viewport* lastCharacterViewport, PositionInformation* positionInfo, ReflowMapping* mapping)
-@@ -3028,0 +3029,5 @@
+@@ -3028,0 +3040,5 @@
 +            if (mapping)
 +            {
 +                const auto width = std::min(oldBuffer.GetSize().Width(), newWidth);
 +                mapping->spans.push_back({ oldY, 0, width, newY, 0, width });
 +            }
-@@ -3116,0 +3122,4 @@
+@@ -3116,0 +3133,4 @@
 +            if (mapping && state.sourceColumnEnd > oldX && state.columnEnd > newX)
 +            {
 +                mapping->spans.push_back({ oldY, oldX, state.sourceColumnEnd, newY, newX, state.columnEnd });
 +            }
-@@ -3186,0 +3196,5 @@
+@@ -3186,0 +3207,5 @@
 +    }
 +
 +    if (mapping)
@@ -155,14 +421,20 @@ diff --git a/src/host/PtySignalInputThread.hpp b/src/host/PtySignalInputThread.h
 diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 --- a/src/host/VtIo.cpp
 +++ b/src/host/VtIo.cpp
-@@ -58 +58 @@ using namespace Microsoft::Console::Interactivity;
+@@ -43 +43 @@
+-            else if (textMeasurement == L"console")
++            else if (textMeasurement == L"console" || textMeasurement == L"termforge-console")
+@@ -48,0 +49 @@
++            CodepointWidthDetector::Singleton().SetBoundedMarkLayout(textMeasurement == L"termforge-console");
+@@ -58 +59 @@
 -        return _Initialize(pArgs->GetVtInHandle(), pArgs->GetVtOutHandle(), pArgs->GetSignalHandle());
 +        return _Initialize(pArgs->GetVtInHandle(), pArgs->GetVtOutHandle(), pArgs->GetSignalHandle(), pArgs->UseOrderedFocusQueries());
-@@ -85 +85,2 @@ using namespace Microsoft::Console::Interactivity;
+@@ -85 +86,2 @@
 -                                        _In_opt_ const HANDLE SignalHandle)
 +                                        _In_opt_ const HANDLE SignalHandle,
 +                                        const bool orderedFocusQueries)
-@@ -96,0 +98,16 @@ using namespace Microsoft::Console::Interactivity;
+@@ -95,0 +98,16 @@
++
 +    if (orderedFocusQueries)
 +    {
 +        // The creating host wrote this preamble before starting this process.
@@ -178,8 +450,9 @@ diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 +        }
 +        _focusQueryPrefix.push_back(';');
 +    }
+@@ -736,0 +755,10 @@
++}
 +
-@@ -738,0 +756,10 @@ void VtIo::Writer::WriteASB(bool enabled) const
 +// Report alongside the original request, in the same order as the public VT stream.
 +void VtIo::Writer::WriteFocusQueryState(const bool enabled) const
 +{
@@ -188,8 +461,6 @@ diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 +        _io->_back.append(_io->_focusQueryPrefix);
 +        _io->_back.append(enabled ? "1\x1b\\" : "2\x1b\\");
 +    }
-+}
-+
 diff --git a/src/host/VtIo.hpp b/src/host/VtIo.hpp
 --- a/src/host/VtIo.hpp
 +++ b/src/host/VtIo.hpp
@@ -212,6 +483,33 @@ diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
 @@ -427 +432 @@ void WriteCharsVT(SCREEN_INFORMATION& screenInfo, const std::wstring_view& str)
 -            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size(), "you need to update the mapping array");
 +            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size() + 2, "you need to update the mapping array");
+diff --git a/src/host/consoleInformation.cpp b/src/host/consoleInformation.cpp
+--- a/src/host/consoleInformation.cpp
++++ b/src/host/consoleInformation.cpp
+@@ -4,0 +5,2 @@
++#include "termforge_mark_layout.hpp"
++#include "../types/inc/CodepointWidthDetector.hpp"
+@@ -379 +381,2 @@
+-    ci.Char.UnicodeChar = Utf16ToUcs2(cell.Chars());
++    ci.Char.UnicodeChar = CodepointWidthDetector::Singleton().UseBoundedMarkLayout() ?
++        termforge::native_marks::win32_character(cell.Chars()) : Utf16ToUcs2(cell.Chars());
+diff --git a/src/host/output.cpp b/src/host/output.cpp
+--- a/src/host/output.cpp
++++ b/src/host/output.cpp
+@@ -4,0 +5,2 @@
++#include "termforge_mark_layout.hpp"
++#include "../types/inc/CodepointWidthDetector.hpp"
+@@ -229 +231,9 @@
+-                    chars = { &UNICODE_REPLACEMENT, 1 };
++                    if (CodepointWidthDetector::Singleton().UseBoundedMarkLayout())
++                    {
++                        retVal.push_back(termforge::native_marks::win32_character(chars));
++                        chars = {};
++                    }
++                    else
++                    {
++                        chars = { &UNICODE_REPLACEMENT, 1 };
++                    }
 diff --git a/src/host/screenInfo.cpp b/src/host/screenInfo.cpp
 --- a/src/host/screenInfo.cpp
 +++ b/src/host/screenInfo.cpp
@@ -283,7 +581,79 @@ diff --git a/src/host/screenInfo.hpp b/src/host/screenInfo.hpp
 diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adaptDispatch.cpp
 --- a/src/terminal/adapter/adaptDispatch.cpp
 +++ b/src/terminal/adapter/adaptDispatch.cpp
-@@ -190,0 +191,7 @@ void AdaptDispatch::_WriteToBuffer(const std::wstring_view string)
+@@ -4,0 +5 @@
++#include "termforge_mark_layout.hpp"
+@@ -100 +101,60 @@
+-void AdaptDispatch::_WriteToBuffer(const std::wstring_view string)
++void AdaptDispatch::_WriteToBuffer(std::wstring_view string)
++{
++    if (!CodepointWidthDetector::Singleton().UseBoundedMarkLayout())
++    {
++        _WriteToBufferRun(string);
++        return;
++    }
++    while (!string.empty())
++    {
++        size_t ordinary = 0;
++        while (ordinary < string.size())
++        {
++            const auto part = string.substr(ordinary);
++            if (part.front() < 0x300) { ++ordinary; continue; }
++            if (termforge::native_marks::mark_units(part)) break;
++            uint32_t cp{};
++            ordinary += termforge::native_marks::scalar(part, cp);
++        }
++        if (ordinary)
++        {
++            _WriteToBufferRun(string.substr(0, ordinary));
++            string.remove_prefix(ordinary);
++            continue;
++        }
++        auto page = _pages.ActivePage();
++        auto& buffer = page.Buffer();
++        auto& cursor = page.Cursor();
++        const auto pos = cursor.GetPosition();
++        const bool atEdge = cursor.GetDelayEOLWrap() == pos;
++        const auto firstMark = termforge::native_marks::mark_units(string);
++        if (pos.x == 0 && !atEdge)
++        {
++            _WriteToBufferRun(L"\ufffd");
++            string.remove_prefix(firstMark);
++            continue;
++        }
++        auto& row = buffer.GetMutableRowByOffset(pos.y);
++        const auto column = row.AdjustToGlyphStart(atEdge ? pos.x : pos.x - 1);
++        const auto next = row.NavigateToNext(column);
++        const auto used = row.AppendBoundedMarks(column, string);
++        if (used)
++        {
++            buffer.TriggerRedraw(Viewport::FromExclusive({column, pos.y, next, pos.y + 1}));
++            buffer.TriggerNewTextNotification(string.substr(0, used));
++            string.remove_prefix(used);
++            continue;
++        }
++        const auto attribute = row.GetAttrByColumn(column);
++        const auto lineWidth = buffer.GetLineWidth(pos.y);
++        if (!atEdge && next > pos.x)
++        {
++            cursor.SetXPosition(std::min(next, lineWidth - 1));
++            if (next >= lineWidth) cursor.DelayEOLWrap();
++        }
++        _WriteToBufferRun(string.substr(0, firstMark), &attribute);
++        string.remove_prefix(firstMark);
++    }
++}
++
++void AdaptDispatch::_WriteToBufferRun(const std::wstring_view string, const TextAttribute* fragment)
+@@ -106,2 +166,2 @@
+-    const auto wrapAtEOL = _api.GetSystemMode(ITerminalApi::Mode::AutoWrap);
+-    const auto& attributes = page.Attributes();
++    const auto wrapAtEOL = fragment || _api.GetSystemMode(ITerminalApi::Mode::AutoWrap);
++    const auto& attributes = fragment ? *fragment : page.Attributes();
+@@ -132 +192 @@
+-                if (_DoLineFeed(page, true, true))
++                if (_DoLineFeed(page, true, true, fragment != nullptr))
+@@ -190,0 +251,12 @@
 +                // Keep end-of-row provenance for resize even when CUP cancels
 +                // the pending cursor motion. A real line feed can still clear
 +                // the wrap; disabling DECAWM never creates it.
@@ -291,18 +661,25 @@ diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adapt
 +                {
 +                    textBuffer.GetMutableRowByOffset(cursorPosition.y).SetWrapForced(true);
 +                }
-@@ -1744,0 +1752 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
++                cursor.DelayEOLWrap();
++            }
++            else if (CodepointWidthDetector::Singleton().UseBoundedMarkLayout())
++            {
++                // A mark can extend the last cell even when ordinary delayed wrapping is disabled.
+@@ -1744,0 +1817 @@
 +        _primaryCursorAfterAltReset.reset();
-@@ -1748,0 +1757,5 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
+@@ -1749,2 +1822,7 @@
+-    }
+-    else
 +        // A new alternate page starts at its own home. Resize maps read this
 +        // native cursor even if no character has yet been written to the page.
 +        const auto alternate = _pages.ActivePage();
 +        alternate.Cursor().ResetDelayEOLWrap();
 +        alternate.Cursor().SetPosition({ 0, alternate.Top() });
-@@ -1750 +1763 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
--    else
++    }
 +    else if (_usingAltBuffer)
-@@ -1755,0 +1769,12 @@ void AdaptDispatch::_SetAlternateScreenBufferMode(const bool enable)
+@@ -1754,0 +1833,12 @@
++    }
 +    else if (_primaryCursorAfterAltReset)
 +    {
 +        // RIS switches buffers and clears the saved attributes. Only the
@@ -314,8 +691,7 @@ diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adapt
 +        position.x = std::clamp(position.x, 0, page.Width() - 1);
 +        page.Cursor().ResetDelayEOLWrap();
 +        page.Cursor().SetPosition(page.Buffer().ClampPositionWithinLine(position));
-+    }
-@@ -2018,0 +2044,8 @@ void AdaptDispatch::RequestMode(const DispatchTypes::ModeParams param)
+@@ -2018,0 +2109,8 @@
 +        if (_api.IsConPTY())
 +        {
 +            auto& parser = _api.GetStateMachine();
@@ -324,15 +700,30 @@ diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adapt
 +                parser.InjectSequence(state == DispatchTypes::DECRPM_Enabled ? InjectionType::FocusQuerySet : InjectionType::FocusQueryReset);
 +            }
 +        }
-@@ -3025 +3058 @@ void AdaptDispatch::HardReset(bool erase)
+@@ -2419 +2517 @@
+-bool AdaptDispatch::_DoLineFeed(const Page& page, const bool withReturn, const bool wrapForced)
++bool AdaptDispatch::_DoLineFeed(const Page& page, const bool withReturn, const bool wrapForced, const bool continueMarks)
+@@ -2424,2 +2522,9 @@
+-    const auto [topMargin, bottomMargin] = _GetVerticalMargins(page, true);
+-    const auto [leftMargin, rightMargin] = _GetHorizontalMargins(pageWidth);
++    auto [topMargin, bottomMargin] = _GetVerticalMargins(page, true);
++    auto [leftMargin, rightMargin] = _GetHorizontalMargins(pageWidth);
++    if (continueMarks && page.Cursor().GetPosition().y == page.Bottom() - 1 && page.Bottom() - 1 > bottomMargin)
++    {
++        topMargin = page.Top();
++        bottomMargin = page.Bottom() - 1;
++        leftMargin = 0;
++        rightMargin = pageWidth - 1;
++    }
+@@ -3025 +3130 @@
 -    // If in the alt buffer, switch back to main before doing anything else.
 +    _primaryCursorAfterAltReset.reset();
-@@ -3029,0 +3063,4 @@ void AdaptDispatch::HardReset(bool erase)
+@@ -3029,0 +3135,4 @@
 +        const auto page = _pages.ActivePage();
 +        auto position = page.Cursor().GetPosition();
 +        position.y -= page.Top();
 +        _primaryCursorAfterAltReset = position;
-@@ -3050 +3087,3 @@ void AdaptDispatch::HardReset(bool erase)
+@@ -3050 +3159,3 @@
 -    if (erase)
 +    // Leaving the alternate has already discarded its native page. Keep the
 +    // restored primary cells while resetting its modes and cursor below.
@@ -361,7 +752,12 @@ diff --git a/src/terminal/adapter/adaptDispatch.hpp b/src/terminal/adapter/adapt
 +            }
 +        }
 +
-@@ -327,0 +348 @@
+@@ -245,0 +266 @@
++        void _WriteToBufferRun(std::wstring_view string, const TextAttribute* fragment = nullptr);
+@@ -271 +292 @@
+-        bool _DoLineFeed(const Page& page, const bool withReturn, const bool wrapForced);
++        bool _DoLineFeed(const Page& page, const bool withReturn, const bool wrapForced, bool continueMarks = false);
+@@ -327,0 +349 @@
 +        std::optional<til::point> _primaryCursorAfterAltReset;
 diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMachine.hpp
 --- a/src/terminal/parser/stateMachine.hpp
@@ -371,6 +767,27 @@ diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMac
 +        FocusQueryReset,
 @@ -86,0 +89 @@ namespace Microsoft::Console::VirtualTerminal
 +        size_t CurrentParameterCount() const noexcept { return _parameters.size(); }
+diff --git a/src/types/CodepointWidthDetector.cpp b/src/types/CodepointWidthDetector.cpp
+--- a/src/types/CodepointWidthDetector.cpp
++++ b/src/types/CodepointWidthDetector.cpp
+@@ -4,0 +5 @@
++#include "termforge_mark_layout.hpp"
+@@ -1154 +1155,2 @@
+-        width = ucdToCharacterWidth(val);
++        // Separate marks reach the cell writer only when starting a bounded one-column continuation.
++        width = _boundedMarkLayout && termforge::scalar_width(cp) == 0 ? 1 : ucdToCharacterWidth(val);
+@@ -1200 +1202,2 @@
+-        width = ucdToCharacterWidth(val);
++        // Separate marks reach the cell writer only when starting a bounded one-column continuation.
++        width = _boundedMarkLayout && termforge::scalar_width(cp) == 0 ? 1 : ucdToCharacterWidth(val);
+diff --git a/src/types/inc/CodepointWidthDetector.hpp b/src/types/inc/CodepointWidthDetector.hpp
+--- a/src/types/inc/CodepointWidthDetector.hpp
++++ b/src/types/inc/CodepointWidthDetector.hpp
+@@ -52,0 +53,2 @@
++    bool UseBoundedMarkLayout() const noexcept { return _boundedMarkLayout; }
++    void SetBoundedMarkLayout(bool enabled) noexcept { _boundedMarkLayout = enabled; }
+@@ -76,0 +79 @@
++    bool _boundedMarkLayout = false;
 diff --git a/src/winconpty/dll/winconpty.def b/src/winconpty/dll/winconpty.def
 --- a/src/winconpty/dll/winconpty.def
 +++ b/src/winconpty/dll/winconpty.def
@@ -381,21 +798,28 @@ diff --git a/src/winconpty/dll/winconpty.def b/src/winconpty/dll/winconpty.def
 diff --git a/src/winconpty/winconpty.cpp b/src/winconpty/winconpty.cpp
 --- a/src/winconpty/winconpty.cpp
 +++ b/src/winconpty/winconpty.cpp
-@@ -123,0 +124 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
+@@ -123,0 +124 @@
 +                             const uint8_t* focusQueryToken,
-@@ -167,0 +169,6 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
+@@ -167,0 +169,6 @@
 +    if (focusQueryToken)
 +    {
 +        DWORD written{};
 +        RETURN_IF_WIN32_BOOL_FALSE(WriteFile(signalPipeOurSide.get(), focusQueryToken, 16, &written, nullptr));
 +        RETURN_HR_IF(E_UNEXPECTED, written != 16);
 +    }
-@@ -196 +203 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
+@@ -171,0 +179,3 @@
++    // The private layout flag is orthogonal to focus metadata; only the Console measurement is its base.
++    constexpr DWORD boundedMarkLayout = 0x40;
++    RETURN_HR_IF(E_INVALIDARG, (dwFlags & boundedMarkLayout) && (dwFlags & PSEUDOCONSOLE_GLYPH_WIDTH__MASK) != PSEUDOCONSOLE_GLYPH_WIDTH_CONSOLE);
+@@ -182 +192 @@
+-        textMeasurement = L"--textMeasurement console ";
++        textMeasurement = (dwFlags & boundedMarkLayout) ? L"--textMeasurement termforge-console " : L"--textMeasurement console ";
+@@ -196 +206 @@
 -        L"\"%s\" --headless %s%s%s--width %hd --height %hd --signal 0x%tx --server 0x%tx",
 +        L"\"%s\" --headless %s%s%s%s--width %hd --height %hd --signal 0x%tx --server 0x%tx",
-@@ -200,0 +208 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
+@@ -200,0 +211 @@
 +        focusQueryToken ? L"--orderedFocusQueries " : L"",
-@@ -471,6 +479,2 @@ extern "C" HRESULT WINAPI ConptyCreatePseudoConsole(_In_ COORD size,
+@@ -471,6 +482,2 @@
 -extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
 -                                                          _In_ COORD size,
 -                                                          _In_ HANDLE hInput,
@@ -404,10 +828,10 @@ diff --git a/src/winconpty/winconpty.cpp b/src/winconpty/winconpty.cpp
 -                                                          _Out_ HPCON* phPC)
 +static HRESULT CreatePseudoConsoleForHost(HANDLE hToken, COORD size, HANDLE hInput, HANDLE hOutput,
 +                                          DWORD dwFlags, HPCON* phPC, const uint8_t* focusQueryToken)
-@@ -499 +503 @@ extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
+@@ -499 +506 @@
 -    RETURN_IF_FAILED(_CreatePseudoConsole(hToken, size, duplicatedInput.get(), duplicatedOutput.get(), dwFlags, pPty));
 +    RETURN_IF_FAILED(_CreatePseudoConsole(hToken, size, duplicatedInput.get(), duplicatedOutput.get(), dwFlags, focusQueryToken, pPty));
-@@ -507,0 +512,12 @@ extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
+@@ -507,0 +515,12 @@
 +// The standard entry points keep passing public queries through unchanged.
 +extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(HANDLE token, COORD size, HANDLE input, HANDLE output, DWORD flags, HPCON* result)
 +{
@@ -420,7 +844,9 @@ diff --git a/src/winconpty/winconpty.cpp b/src/winconpty/winconpty.cpp
 +    return CreatePseudoConsoleForHost(INVALID_HANDLE_VALUE, size, input, output, flags, result, token);
 +}
 +
-@@ -519,0 +536,16 @@ extern "C" HRESULT WINAPI ConptyResizePseudoConsole(_In_ HPCON hPC, _In_ COORD s
+@@ -517,0 +537,16 @@
++}
++
 +// Send the same geometry request with a caller token used to identify the
 +// ordered host-generated resize map in the output stream.
 +extern "C" HRESULT WINAPI ConptyResizePseudoConsoleWithMap(_In_ HPCON hPC, _In_ COORD size, _In_reads_(16) const uint8_t* token)
@@ -435,5 +861,3 @@ diff --git a/src/winconpty/winconpty.cpp b/src/winconpty/winconpty.cpp
 +    memcpy(packet + 3, token, 16);
 +    return WriteFile(pty->hSignal, packet, sizeof(packet), nullptr, nullptr)
 +        ? S_OK : HRESULT_FROM_WIN32(GetLastError());
-+}
-+

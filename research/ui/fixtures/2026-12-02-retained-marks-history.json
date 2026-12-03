@@ -1,0 +1,164 @@
+{
+  "schema": "termforge-r30-retained-marks-history-v1",
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "matching_fresh_processes": 2,
+  "per_process_cleanup": {
+    "active": 0,
+    "total": 1,
+    "terminated": 0
+  },
+  "protocol": "Synthetic loopback Telnet. Rows 3 to 6 start with TF, zero-based sample index, |, 55 ASCII a, and |. Append the base, acute marks (U+0301), final mark and |Z. After each phase activeText.lineText and triple-click on each row both yielded the whole row with the recorded hash and byte range. Each peer read its own CPR.",
+  "rows": [
+    {
+      "base": "e",
+      "acute_marks": 17,
+      "final_mark": "",
+      "utf8_bytes": 97,
+      "line_and_selection_sha256": "3e2e010822386ba3931a1e1c2314aff1c055a93c50982b3468aeaf5dcfba333c",
+      "mouse_range": [
+        2,
+        99
+      ]
+    },
+    {
+      "base": "e",
+      "acute_marks": 4096,
+      "final_mark": "",
+      "utf8_bytes": 8255,
+      "line_and_selection_sha256": "75641cd34126ca5680718551a476464727a0844d2eb05adf77adfbdd10a3169d",
+      "mouse_range": [
+        100,
+        8355
+      ]
+    },
+    {
+      "base": "界",
+      "acute_marks": 4096,
+      "final_mark": "",
+      "utf8_bytes": 8257,
+      "line_and_selection_sha256": "2ecc6ab4c423f44bf2fd473906ef7d057a8c44ec1da478f999d5d512d756b25e",
+      "mouse_range": [
+        8356,
+        16613
+      ]
+    },
+    {
+      "base": "e",
+      "acute_marks": 4096,
+      "final_mark": "̧",
+      "utf8_bytes": 8257,
+      "line_and_selection_sha256": "521d81ebb1715a5d2b09b7ebfbdfdfd9160d127b512ce7c1b5e04df4dc860a37",
+      "mouse_range": [
+        16614,
+        24871
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "grid": [
+        91,
+        25
+      ],
+      "scroll_top": 0,
+      "document_rows": 25,
+      "sent_sha256": "66bba751503319f5ec5264ae977abc50637c83bfc65322cf1051e195a2c76825",
+      "reply_hex": "1b5b32353b3352"
+    },
+    {
+      "grid": [
+        91,
+        25
+      ],
+      "scroll_top": 8,
+      "document_rows": 33,
+      "sent_sha256": "6106f30c12fe4aa3368c52a9a7e60f8ea24251718f84bf5669076df9fe58b8e4",
+      "reply_hex": "1b5b32353b3552"
+    },
+    {
+      "grid": [
+        61,
+        25
+      ],
+      "scroll_top": 12,
+      "document_rows": 37,
+      "sent_sha256": "d907695b104f1c48f93ac2a6f8f6826688a7b359b4b101b26af46022778dbf72",
+      "reply_hex": "1b5b32353b3552"
+    },
+    {
+      "grid": [
+        91,
+        25
+      ],
+      "scroll_top": 8,
+      "document_rows": 33,
+      "sent_sha256": "d907695b104f1c48f93ac2a6f8f6826688a7b359b4b101b26af46022778dbf72",
+      "reply_hex": "1b5b32353b3552"
+    },
+    {
+      "grid": [
+        91,
+        25
+      ],
+      "scroll_top": 8,
+      "document_rows": 33,
+      "sent_sha256": "93623eef647dbb9441f16a66b1f47249938296f42c10c8d386e0e3d2e19ac309",
+      "reply_hex": "1b5b32353b3652"
+    }
+  ],
+  "find": {
+    "matching_fresh_processes": 2,
+    "per_process_cleanup": {
+      "active": 0,
+      "total": 1,
+      "terminated": 0
+    },
+    "procedure": "Independent repetition of the five peer writes. At each phase open Find, enter U+0301 U+0327 | Z, and press Return. Record activeText's selected source bytes and both screen endpoints. Opening the original Find pane changes the grid height; CPR belongs to this separate trajectory.",
+    "query_hex": "cc81cca77c5a",
+    "document_byte_range": [
+      24865,
+      24871
+    ],
+    "endpoint_xy_by_phase": [
+      [
+        635,
+        54,
+        651,
+        54
+      ],
+      [
+        635,
+        90,
+        651,
+        90
+      ],
+      [
+        635,
+        144,
+        163,
+        162
+      ],
+      [
+        635,
+        90,
+        651,
+        90
+      ],
+      [
+        635,
+        90,
+        651,
+        90
+      ]
+    ],
+    "peer_reply_hex_by_phase": [
+      "1b5b32353b3352",
+      "1b5b32353b3552",
+      "1b5b32333b3552",
+      "1b5b32333b3552",
+      "1b5b32333b3652"
+    ]
+  }
+}
