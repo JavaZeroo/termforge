@@ -1,4 +1,5 @@
 #pragma once
+#include "grapheme_capacity.hpp"
 #include "unicode_width.hpp"
 #include <algorithm>
 #include <deque>
@@ -61,8 +62,8 @@ enum class ScreenBuffer { primary, alternate };
 // Screen alone creates identities; callers must mutate through Screen.
 struct Line : std::vector<Cell> {
     using std::vector<Cell>::vector;
-    static constexpr size_t reserved_marks_per_cell = 16;
-    static constexpr size_t shared_mark_limit = 4080;
+    static constexpr size_t reserved_marks_per_cell = reserved_grapheme_marks;
+    static constexpr size_t shared_mark_limit = shared_grapheme_marks;
 private:
     friend class Screen;
     // A resize map may join cells from separate source rows. Preserve all

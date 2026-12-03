@@ -13,6 +13,9 @@ tools/run_vm_request_queue.ps1 text eol=lf
 tools/fixtures/vm_request_*.ps1 text eol=lf
 third_party/conpty/LICENSE text eol=lf
 experiments/conpty/upstream/r29-native-map.patch text eol=lf
+experiments/conpty/upstream/termforge_mark_layout.hpp text eol=lf
+experiments/core/grapheme_capacity.hpp text eol=lf
+experiments/core/unicode_width.hpp text eol=lf
 third_party/qt/LICENSES/*.txt text eol=lf
 third_party/msvc_runtime/NOTICE.txt text eol=lf
 experiments/core/fixtures/*.bin binary

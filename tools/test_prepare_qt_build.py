@@ -99,7 +99,10 @@ class PreparationCommandTests(unittest.TestCase):
                                ("LICENSE", b"license"), ("NOTICE.md", b"notice"),
                                ("conpty.dll", b"dll"), ("OpenConsole.exe", b"host")):
             (pair / name).write_bytes(contents)
-        source = {"source_commit": "terminal", "vcpkg_commit": "vcpkg",
+        header = patch_path.parent / "layout.hpp"
+        header.write_bytes(b"reviewed layout source")
+        layout_sources = {header.relative_to(self.root).as_posix(): prepare_qt_build.sha256(header)}
+        source = {"source_commit": "terminal", "vcpkg_commit": "vcpkg", "layout_sources": layout_sources,
                   "configuration": "Release/x64/v145/SDK",
                   "license_source_sha256": prepare_qt_build.sha256(pair / "LICENSE"),
                   "notice_sha256": prepare_qt_build.sha256(pair / "NOTICE.md")}
@@ -111,6 +114,7 @@ class PreparationCommandTests(unittest.TestCase):
                  "status": "built", "upstream_source": source["source_commit"],
                  "vcpkg_source": source["vcpkg_commit"], "configuration": source["configuration"],
                  "patch_sha256": prepare_qt_build.sha256(patch_path), "candidate_files": identities,
+                 "layout_sources": layout_sources,
                  "tools": {"msvc": "14.52.37025"}}
         (pair / "summary.json").write_text(json.dumps(build), encoding="utf-8")
 

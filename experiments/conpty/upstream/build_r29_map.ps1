@@ -88,6 +88,8 @@ try {
     if ($LASTEXITCODE -ne 0 -or $state.vcpkg_shallow -ne 'false') { throw 'Pinned port versions require the full vcpkg Git history.' }
     if (@(& git -C $Source status --porcelain).Count -ne 0) { throw 'Upstream checkout is dirty.' }
     $sourceHashes = [ordered]@{
+        'src/buffer/out/Row.cpp' = 'c378eeca8233b3a2c3bc91e3eb83b0f18e5556102ca494502a86b12c7fc6025a'
+        'src/buffer/out/Row.hpp' = '6b1cc3b3fbdd7e64afdf65b034c13d77c736aed06e7353a0459f4fb2df5a4aa9'
         'src/buffer/out/textBuffer.cpp' = 'dc25f6e18843c2edad5c74ca32a16e376d3c03b227fc2a35cda3735c4b3061ad'
         'src/buffer/out/textBuffer.hpp' = '27dd2ed20e7b19508b0e4a2adfc9490b10e3515aef7dcb62d751472c029afd0a'
         'src/host/ConsoleArguments.cpp' = '238fad43ee223c48ebd28046b90eaadc2733bfe1f9ec1dba00675d72a86e70b3'
@@ -97,11 +99,14 @@ try {
         'src/host/VtIo.cpp' = '0e900b12f0595424a996442417fe1493212c1f2d6d52c3e2b808713ed167ed04'
         'src/host/VtIo.hpp' = 'acde4ec0c363930dfb7cdab0f7c6c99a77cc00d7c64093c464ab0fa91ccfa486'
         'src/host/_stream.cpp' = 'dfbb3225b3c41ecf3f996fb2baf66dd596fb2b57f09f7352ce556a27f37c7d92'
+        'src/host/consoleInformation.cpp' = '610de3547cbe9829bd2d37c5d40c608214a321b3f0be6b6966770b321e14b838'
+        'src/host/output.cpp' = '56dafa59711fe591b6bd6eaae934079252720621a41ccf775fd5a56731881cdd'
         'src/host/screenInfo.cpp' = 'fced7e15d63ce8e7cf791d09fd1ba57a46a7bf65430e8770a372340650b483b0'
         'src/host/screenInfo.hpp' = 'a6ea94d71190d758429a8684887d5a60809cee1b5da4c7364facebfe9cfb003c'
         'src/terminal/adapter/adaptDispatch.cpp' = '8a3efbcb63c1023dc138e49aed90eeb36ac75f67de1a348ab969440894813560'
         'src/terminal/adapter/adaptDispatch.hpp' = 'db406433e54c4b8857da7aa686ee4cc481e419b4f5b735b742dca5804e00939f'
         'src/terminal/parser/stateMachine.hpp' = '20631079abec931887f45a6acc4602c5e3b88c01ab841cc8bdf6bd0ea70952b0'
+        'src/types/inc/CodepointWidthDetector.hpp' = '568206b208302fc83b67149f4f83f6e8e308d71196a484cc4682ddeb1fc79b3d'
         'src/winconpty/dll/winconpty.def' = 'c91709c990b832ec64e121ffa12541bf5a3b3f69a7ef26b67a80893a5608d02b'
         'src/winconpty/winconpty.cpp' = '37db0407bb0193d4ce26e5a8aa96fbed24b63e9e07f56ca201cbc3f840670c0c'
     }
@@ -116,10 +121,11 @@ try {
     $patchText = [IO.File]::ReadAllText($patch).Replace("`r`n", "`n")
     $patchSections = [regex]::Split($patchText, '(?m)(?=^diff --git )')
     $appliedSections = foreach ($section in $patchSections) {
-        if ($section.StartsWith('diff --git a/src/terminal/adapter/adaptDispatch.')) {
-            $section
-        } else {
+        if ($section -match '(?m)^diff --git a/([^ ]+) b/' -and
+            [IO.File]::ReadAllText((Join-Path $Source $Matches[1])).Contains("`r`n")) {
             $section.Replace("`n", "`r`n")
+        } else {
+            $section
         }
     }
     [IO.File]::WriteAllText($applicablePatch, ($appliedSections -join ''))
@@ -180,6 +186,14 @@ try {
     if ((@(& git diff --name-only) -join ',') -ne ($expectedFiles -join ',')) { throw 'Unexpected patched source files.' }
     $state.candidate_source_hashes = [ordered]@{}
     foreach ($file in $expectedFiles) { $state.candidate_source_hashes[$file] = Digest (Join-Path $Source $file) }
+    $state.layout_sources = [ordered]@{}
+    $revision = Get-Content -Raw -LiteralPath "$repo/third_party/conpty/source-revision.json" | ConvertFrom-Json -AsHashtable
+    foreach ($name in $revision.layout_sources.Keys) {
+        $digest = Digest (Join-Path $repo $name)
+        if ($digest -ne $revision.layout_sources[$name]) { throw "Wrong layout source: $name" }
+        $state.layout_sources[$name] = $digest
+    }
+    $env:CL = '/I"' + $PSScriptRoot + '" ' + $env:CL
     Build-Project 'candidate-proxy-build' 'src/host/proxy/Host.Proxy.vcxproj'
     Build-Project 'candidate-types-build' 'src/types/lib/types.vcxproj'
     Build-Project 'candidate-buffer-build' 'src/buffer/out/lib/bufferout.vcxproj'
