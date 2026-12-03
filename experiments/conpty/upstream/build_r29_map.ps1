@@ -106,6 +106,7 @@ try {
         'src/terminal/adapter/adaptDispatch.cpp' = '8a3efbcb63c1023dc138e49aed90eeb36ac75f67de1a348ab969440894813560'
         'src/terminal/adapter/adaptDispatch.hpp' = 'db406433e54c4b8857da7aa686ee4cc481e419b4f5b735b742dca5804e00939f'
         'src/terminal/parser/stateMachine.hpp' = '20631079abec931887f45a6acc4602c5e3b88c01ab841cc8bdf6bd0ea70952b0'
+        'src/types/CodepointWidthDetector.cpp' = 'b41c3a844a313c6f61ae04322440296308830920c21f110034e20ae415ac6d5f'
         'src/types/inc/CodepointWidthDetector.hpp' = '568206b208302fc83b67149f4f83f6e8e308d71196a484cc4682ddeb1fc79b3d'
         'src/winconpty/dll/winconpty.def' = 'c91709c990b832ec64e121ffa12541bf5a3b3f69a7ef26b67a80893a5608d02b'
         'src/winconpty/winconpty.cpp' = '37db0407bb0193d4ce26e5a8aa96fbed24b63e9e07f56ca201cbc3f840670c0c'
