@@ -13,6 +13,14 @@
 
 其他 TUI 尚无本矩阵所需的冻结身份及正式全程轨迹。cmd 在上述两项中用于启动及验证退出恢复。PowerShell 等其他 shell 的生命周期由其责任项记录。历史 Alacritty、系统 ConPTY、同源码修补 MSYS DLL 各有独立配置身份。[当前能力](../FEATURES.md) · [应用运行库对照](vim-msys-runtime-prototype.md)
 
+### 固定 Vim 原生粘贴的两次超时
+
+固定原 DLL、80×24 和 Windows QPA 的两次托管任务在 25 秒监督期限到达时仍有 5 个活动进程。其中一次的最后记录是 `clipboard-published`，下一处断言已经包含 Vim 编辑网格、绘制及传输字节。随后在同一产品源码上细分观测点，独立 `ReadConsoleW` 接收程序完整读到带一对括号的 17 字节。连续启动的 12 个 Vim 都写出预期的 22 字节文件，退出后由原 cmd 返回 750，各监督 Job 的活动及强制终止进程数均为零。[两次原始失败与分阶段记录](data/r28-vim-paste-stall.json)
+
+另一轮由 Vim 的 `TextChangedI` 在首行正文完整匹配时创建标记。一次粘贴的最后一批字节写入管道后约 281 毫秒，观察器同时看到了 Vim 标记和 ConPTY 返回的“中”。此后 Qt 仍在绘制窗口，该次 `Paint` 共耗时 3000 毫秒，最终网格及文件均正确。两次原始超时缺少同样的观察点，停顿位置仍未确定。[Vim 缓冲区、子进程回显与 Qt 事件的同轮记录](https://github.com/JavaZeroo/termforge/actions/runs/47050565884/job/144061159735)
+
+两个独立的新 Windows 运行器进一步给首个汉字格的 `QPainter::drawText` 单独计时。先在离屏图像画 `A` 的一组，Vim 正文和回显都已送达，窗口首次画“中”耗时 11312 毫秒，两次线程采样均处于该调用中。另一组先在离屏图像用同一字体画“中”，这一步耗时 2703 毫秒，随后正式窗口画“中”在一个计时刻度内完成。两组均通过原文件和恢复断言。事后单独的 `QTextLayout` 都报告 `MS UI Gothic` 的字形 2928，这些采样没有区分绘制调用内部的字体匹配、加载与光栅化用时。[ASCII 对照](https://github.com/JavaZeroo/termforge/actions/runs/47051856724/job/144065503601) · [汉字对照](https://github.com/JavaZeroo/termforge/actions/runs/47051856724/job/144065503970)
+
 ## 查询、输入模式与子进程
 
 | 请求或动作 | 核心或传输持有的状态 | Qt 行为与独立接收端 |
