@@ -293,7 +293,7 @@ void expect_single(const QJsonObject& observation, const QByteArray& bytes, bool
             "application mouse and local selection ownership differ");
 }
 
-void compare_wheel(const QJsonObject& reference, QJsonArray phases, bool physical) {
+QJsonObject compare_wheel(const QJsonObject& reference, QJsonArray phases, bool physical) {
     const auto wheel = reference["vertical_wheel"].toObject();
     const auto deltas = wheel["angle_deltas"].toArray();
     const auto peer = wheel["peer_hex_by_stage"].toArray();
@@ -330,14 +330,14 @@ void compare_wheel(const QJsonObject& reference, QJsonArray phases, bool physica
             ++count;
         }
         require(count == deltas.size(), "real Win32 wheel event count differs");
-        std::cout << QJsonDocument(QJsonObject{{"system_wheel_vt",vt},{"system_wheel_win32",native}})
-            .toJson(QJsonDocument::Compact).constData() << '\n';
+        return {{"system_wheel_vt",vt},{"system_wheel_win32",native}};
     } else {
         const auto vt = sample(phases, false, false);
         if (vt["child"].toArray() != expected || vt["transport_hex"].toString() != writes) {
             std::cerr << QJsonDocument(vt).toJson(QJsonDocument::Compact).constData() << '\n';
             throw std::runtime_error("live wheel mode or byte framing differs");
         }
+        return vt;
     }
 }
 }
@@ -358,7 +358,7 @@ int main(int argc, char** argv) {
         const QByteArray press("\x1b[<0;7;3M"), move("\x1b[<32;10;3M"), release("\x1b[<0;10;3m");
         const auto standard = QString::fromLatin1((press + move + release + '|').toHex());
         const bool physical = QGuiApplication::platformName() == "windows";
-        compare_wheel(record, phases, physical);
+        auto wheel = compare_wheel(record, phases, physical);
         if (physical) {
             QJsonObject tracking = phases[0].toObject();
             tracking["sent_hex"] = QStringLiteral("1b5b3f31303032681b5b3f3130303668") + tracking["sent_hex"].toString();
@@ -372,7 +372,10 @@ int main(int argc, char** argv) {
             for (const auto& prior : records.sliced(0,records.size()-3))
                 require(prior.endsWith(",0,1"), "unexpected native record before press");
             require(native["transport_hex"].toString().endsWith(standard), "native receiver did not use the same SGR gesture");
-            std::cout << QJsonDocument(QJsonObject{{"system_vt",vt},{"system_win32",native},{"held_button",true}})
+            wheel.insert("system_vt",vt);
+            wheel.insert("system_win32",native);
+            wheel.insert("held_button",true);
+            std::cout << QJsonDocument(wheel)
                          .toJson(QJsonDocument::Compact).constData() << '\n';
             return 0;
         }

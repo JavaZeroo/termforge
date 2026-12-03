@@ -142,6 +142,15 @@
       "active": 0,
       "total": 1,
       "terminated": 0
+    },
+    "window_message_control": {
+      "matching_fresh_sessions": 2,
+      "input": "WM_MOUSEWHEEL delivered to the original top-level window on a private desktop at the same mapped screen positions, with separate event-loop turns for the wheel and its delimiter. All 56 events produced the same peer transcript as the viewport replay.",
+      "per_session_cleanup": {
+        "active": 0,
+        "total": 1,
+        "terminated": 0
+      }
     }
   }
 }
