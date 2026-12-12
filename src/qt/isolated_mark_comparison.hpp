@@ -28,12 +28,11 @@ int compare_isolated_mark_display(const std::filesystem::path& exe, const std::f
 
     termforge::qt::TerminalWidget terminal(model);
     prepare_mouse_grid(terminal);
-    if (native_copy) {
-        terminal.activateWindow();
-        terminal.setFocus();
-        require(QTest::qWaitFor([&] { return terminal.hasFocus(); }, child_reply_timeout_ms),
-                "isolated mark copy requires focus");
-    }
+    // The Find shortcut, like native Copy, is only accepted by the focused terminal.
+    terminal.activateWindow();
+    terminal.setFocus();
+    require(QTest::qWaitFor([&] { return terminal.hasFocus(); }, child_reply_timeout_ms) && model.running(),
+            "isolated mark shortcuts require a focused live session");
     const int w = terminal.cell_width(), h = terminal.cell_height(), margin = terminal.content_margin();
     const auto image = terminal.grab().toImage();
     const auto cell = [&](int row, int column) {
@@ -79,6 +78,9 @@ int compare_isolated_mark_display(const std::filesystem::path& exe, const std::f
     require(spans.size() == 1 && spans[0].row == 0 && spans[0].column_begin == 0 && spans[0].column_end == 2,
             "isolated mark Find painted the wrong range");
     QTest::keyClick(field, Qt::Key_Escape);
+    require(!terminal.find_visible_for_test() && terminal.hasFocus() &&
+            termforge::qt::tui_test::input_bytes() == expected_input,
+            "isolated mark Find lost terminal focus or sent local shortcuts to the child");
     write_binary(directory / "copy-done", "");
     require(QTest::qWaitFor([&] { return model.finished(); }, product_finish_timeout_ms) &&
             model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
