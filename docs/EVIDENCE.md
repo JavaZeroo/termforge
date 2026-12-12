@@ -16,6 +16,7 @@
 | SGR 鼠标跟踪（#28） | [原版私有桌面与真实前台](../research/ui/fixtures/2026-12-02-mouse-reporting.json) · [正式 Qt 与 Win32 输入记录](research/r28-mouse-reporting.md) | 原版与产品各核对左键按下、跨格拖动、松开，Win32 按钮状态依次为 1、1、0。旧格式范围待验。 |
 | 括号粘贴（#28） | [WindTerm 系统剪贴板对端样本](../research/ui/fixtures/2026-11-27-bracketed-paste.json) · [正式 Qt 读写对照](../src/qt/clipboard_system_test.cpp) | 同一会话默认、启用、关闭三个阶段，分别用 Ctrl+Shift+V 粘贴单行及混合换行的 Unicode 正文。独立对照传输写入与子进程接收字节，并检查启用时的分块边界。 |
 | Ctrl 字母与应用光标模式（#28/#30） | [WindTerm 两轮对端样本](../research/ui/fixtures/2026-12-01-control-letters.json) · [正式 Qt 子进程对照](../src/qt/unicode_input_test.cpp) | 23 个实测字母逐键插入可见分隔符，在默认、开启和复位三个阶段比较 141 字节。Ctrl+L/T/V 的界面动作另验。 |
+| 宽字半格编辑后的寻址（#30） | [原版边界及后续写入](research/r30-wide-character-edits.md#擦除或覆写宽字的一半) · [固定三组输入及输出](../research/ui/fixtures/2026-12-12-wide-half-addressing.json) | 对照窄字和宽字在首尾列的 ECH、覆写、再次定位及最右两列的表现。六个独立进程核对正文、坐标和 CPR。 |
 | 水平编辑后的组合标记（#30） | [原版、核心和原生行读回](research/r30-edit-mark-attachment.md) | 标记附着到编辑后仍存在的前格或显式擦出的空格，单列原版行首、宽字尾格和超限观察。 |
 | 行首孤立重音（#30） | [两轮六组原版正文、选择与查找](../research/ui/fixtures/2026-12-12-isolated-mark.json) · [产品决定](adr/0009-r2-scope-decisions.md) | 原版可访问的行首重音丢失。产品保留原标量，Qt 仅在绘制时借用底字。[分块回放和验证范围](research/r30-edit-mark-attachment.md) |
 | 固定 Unicode 正文、列宽、光标与鼠标选区（#30） | [原版逐次对照](../research/ui/fixtures/2026-12-01-unicode-cells.json) · [证据与范围](research/r30-unicode-cell-width.md) | e + U+0301、🙂、👩‍💻、1️⃣ 分别占 1、2、5、1 列。整段、分字节、标量间插入 CPR 三种写法均保留标量。两轮各 34 次拖选核对字节边界，另有四次定位宽字符中点。 [长组合标记对照](../research/ui/fixtures/2026-12-02-combining-erase.json)含两轮 64 至 4096 个标记的行文摘要和回复。另用第 4097 个不同标记检验产品的无损续排。 |
