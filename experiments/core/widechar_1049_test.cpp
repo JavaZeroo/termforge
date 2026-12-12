@@ -11,6 +11,7 @@
 // unknown (README/validation.json), not asserted as original parity.
 #include "screen.hpp"
 #include "terminal.hpp"
+#include <algorithm>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -118,6 +119,45 @@ static void wide_exact_fit_non_splitting(ParseMode mode) {
               "decawm off left an orphaned wide half-cell");
         invariant(p.screen);
         p.finish();
+    }
+}
+
+// A one-column overwrite or ECH removes the whole marked glyph. Only the
+// addressed column receives new text. Subsequent CHA still uses grid columns.
+static void wide_half_addressing(ParseMode mode) {
+    std::string marked = CJK;
+    for (int i = 0; i < 17; ++i) marked += COMB_ACUTE;
+    for (const int lead : {0, 5, 89}) {
+        const bool edge = lead == 89;
+        const std::string prefix(lead, '.');
+        for (const int half : {0, 1}) {
+            for (const bool erase : {false, true}) {
+                Parser p(2, 91, 0, mode);
+                p.feed(prefix + (lead == 0 ? CJK : marked) + (edge ? "" : "\x1b[1;31m|Z\x1b[0m"));
+                const int at = lead + half + 1;
+                p.feed("\x1b[" + std::to_string(at) + "G" + (erase ? "\x1b[X" : "Q") + "\x1b[6n");
+                const auto& row = p.screen.visible_lines()[0];
+                const int next = (std::min)(91, at + (erase ? 0 : 1));
+                check(p.take_replies() == std::vector<std::string>{"\x1b[1;" + std::to_string(next) + "R"} &&
+                      p.screen.wrap_pending == (!erase && at == 91), "wide half edit shifted the cursor");
+                std::string expected = prefix + "  " + (edge ? "" : "|Z");
+                if (!erase) expected[lead + half] = 'Q';
+                expected.resize(91, ' ');
+                check(line_text(row) == expected && row[lead].width == 1 && row[lead + 1].width == 1 &&
+                      row[lead].marks == 0 && row[lead + 1].marks == 0,
+                      "wide half edit displaced text or left a fragment");
+                invariant(p.screen);
+                if (edge) continue;
+                check(row[lead + 2].style.fg == 1 && row[lead + 2].style.bold &&
+                      row[lead + 3].style.fg == 1 && row[lead + 3].style.bold,
+                      "wide half edit shifted suffix attributes");
+                p.feed("\x1b[" + std::to_string(lead + 3) + "GR\x1b[6n");
+                expected[lead + 2] = 'R';
+                check(line_text(row) == expected && row[lead + 3].style.bold &&
+                      p.take_replies() == std::vector<std::string>{"\x1b[1;" + std::to_string(lead + 4) + "R"},
+                      "CHA after a wide half edit no longer addressed the requested cell");
+            }
+        }
     }
 }
 
@@ -393,6 +433,7 @@ int main() {
         const std::string name = mode == ParseMode::strict ? "strict" : "recovery";
         run(name + " wide insufficient-space prewrap", [&] { wide_insufficient_space_prewrap(mode); });
         run(name + " wide exact-fit non-splitting", [&] { wide_exact_fit_non_splitting(mode); });
+        run(name + " wide half addressing", [&] { wide_half_addressing(mode); });
         run(name + " wide hidden/restored across 1049", [&] { wide_hidden_restored_across_1049(mode); });
         run(name + " combining cluster survives 1049", [&] { combining_cluster_survives_1049(mode); });
         run(name + " combining after wide survives 1049", [&] { combining_after_wide_survives_1049(mode); });

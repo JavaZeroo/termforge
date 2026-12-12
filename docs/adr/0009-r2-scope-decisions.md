@@ -108,6 +108,10 @@ WindTerm 2.7.0 的两次实际前台会话均在已按下左键时从 (7,3) 移�
 
 产品在第 1 列缺少底字时保留受支持的可见非间距标记。Qt 仅在排版时借用不换行空格，复制和查找使用原始标量。孤立重音占一格，后续 X 占第二格，光标停在第 3 列。Unicode 建议为这类缺少底字的标记提供显示底字，具体占列和光标是 TermForge 的实现决定。[Unicode §5.13](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-5/#G1095) · [适用范围与对照](../research/r30-edit-mark-attachment.md)
 
+## 决策 14　宽字的单格覆写和擦除按指定列生效（2026-12-12）
+
+在 `中|Z` 的第 2 列写 Q，再定位到第 3 列写 R，固定 WindTerm 2.7.0 两轮都显示 `QRZ`，R 位于第 2 列。用户确认「按指定列写入和擦除，清掉残缺宽字，保留其余列的位置，记录原版差异」。因此 TermForge 显示 `␠QRZ`，首格实际为空格，R 在第 3 列。只擦除一个半格时，原宽字和附着标记一起清除，右侧文字和样式不移动。ICH 和 DCH 涉及移动后续文字，另行核对。[原版和产品对照](../research/r30-wide-character-edits.md#擦除或覆写宽字的一半) · [执行项 #30](https://github.com/JavaZeroo/termforge/issues/30)
+
 ## 实施边界
 
 本节记录已定方向与实现边界；issue 的关闭不代表未验证能力已通过。数值性能容差仍受 AGENTS.md 和 ADR-0006 的单独确认要求约束。
