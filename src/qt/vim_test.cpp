@@ -132,7 +132,7 @@ public:
     }
 };
 
-QJsonObject scenario(const QString& source, bool clipboard_paste) {
+QJsonObject scenario(const QString& source, bool clipboard_paste, bool live_resize) {
     const auto checkpoint = [clipboard_paste](const char* phase) {
         if (clipboard_paste) std::cerr << "Vim hosted paste checkpoint=" << phase << '\n';
     };
@@ -182,8 +182,20 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         editor_grid(model, 80, 24, "", true); }, "Vim did not enter insert mode");
     QTest::keyClicks(&window, "TF_CANDIDATE_");
     wait(model, [&] { return editor_grid(model, 80, 24, "TF_CANDIDATE_", true); }, "initial edit differs");
+    if (live_resize) {
+        resize(window, 60, 12);
+        wait(model, [&] { return contents(workspace.filePath("resized")) == "60x12" &&
+            editor_grid(model, 60, 12, "TF_CANDIDATE_", true); }, "Vim resize or redraw differs");
+    }
     QTest::keyClicks(&window, "TUI");
-    wait(model, [&] { return editor_grid(model, 80, 24, "TF_CANDIDATE_TUI", true); }, "fixed-size edit differs");
+    try {
+        wait(model, [&] { return editor_grid(model, live_resize ? 60 : 80, live_resize ? 12 : 24,
+                                             "TF_CANDIDATE_TUI", true); }, "post-edit grid differs");
+    } catch (...) {
+        std::cerr << "first_line_hex=" << QByteArray::fromStdString(row_text(model.screen().visible_lines().front())).toHex().constData()
+                  << " input_hex=" << QByteArray::fromStdString(input_bytes()).toHex().constData() << '\n';
+        throw;
+    }
     check_painted(model, window);
     auto edited_input = input_bytes();
     check_edit_input(edited_input, model.transport_capture());
@@ -227,7 +239,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         checkpoint("paste-verified");
     }
     expected_file += '\n';
-    require(!QFile::exists(workspace.filePath("resized")), "unexpected VimResized during fixed-size edit");
+    if (!live_resize) require(!QFile::exists(workspace.filePath("resized")), "unexpected VimResized during fixed-size edit");
     QTest::keyClick(&window, Qt::Key_Escape);
     QTest::keyClicks(&window, ":wq");
     QTest::keyClick(&window, Qt::Key_Return);
@@ -263,7 +275,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     wait(model, [&] { return model.finished(); }, "Vim shell did not exit");
     require(model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && model.active_processes_after() == 0, "incomplete Vim shell lifecycle");
-    return {{"scenario",clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit"},{"vim_enter","80x24"},
+    return {{"scenario",live_resize ? "vim-edit-live-resize" : clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit"},{"vim_enter","80x24"},
             {"edit_input_hex",QString::fromLatin1(QByteArray::fromStdString(edited_input).toHex())},{"file_bytes",expected_file.size()},{"saved_hex",QString::fromLatin1(expected_file.toHex())},{"shell_answer",750},{"cleanup_verified",true}};
 }
 }
@@ -279,8 +291,9 @@ int main(int argc, char** argv) {
         QApplication app(argc, argv);
         const auto arguments = app.arguments();
         const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
-        if (arguments.size() != 2 && !paste) return 2;
-        std::cout << QJsonDocument(scenario(arguments.last(), paste)).toJson(QJsonDocument::Compact).constData() << '\n';
+        const bool live_resize = arguments.size() == 3 && arguments[1] == "--live-resize";
+        if (arguments.size() != 2 && !paste && !live_resize) return 2;
+        std::cout << QJsonDocument(scenario(arguments.last(), paste, live_resize)).toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
