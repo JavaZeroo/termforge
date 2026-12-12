@@ -74,16 +74,20 @@ inline std::string read_cells(HANDLE out, COORD origin, SHORT width) {
     return result.str();
 }
 
-// Every case starts at home and ends in X. The extra mark that exhausts
-// the line's shared budget has a distinct scalar, so the spill is identifiable.
-inline int child() {
-    const HANDLE in = GetStdHandle(STD_INPUT_HANDLE), out = GetStdHandle(STD_OUTPUT_HANDLE);
+inline void configure_child(HANDLE in, HANDLE out) {
     BOOL owned = FALSE;
     check(IsProcessInJob(GetCurrentProcess(), nullptr, &owned) && owned, "owned Job required");
     check(SetConsoleCP(CP_UTF8) && SetConsoleOutputCP(CP_UTF8) &&
           SetConsoleMode(in, ENABLE_VIRTUAL_TERMINAL_INPUT) &&
           SetConsoleMode(out, ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT |
                          ENABLE_VIRTUAL_TERMINAL_PROCESSING | DISABLE_NEWLINE_AUTO_RETURN), "console mode");
+}
+
+// Every case starts at home and ends in X. The extra mark that exhausts
+// the line's shared budget has a distinct scalar, so the spill is identifiable.
+inline int child() {
+    const HANDLE in = GetStdHandle(STD_INPUT_HANDLE), out = GetStdHandle(STD_OUTPUT_HANDLE);
+    configure_child(in, out);
     std::ofstream log("mark-readback.tsv");
     check(bool(log), "open readback evidence");
     log << "writer\tsplit\tbase\tmarks\tcpr\tcsbi\tbulk_cells\tbulk_chars\t"
