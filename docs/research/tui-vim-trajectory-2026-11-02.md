@@ -115,7 +115,21 @@
 
 `qt_vim_fixed_grid` 从新 cmd 启动 Git for Windows 2.46.0 的 Vim 9.1。测试校验 Vim、四个原 DLL 和 xterm-256color 终端描述各自的 SHA-256。通过 Qt 按键进入插入模式、输入 `TF_CANDIDATE_TUI`、Esc、`:wq`、回车，核对五次 CPR、一次 DA2、17 字节文件（含 LF）、主屏标记、无编辑器正文的回看历史，以及原 cmd 的计算结果 750。[正式 Qt 用例](../../src/qt/vim_test.cpp) · [固定应用准备](../../tools/prepare_vim_test.ps1)
 
-此场景始终使用 80×24。编辑途中缩到 60×12 的独立场景仍要求原 DLL 保留首键、精确保存并恢复主屏，间歇失败继续由 [#28](https://github.com/JavaZeroo/termforge/issues/28) 跟踪。[缩放复现用例](https://github.com/JavaZeroo/termforge/blob/0bb53ab502a07ec5533cf642df359605ab5688b9/src/qt/vim_test.cpp)
+此场景始终使用 80×24。编辑途中缩到 60×12 的独立场景仍要求原 DLL 保留首键、精确保存并恢复主屏，间歇失败继续由 [#28](https://github.com/JavaZeroo/termforge/issues/28) 跟踪。
+
+### 编辑中缩放的独立用例
+
+在正式 Qt 测试构建和固定 Vim 夹具就绪后，可从仓库根目录执行一次。也可在 [Qt 工作流](../../.github/workflows/qt-cpp.yml) 手动启用 `vim_live_resize`，顺序启动十个独立的 Job。任一轮失败，整组就失败。普通 push 中的固定尺寸、字节回放和 Win32 子进程检查不计作本组的结果。
+
+```powershell
+python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe --live-resize local/r28-vim/fixture
+```
+
+1. 在插入模式输入 `TF_CANDIDATE_`，核对 80×24 的网格、启动回复和原始按键。通过 Qt 窗口缩到 60×12。等到 VimResized 实际记录 60×12、传输和备用屏尺寸一致、正文与末行插入状态完成重绘，再核对 Qt 绘制页。此阶段失败时，尚未发送 TUI。
+2. 只发一次 TUI。缩放映射后有一次 `CSI 6n`，13 列正文对应的回复必须是 `CSI 1;14R`，随后必须收到完整 TUI。检查第一行、波浪线行、状态栏和绘制页。
+3. 按 Esc、`:wq` 和回车。主屏和传输尺寸必须保持 60×12，原标记、退出标记、空行和 `TF_READY>` 位于前四行。提示符后的 `CSI 6n` 对应 `CSI 4;10R`。固定尺寸仍按原规则只接受退出按键。检查 17 字节文件、历史无编辑器残留、原 cmd 计算得到 750 及 Job 回收。
+
+这两条回复曾使沿用固定尺寸断言的诊断误报。两段[独立收发样本](data/r28-vim-fixed-grid-replies.json)分别取自两次运行。映射标识已置零，退出阶段去掉标题。回放另拒绝缺失、重复和顺序错误的输入、错误坐标及多余查询。[实测入口](../../src/qt/vim_test.cpp) · [分段检查](../../src/qt/vim_resize_probe.hpp) · [重绘超时调查](r28-vim-resize-waits.md)
 
 ## 历史回放当时的未知项
 

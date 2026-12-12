@@ -13,7 +13,7 @@
 
 其他 TUI 尚无本矩阵所需的冻结身份及正式全程轨迹。cmd 在上述两项中用于启动及验证退出恢复。PowerShell 等其他 shell 的生命周期由其责任项记录。历史 Alacritty、系统 ConPTY、同源码修补 MSYS DLL 各有独立配置身份。[当前能力](../FEATURES.md) · [应用运行库对照](vim-msys-runtime-prototype.md)
 
-### 固定 Vim 原生粘贴的两次超时
+### 固定 Vim 原生粘贴的超时
 
 固定原 DLL、80×24 和 Windows QPA 的两次托管任务在 25 秒监督期限到达时仍有 5 个活动进程。其中一次的最后记录是 `clipboard-published`，下一处断言已经包含 Vim 编辑网格、绘制及传输字节。随后在同一产品源码上细分观测点，独立 `ReadConsoleW` 接收程序完整读到带一对括号的 17 字节。连续启动的 12 个 Vim 都写出预期的 22 字节文件，退出后由原 cmd 返回 750，各监督 Job 的活动及强制终止进程数均为零。[两次原始失败与分阶段记录](data/r28-vim-paste-stall.json)
 
@@ -24,6 +24,8 @@
 在另外两台独立运行器上，粘贴前先用终端字体做一次离屏排版。排版“中”时，包含 `QTextLine::setLineWidth` 的区间耗时 2,386,723 微秒，随后 `alphaMapForGlyph` 的区间耗时 76 微秒。排版 `A` 时两项分别为 14 和 24 微秒。粘贴“中-Z”后，窗口首次画“中”时，汉字组的起止时间落在同一计时刻度，ASCII 组耗时 2468 毫秒。两组均写出预期的 22 字节，原 cmd 返回 750，各自的 5 个进程全部自然退出。[汉字排版](https://github.com/JavaZeroo/termforge/actions/runs/47056173871/job/144079999875) · [ASCII 排版](https://github.com/JavaZeroo/termforge/actions/runs/47056173871/job/144080000179)
 
 这次离屏排版的主要等待出现在取得字形位图之前。每组只有一个样本，分段计时包含上一条日志的写入开销。字体匹配、加载及文字整形各自的耗时仍待定位，早先窗口绘制和两次超时的内部调用也缺少对应采样。[原始分段时间与观测边界](data/r28-vim-paste-stall.json)
+
+在 [`d420d56` 的一次独立运行](https://github.com/JavaZeroo/termforge/actions/runs/48921110048/job/150460267720)中，固定 80×24 的粘贴再次超过 25 秒。最后两条观测为系统读取返回 `expected_text=1`、Qt 状态 `Pasted`，没有到达 `pasted-grid-verified`。当时 Job 内还有五个进程，监督器回收后归零。没有这一轮的 Vim 缓冲区、绘制栈或已保存文件证据，无法把超时归于字体或 MSYS。该运行尚未启动编辑中缩放。后续工作流在构建成功且未取消时单独执行手动请求的缩放检查，保留前面检查的失败和原期限。
 
 ## 查询、输入模式与子进程
 
@@ -78,6 +80,8 @@ Windows 11 x64 10.0.26100.9711 的独立 Win32 子进程使用同一对 `termfor
 另在只修改测试和工作流的 [`8fa3e84` 诊断](https://github.com/JavaZeroo/termforge/actions/runs/48916327003/job/150444136923)中启动十次原版 Vim。第 2、6、10 次在发送 TUI 之前，映射和 `1;14R` 已到达，但最后一行仍是 `~`，没有重绘插入模式状态栏。其余七次显示完整的 `TF_CANDIDATE_TUI`，却因固定尺寸断言未包含这条缩放查询的回复，在保存前停止。该轮无法据此判定丢键，也未完成保存和恢复验收。[诊断追加的查询及重绘检查](https://github.com/JavaZeroo/termforge/commit/a62cdf7)
 
 ## 原 DLL 缩放的责任边界
+
+[编辑中缩放的独立检查及超时取证](r28-vim-resize-waits.md)记录查询、网格、实际首键、写盘和返回主屏。固定尺寸动作及原生 Win32 通知各自验收。
 
 在 Windows 11 的独立运行库诊断中，MSYS 一个线程 Peek 到 resize 事件，释放输入锁发送 SIGWINCH，另一个线程读走该事件。第一个线程恢复后按旧数量调用 Read，实际消费了后到的首键。录得的 `read(0)` 从第二个字节开始。托管 Qt 的缩放失败保留其传输和网格证据。Win32 的 Peek 只读取当前记录，后续 Read 从届时的队首取记录。这两次调用之间并无记录预留。此处的快照有效性由 DLL 内持锁和消费的代码管理。[失败的调用顺序](vim-msys-input-boundary.md) · [固定源码](https://github.com/git-for-windows/msys2-runtime/blob/2e2ef940151485490aff0c7b00c00965ef7a71a4/winsup/cygwin/fhandler/console.cc#L1488) · [PeekConsoleInput](https://learn.microsoft.com/en-us/windows/console/peekconsoleinput) · [ReadConsoleInput](https://learn.microsoft.com/en-us/windows/console/readconsoleinput)
 

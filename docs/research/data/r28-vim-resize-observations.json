@@ -1,0 +1,341 @@
+{
+  "schema": "termforge-vim-resize-observations-v1",
+  "standalone_windows": {
+    "os": "10.0.26100.9711",
+    "configuration": "WinLibs g++ 16.2 x64 standalone C++ recovery parser, official Microsoft.Windows.Console.ConPTY 1.25.260930003, original Vim/MSYS, xterm-256color",
+    "binary_and_probe_sha256": {
+      "diagnostic.exe": "582804934cb937e6330fb38248201d5a69d15a5aea326b729f2253692777b5f9",
+      "diagnostic.cpp": "cdaf6998f8fbb7ebdce1dec94e4ea09f34e5c4d7bf27ca3212e0ba988908ddfb",
+      "stacks.hpp": "5e6f842bb65a1e2e77269be266f04cf4776d4141eaca132547c6ebce056ad3d9",
+      "vim.exe": "2e0fda63a89171adfc46c9417d5105cc39ed778cc69a890b83a4eabc34e7646a",
+      "msys-2.0.dll": "3096d2ba9be20e90be1399edd391bac65d84bc387f5a419b502c9b326081930f",
+      "conpty.dll": "feeef341d891643c62d30b6b07800bc70f0bc148f44cb8c3bee84aa557ae805a",
+      "OpenConsole.exe": "3d66b23d0a71bb8eed2b77edc8b9df9bf54ce6c8fb74c863a30e760997f80586"
+    },
+    "sampling": "Two bounded batches. Stop at first resize failure or four attempts in the first, at two or fourteen in the second. After a six second resize failure and before TUI, two read-only PSS/DbgHelp snapshots of the staged Vim process in the private Job, 250 ms apart. No dump.",
+    "failed_before_tui": [
+      [
+        4
+      ],
+      [
+        3,
+        14
+      ]
+    ],
+    "batch_sizes": [
+      4,
+      14
+    ],
+    "each_job": {
+      "active": 0,
+      "total": 5,
+      "terminated": 0
+    },
+    "matching_timeout_snapshots": 6,
+    "resolution": "MSYS DLL image base plus return RVA minus 1; offline addr2line -C -f",
+    "threads": {
+      "vim": [
+        "WaitForSingleObjectEx",
+        {
+          "return_rva": "0x5308",
+          "call_site": "cygthread.cc:351",
+          "function": "cygthread::detach(void*)"
+        },
+        {
+          "return_rva": "0x7478f",
+          "call_site": "select.cc:1235",
+          "function": "console_cleanup"
+        },
+        {
+          "return_rva": "0x77101",
+          "call_site": "select.cc:255",
+          "function": "select_stuff::cleanup()"
+        }
+      ],
+      "conssel": [
+        "ReadConsoleInputW",
+        {
+          "return_rva": "0xc7bfb",
+          "call_site": "console.cc:1528",
+          "function": "fhandler_console::process_input_message()"
+        },
+        {
+          "return_rva": "0x76eee",
+          "call_site": "select.cc:1149",
+          "function": "peek_console"
+        },
+        {
+          "return_rva": "0x77004",
+          "call_site": "select.cc:1186",
+          "function": "thread_console"
+        }
+      ],
+      "consm": [
+        "WaitForSingleObjectEx",
+        {
+          "return_rva": "0xc0431",
+          "call_site": "console.cc:363",
+          "function": "fhandler_console::cons_master_thread(fhandler_termios::cons_handle_set_t*, tty*)"
+        }
+      ]
+    },
+    "successful_save_hex": "54465f43414e4449444154455f5455490a"
+  },
+  "hosted_windows": {
+    "scenario": "GitHub-hosted Windows Server 2025, Qt offscreen, verified Vim 9.1, original four DLLs and terminfo. New Job per trial. UTF-8 file saved on success: 54465f43414e4449444154455f5455490a, cmd 750.",
+    "native_diagnostic_trace": "S/E start/end of mapped request. Q grid query. I suppressed intermediate notification. W queued size with prior queue depth. P/R peek/read size with requested record count. B read waiting on an empty queue. F storage clear or reset. D other read (first record type, records returned, requested count). Third field otherwise zero. Prefix ends before first non-size read. No client thread identifiers.",
+    "native_diagnostic": [
+      {
+        "run": 48920623172,
+        "commit": "a1f712b34fea02ac7d4711607008d4b72445ed8f",
+        "image": "20261207.335.1",
+        "patch_sha256": "710989dea18314af6fe437d743cb6410c569af2b3d24cfa0afdd0d594c26dc8e",
+        "binary_sha256": {
+          "conpty.dll": "834a8b3c52143f6697713fbf04d5fa9ea4fb9b2f0795c097240bb9fb4ddc9a04",
+          "OpenConsole.exe": "837bc316e646eb39810c3e5eab95f5bdd3410a9ce16a85fa56ae1ac7d57057b6"
+        },
+        "trace_groups": [
+          {
+            "final_only": false,
+            "completed": true,
+            "rounds": [
+              1,
+              2,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) W(60,24,0) W(60,12,1) E(60,12,0) P(60,24,1) P(60,24,2048) P(60,12,2048) Q(60,12,0) R(60,24,1) Q(60,12,0) Q(60,12,0) P(60,12,1) P(60,12,2048) Q(60,12,0) R(60,12,1)"
+          },
+          {
+            "final_only": true,
+            "completed": true,
+            "rounds": [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) I(60,24,0) I(60,12,0) W(60,12,0) E(60,12,0) P(60,12,1) P(60,12,2048) Q(60,12,0) R(60,12,1) Q(60,12,0) Q(60,12,0)"
+          },
+          {
+            "final_only": true,
+            "completed": true,
+            "rounds": [
+              2
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) I(60,24,0) I(60,12,0) W(60,12,0) E(60,12,0) R(60,12,2176) Q(60,12,0) Q(60,12,0) Q(60,12,0)"
+          },
+          {
+            "final_only": false,
+            "completed": true,
+            "rounds": [
+              3,
+              4,
+              5,
+              6,
+              12
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) W(60,24,0) W(60,12,1) E(60,12,0) P(60,24,1) P(60,24,2048) P(60,12,2048) Q(60,12,0) R(60,24,1) Q(60,12,0) R(60,12,2176) Q(60,12,0) Q(60,12,0)"
+          }
+        ]
+      },
+      {
+        "run": 48921454042,
+        "commit": "a1f712b34fea02ac7d4711607008d4b72445ed8f",
+        "image": "20261207.335.1",
+        "patch_sha256": "710989dea18314af6fe437d743cb6410c569af2b3d24cfa0afdd0d594c26dc8e",
+        "binary_sha256": {
+          "conpty.dll": "b1a66c47fe0698acb5f01eaa1ce6bb0852792ca4cd72672705e19328c1e05b7e",
+          "OpenConsole.exe": "bdf3a61b5d22d460ac455c2b250b424c905860a2cd2165ee32a54dca8df3b208"
+        },
+        "trace_groups": [
+          {
+            "final_only": false,
+            "completed": true,
+            "rounds": [
+              1,
+              3,
+              7,
+              8,
+              9,
+              11,
+              12
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) W(60,24,0) W(60,12,1) E(60,12,0) P(60,24,1) P(60,24,2048) P(60,12,2048) Q(60,12,0) R(60,24,1) Q(60,12,0) Q(60,12,0) P(60,12,1) P(60,12,2048) Q(60,12,0) R(60,12,1)"
+          },
+          {
+            "final_only": true,
+            "completed": true,
+            "rounds": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              11,
+              12
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) I(60,24,0) I(60,12,0) W(60,12,0) E(60,12,0) P(60,12,1) P(60,12,2048) Q(60,12,0) R(60,12,1) Q(60,12,0) Q(60,12,0)"
+          },
+          {
+            "final_only": false,
+            "completed": false,
+            "rounds": [
+              2,
+              4,
+              10
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) W(60,24,0) W(60,12,1) E(60,12,0) P(60,24,1) P(60,24,2048) P(60,12,2048) Q(60,12,0) R(60,24,2176) R(60,12,2176) Q(60,12,0) Q(60,12,0) B(0,0,1) F(0,0,0)",
+            "error": "VimResized= final_row=~"
+          },
+          {
+            "final_only": false,
+            "completed": true,
+            "rounds": [
+              5,
+              6
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) W(60,24,0) W(60,12,1) E(60,12,0) P(60,24,1) P(60,24,2048) P(60,12,2048) Q(60,12,0) R(60,24,1) Q(60,12,0) R(60,12,2176) Q(60,12,0) Q(60,12,0)"
+          },
+          {
+            "final_only": true,
+            "completed": true,
+            "rounds": [
+              8
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) I(60,24,0) I(60,12,0) W(60,12,0) E(60,12,0) R(60,12,2176) Q(60,12,0) Q(60,12,0) Q(60,12,0)"
+          },
+          {
+            "final_only": true,
+            "completed": false,
+            "rounds": [
+              9,
+              10
+            ],
+            "before_first_non_size_read": "S(60,12,0) Q(80,24,0) I(60,24,0) I(60,12,0) W(60,12,0) E(60,12,0) P(60,12,1) P(60,12,2048) Q(60,12,0) R(60,12,2176) Q(60,12,0) B(0,0,1) F(0,0,0)",
+            "error": "VimResized= final_row=~"
+          }
+        ]
+      }
+    ],
+    "after_timeout_stack_diagnostic": [
+      {
+        "run": 48921258379,
+        "commit": "c8cbece431431be9fccbf98836c121ccce5af84a",
+        "image": "20261207.335.1",
+        "patch_sha256": "e03574a7bc1dbb1feb8c7e2ceacf286a41874caf2bea584fddadb6314c05c882",
+        "binary_sha256": {
+          "conpty.dll": "cf78fdaa5b32ed2f5e6d708b16a99d97dfaf5bec61b83fc0f4f8e14b6eb3f4eb",
+          "OpenConsole.exe": "5ddfdc9e2309babd00e83445dca75ea820bf97a258d3da406bffdd26a24b176e"
+        },
+        "successful_numbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "failed_numbers": [],
+        "active_processes_after_each_job": 0
+      },
+      {
+        "run": 48922043230,
+        "commit": "c8cbece431431be9fccbf98836c121ccce5af84a",
+        "image": "20261207.335.1",
+        "patch_sha256": "e03574a7bc1dbb1feb8c7e2ceacf286a41874caf2bea584fddadb6314c05c882",
+        "binary_sha256": {
+          "conpty.dll": "5c7bdc7f5e6e3c8580cfc38532c7b47b77da8052544e988c5c78badad4f8b4e4",
+          "OpenConsole.exe": "3b9553e22ff8b70e9f6bf57ff219b6dfd9125358488529c0812b22cc970bd2dc"
+        },
+        "successful_numbers": [
+          1,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "failed_numbers": [
+          2,
+          8,
+          9,
+          10
+        ],
+        "active_processes_after_each_job": 0,
+        "failure": "60x12 committed, query and reply at (1,14), no VimResized file, last row ~, no TUI yet.",
+        "matching_stack_samples_per_failure": 2
+      }
+    ],
+    "live_resize": [
+      {
+        "run": 48922002100,
+        "commit": "d420d560f7396f764d9c5ffd9c2bd60941f95a8d",
+        "image": "20261207.335.1",
+        "patch_sha256": "e03574a7bc1dbb1feb8c7e2ceacf286a41874caf2bea584fddadb6314c05c882",
+        "binary_sha256": {
+          "conpty.dll": "26e13269d879aa6e69453a809fc5a4576227ce3c4182f369901b4447ff358510",
+          "OpenConsole.exe": "47906bc15f02011f46104f27ac8a3fa52168f8bde11a3e1301bd60cef004f42f"
+        },
+        "successful_numbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          7,
+          8,
+          10
+        ],
+        "failed_numbers": [
+          6,
+          9
+        ],
+        "active_processes_after_each_job": 0,
+        "failure": "60x12 committed, query and reply at (1,14), no VimResized file, last row ~, no TUI yet."
+      },
+      {
+        "run": 48922175046,
+        "commit": "e7e829d92ffcee7c2edbd1d45ac6b52f66943b38",
+        "image": "20261207.335.1",
+        "patch_sha256": "e03574a7bc1dbb1feb8c7e2ceacf286a41874caf2bea584fddadb6314c05c882",
+        "binary_sha256": {
+          "conpty.dll": "304bd70066fe33756e8281b7ca69a5d8f01a10dd2798402300c3e7eff41e5ee0",
+          "OpenConsole.exe": "cae1450a7b233bd5285a6e031aabf7074409c372490245cb46dab56f70a3541a"
+        },
+        "successful_numbers": [
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          10
+        ],
+        "failed_numbers": [
+          1,
+          5,
+          9
+        ],
+        "active_processes_after_each_job": 0,
+        "failure": "60x12 committed, query and reply at (1,14), no VimResized file, last row ~, no TUI yet."
+      }
+    ]
+  }
+}
