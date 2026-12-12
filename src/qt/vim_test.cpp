@@ -63,7 +63,7 @@ void check_painted(SessionModel& model, TerminalWidget& window) {
 
 // The first five replies have fixed request positions. For the final CPR the
 // host must return the position in the actual output from that Vim process.
-void check_edit_input(const std::string& bytes, const std::string& transport) {
+void check_edit_input(const std::string& bytes, const std::string& transport, bool live_resize = false) {
     std::string capability_reply;
     try {
         capability_reply = vim_capability_reply(transport);
@@ -71,9 +71,21 @@ void check_edit_input(const std::string& bytes, const std::string& transport) {
         std::cerr << error.what() << " transport_hex=" << QByteArray::fromStdString(transport).toHex().constData() << '\n';
         throw;
     }
-    const std::vector<std::string> expected{
+    std::vector<std::string> expected{
         "\x1b[2;2R", "\x1b[3;1R", "\x1b[1;1R", "\x1b[>65;330;0c", "\x1b[1;1R", capability_reply
     };
+    if (live_resize) {
+        const auto map = transport.find("\x1b]633;TermForgeResizeMap;");
+        require(map != std::string::npos && transport.rfind("TF_CANDIDATE_", map) != std::string::npos,
+                "missing resize map after 13 columns of input");
+        const auto end = transport.find("\x1b\\", map);
+        require(end != std::string::npos && transport.compare(end + 2, 4, "\x1b[6n") == 0 &&
+                transport.find("\x1b[6n", end + 6) == std::string::npos, "resize cursor query differs");
+        constexpr std::string_view suffix = "TF_CANDIDATE_\x1b[1;14RTUI";
+        require(bytes.size() >= suffix.size() && bytes.compare(bytes.size() - suffix.size(),
+                suffix.size(), suffix) == 0, "resize CPR not between edit and TUI");
+        expected.emplace_back("\x1b[1;14R");
+    }
     std::string keys;
     size_t next = 0;
     for (size_t i = 0; i < bytes.size();) {
@@ -184,8 +196,14 @@ QJsonObject scenario(const QString& source, bool clipboard_paste, bool live_resi
     wait(model, [&] { return editor_grid(model, 80, 24, "TF_CANDIDATE_", true); }, "initial edit differs");
     if (live_resize) {
         resize(window, 60, 12);
-        wait(model, [&] { return contents(workspace.filePath("resized")) == "60x12" &&
-            editor_grid(model, 60, 12, "TF_CANDIDATE_", true); }, "Vim resize or redraw differs");
+        try {
+            wait(model, [&] { return contents(workspace.filePath("resized")) == "60x12" &&
+                editor_grid(model, 60, 12, "TF_CANDIDATE_", true); }, "Vim resize or redraw differs");
+        } catch (...) {
+            std::cerr << "VimResized=" << contents(workspace.filePath("resized")).constData()
+                      << " final_row=" << row_text(model.screen().visible_lines().back()) << '\n';
+            throw;
+        }
     }
     QTest::keyClicks(&window, "TUI");
     try {
@@ -198,7 +216,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste, bool live_resi
     }
     check_painted(model, window);
     auto edited_input = input_bytes();
-    check_edit_input(edited_input, model.transport_capture());
+    check_edit_input(edited_input, model.transport_capture(), live_resize);
     checkpoint("edit-and-replies-verified");
     QByteArray expected_file("TF_CANDIDATE_TUI");
     if (clipboard_paste) {
