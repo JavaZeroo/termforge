@@ -1124,14 +1124,18 @@ public:
     }
     void delete_characters(int count) {
         if (count < 1) throw InputError("invalid delete character count");
-        const int shift = (std::min)(count, width() - column);
-        if (shift <= 0) { wrap_pending = false; return; }
         Line& line = lines[row];
+        // DCH addresses a half-open range. Resolve both endpoints on the
+        // original row before moving any cells, leaving the cursor in place.
+        const int end = column + (std::min)(count, width() - column);
+        const int first = glyph_start(line, column);
+        const int last = end == width() ? end : glyph_start(line, end);
+        const int shift = last - first;
+        if (!shift) { finish_cell_edit(); return; }
         changed(line);
         materialize_columns(line);
-        if (column > 0 && line[column].width == 0) break_glyph(line, column);
         line.invalidate_mark_usage();
-        for (int c = column; c < width() - shift; ++c) replace_cell(line[c], std::move(line[c + shift]));
+        for (int c = first; c < width() - shift; ++c) replace_cell(line[c], std::move(line[c + shift]));
         clear_shift_gap(line, width() - shift, width());
         finish_cell_edit();
     }

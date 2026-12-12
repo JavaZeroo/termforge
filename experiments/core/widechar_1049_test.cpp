@@ -161,6 +161,57 @@ static void wide_half_addressing(ParseMode mode) {
     }
 }
 
+// DCH moves complete glyphs between the two deletion boundaries. Compare the
+// resulting cells with independently written rows, including both wide halves.
+static void wide_delete_boundaries(ParseMode mode) {
+    for (const bool styled : {false, true}) {
+        std::string first = "\xe7\x95\x8c";  // U+754C
+        std::string second = "\xe5\x9b\xbd"; // U+56FD
+        if (styled) {
+            for (int i = 0; i < 17; ++i) first += COMB_ACUTE;
+            first = "\x1b[1;31m" + first + "\x1b[0m";
+            second = "\x1b[4;32m" + second + COMB_DIAERESIS + "\x1b[0m";
+        }
+        const auto single = "A" + first + "Z|K", pair = "A" + first + second + "Z|K";
+        const auto verify = [&](const std::string& source, int start, int count, const std::string& result) {
+            Parser edited(2, 91, 0, mode), control(2, 91, 0, mode);
+            const auto at = std::to_string(start);
+            edited.feed(source + "\x1b[" + at + "G\x1b[" + std::to_string(count) + "P\x1b[6n");
+            control.feed(result);
+            check(edited.take_replies() == std::vector<std::string>{"\x1b[1;" + at + "R"},
+                  "DCH moved the addressed cursor");
+            invariant(edited.screen);
+            const auto& actual = edited.screen.visible_lines()[0];
+            const auto& expected = control.screen.visible_lines()[0];
+            for (size_t c = 0; c < actual.size(); ++c) {
+                const auto& a = actual[c];
+                const auto& b = expected[c];
+                check(a.text == b.text && a.width == b.width && a.marks == b.marks && a.written == b.written &&
+                      a.style.fg == b.style.fg && a.style.bold == b.style.bold && a.style.underline == b.style.underline,
+                      "DCH split or displaced wide text, marks or attributes");
+            }
+        };
+        verify(single, 1, 1, first + "Z|K");
+        verify(single, 1, 2, first + "Z|K");
+        verify(single, 1, 3, "Z|K");
+        verify(single, 2, 1, single);
+        verify(single, 2, 2, "AZ|K");
+        verify(single, 2, 3, "A|K");
+        verify(single, 3, 1, "AZ|K");
+        verify(single, 3, 2, "A|K");
+        verify(single, 3, 3, "AK");
+        verify(pair, 3, 2, "A" + second + "Z|K");
+        verify(pair, 3, 1, "A" + second + "Z|K");
+        verify(pair, 3, 3, "AZ|K");
+        verify(pair, 2, 3, "A" + second + "Z|K");
+        verify(pair, 1, 4, second + "Z|K");
+        const std::string prefix(89, '.');
+        verify(prefix + first, 90, 1, prefix + first);
+        verify(prefix + first, 91, 1, prefix);
+        verify(prefix + first, 90, 2, prefix);
+    }
+}
+
 // 1049 hides the primary wide glyph and its armed edge, then restores both on
 // exit with the lead/trail pairing intact.
 static void wide_hidden_restored_across_1049(ParseMode mode) {
@@ -434,6 +485,7 @@ int main() {
         run(name + " wide insufficient-space prewrap", [&] { wide_insufficient_space_prewrap(mode); });
         run(name + " wide exact-fit non-splitting", [&] { wide_exact_fit_non_splitting(mode); });
         run(name + " wide half addressing", [&] { wide_half_addressing(mode); });
+        run(name + " wide DCH boundaries", [&] { wide_delete_boundaries(mode); });
         run(name + " wide hidden/restored across 1049", [&] { wide_hidden_restored_across_1049(mode); });
         run(name + " combining cluster survives 1049", [&] { combining_cluster_survives_1049(mode); });
         run(name + " combining after wide survives 1049", [&] { combining_after_wide_survives_1049(mode); });
