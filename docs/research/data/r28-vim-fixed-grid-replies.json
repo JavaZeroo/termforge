@@ -102,5 +102,14 @@
       "total": 5,
       "terminated": 0
     }
+  },
+  "mapped_resize_exchanges": {
+    "edit_run": "https://github.com/JavaZeroo/termforge/actions/runs/48916327003/job/150444136923",
+    "quit_run": "https://github.com/JavaZeroo/termforge/actions/runs/48918304130/job/150450796974",
+    "scope": "Independent 80x24 to 60x12 observations. Edit output from the map through the cursor restore, session token zeroed. Quit output from 1049l to the prompt query, two OSC 0 titles removed.",
+    "edit_output": "\u001b]633;TermForgeResizeMap;2;00000000000000000000000000000000;1,80,24,0,0,79,23,60,12,0,0,59,11,13,0|1,80,24,60,24,0|1,60,24,60,12,0|wrap;011111111111\u001b\\\u001b[6n\u001b[1;14H",
+    "edit_input": "\u001b[1;14RTUI",
+    "quit_output": "\u001b[?1049l\u001b[23;0;0t\u001b[?25hTF_VIM_EXIT_0\r\n\r\nTF_READY>\u001b[6n",
+    "quit_input": "\u001b:wq\r\u001b[4;10R"
   }
 }

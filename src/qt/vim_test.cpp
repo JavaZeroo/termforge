@@ -1,5 +1,7 @@
 #include "tui_test_support.hpp"
 #include "vim_capability_probe.hpp"
+#include "vim_resize_probe.hpp"
+#include "vim_timeout_threads.hpp"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -61,9 +63,10 @@ void check_painted(SessionModel& model, TerminalWidget& window) {
         require(row_text(page->lines[offset + i]) == row_text(rows[i]), "painted Vim row differs");
 }
 
-// The first five replies have fixed request positions. For the final CPR the
+// The first five replies have fixed request positions. For the startup CPR the
 // host must return the position in the actual output from that Vim process.
-void check_edit_input(const std::string& bytes, const std::string& transport) {
+void check_edit_input(const std::string& bytes, const std::string& transport,
+                      std::string_view expected_keys = "iTF_CANDIDATE_TUI") {
     std::string capability_reply;
     try {
         capability_reply = vim_capability_reply(transport);
@@ -89,7 +92,7 @@ void check_edit_input(const std::string& bytes, const std::string& transport) {
             keys += bytes[i++];
         }
     }
-    require(next == expected.size() && keys == "iTF_CANDIDATE_TUI", "incomplete Vim replies or edit input");
+    require(next == expected.size() && keys == expected_keys, "incomplete Vim replies or edit input");
 }
 
 void check_recorded_probe(const QJsonObject& record) {
@@ -118,6 +121,21 @@ void check_recorded_probes(const QString& path) {
             "Vim probe references must exercise both observed cursor positions");
     check_recorded_probe(hosted);
     check_recorded_probe(local);
+
+    const auto resize = records.value("mapped_resize_exchanges").toObject();
+    const auto edit = resize.value("edit_output").toString().toStdString();
+    const auto quit = resize.value("quit_output").toString().toStdString();
+    const auto keys = resize.value("edit_input").toString().toStdString();
+    const auto save = resize.value("quit_input").toString().toStdString();
+    using namespace vim_resize_probe;
+    require(edit_matches(edit, keys) && quit_matches(quit, save), "recorded resize exchanges differ");
+    require(!edit_matches(edit, "\x1b[1;14RUI") && !edit_matches(edit, "\x1b[1;14RTTUI") &&
+            !edit_matches(edit, "T\x1b[1;14RUI") && !edit_matches(edit, "\x1b[1;13RTUI") &&
+            !edit_matches(edit + "\x1b[6n", keys) && !edit_matches("", keys),
+            "resize probe accepted incorrect input or a missing or repeated request");
+    require(!quit_matches(quit, "\x1b:wq\r") && !quit_matches(quit, "\x1b:wq\r\x1b[3;10R") &&
+            !quit_matches(quit, save + "T") && !quit_matches(quit.substr(0, quit.size() - 4), save) &&
+            !quit_matches(quit + "\x1b[6n", save), "quit probe accepted an unmatched cursor report");
 }
 
 class ObservedSystemClipboard final : public ClipboardReader {
@@ -132,7 +150,11 @@ public:
     }
 };
 
-QJsonObject scenario(const QString& source, bool clipboard_paste) {
+enum class Scenario { fixed, paste, resize_edit };
+
+QJsonObject scenario(const QString& source, Scenario scenario) {
+    const bool clipboard_paste = scenario == Scenario::paste;
+    const bool live_resize = scenario == Scenario::resize_edit;
     const auto checkpoint = [clipboard_paste](const char* phase) {
         if (clipboard_paste) std::cerr << "Vim hosted paste checkpoint=" << phase << '\n';
     };
@@ -144,7 +166,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     require(workspace.isValid(), "Vim workspace unavailable");
     stage_vim(source, QDir(workspace.path()));
     // Autocommands only observe Vim state. All buffer edits and the save/quit
-    // command enter through the widget, using the original MSYS DLL at a fixed 80x24.
+    // command enter through the widget, using the original MSYS DLL.
     QByteArray observation;
     if (clipboard_paste) observation += "set encoding=utf-8 fileencoding=utf-8\n";
     write_file(workspace.filePath("observe.vim"), observation +
@@ -182,11 +204,41 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         editor_grid(model, 80, 24, "", true); }, "Vim did not enter insert mode");
     QTest::keyClicks(&window, "TF_CANDIDATE_");
     wait(model, [&] { return editor_grid(model, 80, 24, "TF_CANDIDATE_", true); }, "initial edit differs");
+    const auto resize_offset = model.transport_consumed();
+    const auto prefix = live_resize ? input_bytes() : std::string{};
+    const auto resized = workspace.filePath("resized");
+    if (live_resize) {
+        check_edit_input(prefix, model.transport_capture(), "iTF_CANDIDATE_");
+        require(!QFile::exists(resized), "unexpected VimResized before resize");
+        resize(window, 60, 12);
+        try {
+            wait(model, [&] { return contents(resized) == "60x12" &&
+                editor_grid(model, 60, 12, "TF_CANDIDATE_", true); }, "Vim resize or redraw incomplete");
+        } catch (...) {
+            trace_timeout(workspace.filePath("usr/bin/vim.exe").toStdWString());
+            const auto state = model.resize_state();
+            std::cerr << "pre-key resize: pending=" << state.pending << " grid=" << state.transport_columns
+                      << "x" << state.transport_rows << " VimResized="
+                      << (QFile::exists(resized) ? contents(resized).constData() : "missing")
+                      << " status=" << row_text(model.screen().visible_lines().back()) << '\n';
+            throw;
+        }
+        check_painted(model, window);
+    }
     QTest::keyClicks(&window, "TUI");
-    wait(model, [&] { return editor_grid(model, 80, 24, "TF_CANDIDATE_TUI", true); }, "fixed-size edit differs");
+    wait(model, [&] { return editor_grid(model, live_resize ? 60 : 80, live_resize ? 12 : 24,
+                                        "TF_CANDIDATE_TUI", true); },
+         live_resize ? "post-resize edit differs" : "fixed-size edit differs");
     check_painted(model, window);
     auto edited_input = input_bytes();
-    check_edit_input(edited_input, model.transport_capture());
+    if (live_resize) {
+        require(edited_input.compare(0, prefix.size(), prefix) == 0 &&
+                vim_resize_probe::edit_matches(model.transport_capture(resize_offset),
+                                               std::string_view(edited_input).substr(prefix.size())),
+                "Vim resize request, reply or first keys differ");
+    } else {
+        check_edit_input(edited_input, model.transport_capture());
+    }
     checkpoint("edit-and-replies-verified");
     QByteArray expected_file("TF_CANDIDATE_TUI");
     if (clipboard_paste) {
@@ -227,7 +279,8 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         checkpoint("paste-verified");
     }
     expected_file += '\n';
-    require(!QFile::exists(workspace.filePath("resized")), "unexpected VimResized during fixed-size edit");
+    if (!live_resize) require(!QFile::exists(resized), "unexpected VimResized during fixed-size edit");
+    const auto quit_offset = model.transport_consumed();
     QTest::keyClick(&window, Qt::Key_Escape);
     QTest::keyClicks(&window, ":wq");
     QTest::keyClick(&window, Qt::Key_Return);
@@ -235,8 +288,25 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
         for (const auto& line : model.screen().visible_lines()) if (row_text(line) == text) return true;
         return false;
     };
-    wait(model, [&] { return has_line("TF_VIM_EXIT_0") && has_line("TF_READY>"); }, "Vim did not return to cmd");
-    require(input_bytes() == edited_input + "\x1b:wq\r", "save and quit key bytes differ");
+    wait(model, [&] { return has_line("TF_VIM_EXIT_0") && has_line("TF_READY>") &&
+        (!live_resize || input_bytes().size() >= edited_input.size() + vim_resize_probe::quit_input.size()); },
+        "Vim did not return to cmd or complete the prompt reply");
+    if (live_resize) {
+        const auto quit = input_bytes();
+        const auto size = model.resize_state();
+        const auto& rows = model.screen().visible_lines();
+        require(!size.pending && size.transport_columns == 60 && size.transport_rows == 12 &&
+                model.screen().width() == 60 && rows.size() == 12 &&
+                row_text(rows[0]) == "TF_VIM_PRIMARY" && row_text(rows[1]) == "TF_VIM_EXIT_0" &&
+                row_text(rows[2]).empty() && row_text(rows[3]) == "TF_READY>",
+                "restored cmd grid or prompt position differs after Vim resize");
+        require(quit.compare(0, edited_input.size(), edited_input) == 0 &&
+                vim_resize_probe::quit_matches(model.transport_capture(quit_offset),
+                                               std::string_view(quit).substr(edited_input.size())),
+                "Vim save, quit or restored prompt reply differs");
+    } else {
+        require(input_bytes() == edited_input + "\x1b:wq\r", "save and quit key bytes differ");
+    }
     require(contents(workspace.filePath("editor.txt")) == expected_file, "saved Vim file differs");
     checkpoint("saved-and-returned");
     require(model.screen().active_buffer() == termforge::ScreenBuffer::primary && !model.application_cursor_keys() &&
@@ -263,7 +333,9 @@ QJsonObject scenario(const QString& source, bool clipboard_paste) {
     wait(model, [&] { return model.finished(); }, "Vim shell did not exit");
     require(model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && model.active_processes_after() == 0, "incomplete Vim shell lifecycle");
-    return {{"scenario",clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit"},{"vim_enter","80x24"},
+    const auto name = live_resize ? "vim-edit-live-resize" :
+                      clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit";
+    return {{"scenario",name},{"vim_enter","80x24"},
             {"edit_input_hex",QString::fromLatin1(QByteArray::fromStdString(edited_input).toHex())},{"file_bytes",expected_file.size()},{"saved_hex",QString::fromLatin1(expected_file.toHex())},{"shell_answer",750},{"cleanup_verified",true}};
 }
 }
@@ -278,9 +350,11 @@ int main(int argc, char** argv) {
         if (!owned_job_ready()) return 2;
         QApplication app(argc, argv);
         const auto arguments = app.arguments();
-        const bool paste = arguments.size() == 3 && arguments[1] == "--hosted-paste";
-        if (arguments.size() != 2 && !paste) return 2;
-        std::cout << QJsonDocument(scenario(arguments.last(), paste)).toJson(QJsonDocument::Compact).constData() << '\n';
+        auto mode = Scenario::fixed;
+        if (arguments.size() == 3 && arguments[1] == "--hosted-paste") mode = Scenario::paste;
+        else if (arguments.size() == 3 && arguments[1] == "--live-resize") mode = Scenario::resize_edit;
+        else if (arguments.size() != 2) return 2;
+        std::cout << QJsonDocument(scenario(arguments.last(), mode)).toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
