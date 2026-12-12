@@ -21,6 +21,10 @@
 
 两个独立的新 Windows 运行器进一步给首个汉字格的 `QPainter::drawText` 单独计时。先在离屏图像画 `A` 的一组，Vim 正文和回显都已送达，窗口首次画“中”耗时 11312 毫秒，两次线程采样均处于该调用中。另一组先在离屏图像用同一字体画“中”，这一步耗时 2703 毫秒，随后正式窗口画“中”在一个计时刻度内完成。两组均通过原文件和恢复断言。事后单独的 `QTextLayout` 都报告 `MS UI Gothic` 的字形 2928，这些采样没有区分绘制调用内部的字体匹配、加载与光栅化用时。[ASCII 对照](https://github.com/JavaZeroo/termforge/actions/runs/47051856724/job/144065503601) · [汉字对照](https://github.com/JavaZeroo/termforge/actions/runs/47051856724/job/144065503970)
 
+在另外两台独立运行器上，粘贴前先用终端字体做一次离屏排版。排版“中”时，包含 `QTextLine::setLineWidth` 的区间耗时 2,386,723 微秒，随后 `alphaMapForGlyph` 的区间耗时 76 微秒。排版 `A` 时两项分别为 14 和 24 微秒。粘贴“中-Z”后，窗口首次画“中”时，汉字组的起止时间落在同一计时刻度，ASCII 组耗时 2468 毫秒。两组均写出预期的 22 字节，原 cmd 返回 750，各自的 5 个进程全部自然退出。[汉字排版](https://github.com/JavaZeroo/termforge/actions/runs/47056173871/job/144079999875) · [ASCII 排版](https://github.com/JavaZeroo/termforge/actions/runs/47056173871/job/144080000179)
+
+这次离屏排版的主要等待出现在取得字形位图之前。每组只有一个样本，分段计时包含上一条日志的写入开销。字体匹配、加载及文字整形各自的耗时仍待定位，早先窗口绘制和两次超时的内部调用也缺少对应采样。[原始分段时间与观测边界](data/r28-vim-paste-stall.json)
+
 ## 查询、输入模式与子进程
 
 | 请求或动作 | 核心或传输持有的状态 | Qt 行为与独立接收端 |
