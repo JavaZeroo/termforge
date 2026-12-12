@@ -1,0 +1,122 @@
+{
+  "schema": "termforge-r30-isolated-mark-reference-v1",
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "grid_at_query": [
+    91,
+    25
+  ],
+  "matching_fresh_processes_per_case": 2,
+  "lifecycle_per_process": {
+    "active": 0,
+    "total": 1,
+    "terminated": 0
+  },
+  "find_query_hex": "cc8158",
+  "method": "Each session used a fresh synthetic loopback Telnet profile on an owned non-input desktop. After the peer received CPR, read public lineText, selectLine and drag selection from line start to line end. Reset selection to byte 0 and use Ctrl+Shift+F, verify the exact query in the Find field, press Enter, then inspect the public selection range. A collapsed selection returns current line plus CRLF via selectionText. Only a nonempty matching range counts. System clipboard was not read or written.",
+  "cases": [
+    {
+      "name": "line-start",
+      "output_hex": "1b5b324a1b5b48cc81581b5b366e",
+      "reply_hex": "1b5b313b3252",
+      "line_text_hex": "58",
+      "line_and_drag_selection_hex": "58",
+      "selection_byte_range": [
+        0,
+        1
+      ],
+      "line_width_px": 8,
+      "find_byte_range": [
+        0,
+        0
+      ],
+      "find_selection_text_hex": "580d0a"
+    },
+    {
+      "name": "empty-EL0",
+      "output_hex": "1b5b324a1b5b481b5b4bcc81581b5b366e",
+      "reply_hex": "1b5b313b3252",
+      "line_text_hex": "58",
+      "line_and_drag_selection_hex": "58",
+      "selection_byte_range": [
+        0,
+        1
+      ],
+      "line_width_px": 8,
+      "find_byte_range": [
+        0,
+        0
+      ],
+      "find_selection_text_hex": "580d0a"
+    },
+    {
+      "name": "removed-ECH-start",
+      "output_hex": "1b5b324a1b5b48651b5b313b31481b5b3158cc81581b5b366e",
+      "reply_hex": "1b5b313b3252",
+      "line_text_hex": "58",
+      "line_and_drag_selection_hex": "58",
+      "selection_byte_range": [
+        0,
+        1
+      ],
+      "line_width_px": 8,
+      "find_byte_range": [
+        0,
+        0
+      ],
+      "find_selection_text_hex": "580d0a"
+    },
+    {
+      "name": "plain-X",
+      "output_hex": "1b5b324a1b5b48581b5b366e",
+      "reply_hex": "1b5b313b3252",
+      "line_text_hex": "58",
+      "line_and_drag_selection_hex": "58",
+      "selection_byte_range": [
+        0,
+        1
+      ],
+      "line_width_px": 8,
+      "find_byte_range": [
+        0,
+        0
+      ],
+      "find_selection_text_hex": "580d0a"
+    },
+    {
+      "name": "written-e",
+      "output_hex": "1b5b324a1b5b4865cc81581b5b366e",
+      "reply_hex": "1b5b313b3352",
+      "line_text_hex": "65cc8158",
+      "line_and_drag_selection_hex": "65cc8158",
+      "selection_byte_range": [
+        0,
+        4
+      ],
+      "line_width_px": 16,
+      "find_byte_range": [
+        1,
+        4
+      ],
+      "find_selection_text_hex": "cc8158"
+    },
+    {
+      "name": "written-space",
+      "output_hex": "1b5b324a1b5b4820cc81581b5b366e",
+      "reply_hex": "1b5b313b3352",
+      "line_text_hex": "20cc8158",
+      "line_and_drag_selection_hex": "20cc8158",
+      "selection_byte_range": [
+        0,
+        4
+      ],
+      "line_width_px": 16,
+      "find_byte_range": [
+        1,
+        4
+      ],
+      "find_selection_text_hex": "cc8158"
+    }
+  ]
+}

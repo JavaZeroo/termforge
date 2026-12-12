@@ -33,6 +33,8 @@ python -m tools.prepare_qt_build --conpty-pair local/conpty-source-build/candida
 
 修订版 `termforge.7` 将同一格的组合标记保存在原生行，按物理列重排。正式 Qt 在 Console 字宽 `0x18` 上启用 `0x40`，底字保留每格 16 个标记名额，同一行再共享 4080 个。额度用完后下一个标记独占一列。Win32 原生格提供可表示的 BMP 底字及宽格属性。固定源码构建会校验项目共用的标量宽度表、容量和 UTF-16 转换头。为检查多个满额源行重排后的整行文字、偏移和覆盖，可向上述构建脚本传入 `-VerifyMarkRows`。[固定回放与 Win32 读回](../../docs/research/r30-win32-mark-readback.md)
 
+修订版 `termforge.8` 在同一 `0x58` 路径上保留行首没有底字的可见组合标记。原生行保存原始标量，Qt 仅在绘制时提供空白底字。UTF-8 和 UTF-16 分别经 `WriteFile` 和 `WriteConsoleW` 核对。[行首与编辑后的附着规则](../../docs/research/r30-edit-mark-attachment.md)
+
 ## 官方包对照
 
 `-DTERMFORGE_CONPTY_SOURCE_BUILD=OFF` 启用 `Microsoft.Windows.Console.ConPTY 1.25.260930003` 的独立诊断配置。正式 Qt 会话启动要求源码修订版专用入口。按 [manifest.json](manifest.json) 的 URL 获取归档并核对大小和 SHA-256，只保留指定的 `conpty.dll` 与 `OpenConsole.exe`。双文件须来自同一归档。清单中的 `experimental`、`default_backend` 和 `supported_client_platforms_verified` 记录该包当时的集成状态。系统 ConPTY 也保留为独立诊断对照。

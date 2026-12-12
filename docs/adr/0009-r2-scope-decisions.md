@@ -102,6 +102,12 @@ WindTerm 2.7.0 的两次实际前台会话均在已按下左键时从 (7,3) 移�
 
 用户确认「优先保留完整原文」。在固定 WindTerm 2.7.0 的两次独立会话里，`e` 后的 4096 个 U+0301 都留在一格，后缀位置未变。TermForge 应保留这一行为。达到有界存储上限后，剩余标记才可在后续显示格续排，记录超限次数；选区和剪贴板必须按原顺序返回全部标量。原版实际存储上限仍未知。宽格擦除另行核对。[固定原文和光标回复](../../research/ui/fixtures/2026-12-02-combining-erase.json) · [用户确认与执行项](https://github.com/JavaZeroo/termforge/issues/30)
 
+## 决策 13　保留行首可见的组合标记（2026-12-12）
+
+用户对 #30 的行首重音确认「如果是 bug 就修复。如果不是 bug 就跟随 WindTerm」。固定 WindTerm 2.7.0 直接写入 U+0301 和 X 后，公开正文、整行选文和拖选都只剩 X，查找原串也无法命中。先写入空格或 e 的两组对照均保留重音并可查找。据此将此处的原文丢失判为缺陷。[两轮六组独立会话](../../research/ui/fixtures/2026-12-12-isolated-mark.json) · [执行项](https://github.com/JavaZeroo/termforge/issues/30)
+
+产品在第 1 列缺少底字时保留受支持的可见非间距标记。Qt 仅在排版时借用不换行空格，复制和查找使用原始标量。孤立重音占一格，后续 X 占第二格，光标停在第 3 列。Unicode 建议为这类缺少底字的标记提供显示底字，具体占列和光标是 TermForge 的实现决定。[Unicode §5.13](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-5/#G1095) · [适用范围与对照](../research/r30-edit-mark-attachment.md)
+
 ## 实施边界
 
 本节记录已定方向与实现边界；issue 的关闭不代表未验证能力已通过。数值性能容差仍受 AGENTS.md 和 ADR-0006 的单独确认要求约束。

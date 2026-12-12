@@ -278,6 +278,27 @@ class RecoveryTests(unittest.TestCase):
                     stats={"replaced_scalars": 0, "grapheme_overflows": 0})
         self.expect("\u200cZ".encode(), "\ufffdZ", stats={"replaced_scalars": 1})
 
+    def test_line_start_and_erased_marks_keep_the_original_text(self):
+        fixture = ROOT / "research/ui/fixtures/2026-12-12-isolated-mark.json"
+        cases = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
+        isolated = {"line-start", "empty-EL0", "removed-ECH-start"}
+        self.assertEqual({case["name"] for case in cases}, isolated | {"written-e", "written-space", "plain-X"})
+        for case in cases:
+            data = bytes.fromhex(case["output_hex"])
+            expected = bytes.fromhex(case["line_text_hex"])
+            if case["name"] in isolated:
+                self.assertEqual(expected, b"X")
+                expected = b"\xcc\x81X"
+            occupied = 1 if case["name"] == "plain-X" else 2
+            for chunks in ([1], [2, 3, 1], [len(data)]):
+                with self.subTest(case=case["name"], chunks=chunks):
+                    value = json.loads(self.run_input(data, chunks, rows=25, cols=91).stdout)
+                    screen = value["screen"]
+                    self.assertEqual(screen["lines"][0].encode(), expected + b" " * (91 - occupied))
+                    self.assertEqual((screen["row"], screen["column"]), (0, occupied))
+                    self.assertEqual(value["diagnostics"]["replaced_scalars"], 0)
+                    self.assertEqual(value["diagnostics"]["grapheme_overflows"], 0)
+
     def test_combining_spill_preserves_source_and_reports_its_count(self):
         for count, fragments in ((17, 0), (4096, 0), (4097, 1)):
             atom = "e" + "\u0301" * (count - 1) + "\u0327"
