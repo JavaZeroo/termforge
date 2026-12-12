@@ -385,10 +385,12 @@ diff --git a/src/host/ConsoleArguments.hpp b/src/host/ConsoleArguments.hpp
 diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.cpp
 --- a/src/host/PtySignalInputThread.cpp
 +++ b/src/host/PtySignalInputThread.cpp
-@@ -72 +72 @@
+@@ -4,0 +5,1 @@
++#include "r28_trace.hpp"
+@@ -72,1 +73,1 @@
 -        _DoResizeWindow(*_earlyResize);
 +        _DoResizeWindow(*_earlyResize, _earlyResizeToken ? &*_earlyResizeToken : nullptr);
-@@ -146,0 +147,10 @@
+@@ -146,0 +148,10 @@
 +        case PtySignal::ResizeWindowWithMap:
 +        {
 +            ResizeWindowWithMapData request{};
@@ -399,12 +401,12 @@ diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.c
 +            _DoResizeWindow(request.size, &request.token);
 +            break;
 +        }
-@@ -171 +181 @@
+@@ -171,1 +182,1 @@
 -void PtySignalInputThread::_DoResizeWindow(const ResizeWindowData& data)
 +void PtySignalInputThread::_DoResizeWindow(const ResizeWindowData& data, const std::array<uint8_t, 16>* token)
-@@ -182,0 +193 @@
+@@ -182,0 +194,1 @@
 +        _earlyResizeToken = token ? std::optional(*token) : std::nullopt;
-@@ -186 +197,55 @@
+@@ -186,1 +198,62 @@
 -    _api.ResizeWindow(data.sx, data.sy);
 +    if (!token)
 +    {
@@ -419,6 +421,10 @@ diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.c
 +    std::vector<SCREEN_INFORMATION::PtyResizeOperation> operations;
 +    screen.PtyResizeOperations = &operations;
 +    const auto stopRecording = wil::scope_exit([&] { screen.PtyResizeOperations = nullptr; });
++    r28::active = true;
++    r28::defer = r28::trace() && r28::trace()[1];
++    r28::changed = false;
++    r28::record('S', data.sx, data.sy);
 +    const auto success = _api.ResizeWindow(data.sx, data.sy);
 +    auto& primary = screen.GetMainBuffer();
 +    if (success)
@@ -426,6 +432,9 @@ diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.c
 +        primary.UpdatePrimaryAfterResize({ data.sx, data.sy }, (sourceWindow.right - sourceWindow.left + 1) != data.sx, &primary != &screen);
 +    }
 +    const auto target = screen.GetBufferSize().Dimensions();
++    r28::defer = false;
++    if (r28::changed) ScreenBufferSizeChange(target);
++    r28::record('E', target.width, target.height);
 +    const auto window = screen.GetViewport().ToInclusive();
 +    const auto cursor = screen.GetTextBuffer().GetCursor().GetPosition();
 +
@@ -556,13 +565,53 @@ diff --git a/src/host/consoleInformation.cpp b/src/host/consoleInformation.cpp
 -    ci.Char.UnicodeChar = Utf16ToUcs2(cell.Chars());
 +    ci.Char.UnicodeChar = CodepointWidthDetector::Singleton().UseBoundedMarkLayout() ?
 +        termforge::native_marks::win32_character(cell.Chars()) : Utf16ToUcs2(cell.Chars());
+diff --git a/src/host/getset.cpp b/src/host/getset.cpp
+--- a/src/host/getset.cpp
++++ b/src/host/getset.cpp
+@@ -20,0 +21 @@
++#include "r28_trace.hpp"
+@@ -140,0 +142 @@
++        r28::record('Q', dwSize.width, dwSize.height);
+diff --git a/src/host/inputBuffer.cpp b/src/host/inputBuffer.cpp
+--- a/src/host/inputBuffer.cpp
++++ b/src/host/inputBuffer.cpp
+@@ -4,0 +5 @@
++#include "r28_trace.hpp"
+@@ -286,0 +288 @@
++    r28::record('F', 0, 0, _storage.size());
+@@ -334,0 +337 @@
++    r28::record('F', 0, 0, _storage.size());
+@@ -461,0 +465,15 @@
++    if (r28::active)
++    {
++        for (const auto& event : OutEvents)
++        {
++            if (event.EventType == WINDOW_BUFFER_SIZE_EVENT)
++            {
++                const auto d = event.Event.WindowBufferSizeEvent.dwSize;
++                r28::record(Peek ? 'P' : 'R', d.X, d.Y, AmountToRead);
++            }
++        }
++        if (!Peek && OutEvents.empty() && WaitForData) r28::record('B', 0, 0, AmountToRead);
++        if (!Peek && !OutEvents.empty() && OutEvents.front().EventType != WINDOW_BUFFER_SIZE_EVENT)
++            r28::record('D', static_cast<int>(OutEvents.front().EventType), static_cast<int>(OutEvents.size()), AmountToRead);
++    }
++
+@@ -727,0 +746,5 @@
++        if (inEvent.EventType == WINDOW_BUFFER_SIZE_EVENT)
++        {
++            const auto d = inEvent.Event.WindowBufferSizeEvent.dwSize;
++            r28::record('W', d.X, d.Y, _storage.size());
++        }
 diff --git a/src/host/output.cpp b/src/host/output.cpp
 --- a/src/host/output.cpp
 +++ b/src/host/output.cpp
 @@ -4,0 +5,2 @@
 +#include "termforge_mark_layout.hpp"
 +#include "../types/inc/CodepointWidthDetector.hpp"
-@@ -229 +231,9 @@
+@@ -4,0 +7,1 @@
++#include "r28_trace.hpp"
+@@ -229,1 +232,9 @@
 -                    chars = { &UNICODE_REPLACEMENT, 1 };
 +                    if (CodepointWidthDetector::Singleton().UseBoundedMarkLayout())
 +                    {
@@ -573,6 +622,13 @@ diff --git a/src/host/output.cpp b/src/host/output.cpp
 +                    {
 +                        chars = { &UNICODE_REPLACEMENT, 1 };
 +                    }
+@@ -261,0 +273,6 @@
++    if (r28::defer)
++    {
++        r28::changed = true;
++        r28::record('I', coordNewSize.width, coordNewSize.height);
++        return;
++    }
 diff --git a/src/host/screenInfo.cpp b/src/host/screenInfo.cpp
 --- a/src/host/screenInfo.cpp
 +++ b/src/host/screenInfo.cpp

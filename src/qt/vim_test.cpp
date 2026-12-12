@@ -267,6 +267,10 @@ QJsonObject scenario(const QString& source, bool clipboard_paste, bool live_resi
         return false;
     };
     wait(model, [&] { return has_line("TF_VIM_EXIT_0") && has_line("TF_READY>"); }, "Vim did not return to cmd");
+    if (live_resize) {
+        wait(model, [&] { return input_bytes().size() >= edited_input.size() + 12; },
+             "missing post-resize cmd reply");
+    }
     const auto quit_input = input_bytes();
     const bool fixed_quit = quit_input == edited_input + "\x1b:wq\r";
     if (live_resize) {
@@ -305,7 +309,11 @@ QJsonObject scenario(const QString& source, bool clipboard_paste, bool live_resi
     if (live_resize) {
         std::cerr << "Vim saved editor bytes=" << expected_file.size()
                   << " primary_restored=1 cmd_answer=750 cleanup=1\n";
-        require(fixed_quit, "save and quit key bytes differ");
+        const auto suffix = transport.substr(before_quit);
+        require(suffix.find("\x1b[?1049l") < suffix.find("TF_VIM_EXIT_0") &&
+                suffix.find("TF_VIM_EXIT_0") < suffix.find("TF_READY>\x1b[6n") &&
+                suffix.find("\x1b[6n") == suffix.find("TF_READY>\x1b[6n") + 9 &&
+                quit_input == edited_input + "\x1b:wq\r\x1b[4;10R", "save and quit key bytes differ");
     }
     return {{"scenario",live_resize ? "vim-edit-live-resize" : clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit"},{"vim_enter","80x24"},
             {"edit_input_hex",QString::fromLatin1(QByteArray::fromStdString(edited_input).toHex())},{"file_bytes",expected_file.size()},{"saved_hex",QString::fromLatin1(expected_file.toHex())},{"shell_answer",750},{"cleanup_verified",true}};

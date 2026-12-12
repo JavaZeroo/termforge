@@ -102,6 +102,8 @@ try {
         'src/host/VtIo.hpp' = 'acde4ec0c363930dfb7cdab0f7c6c99a77cc00d7c64093c464ab0fa91ccfa486'
         'src/host/_stream.cpp' = 'dfbb3225b3c41ecf3f996fb2baf66dd596fb2b57f09f7352ce556a27f37c7d92'
         'src/host/consoleInformation.cpp' = '610de3547cbe9829bd2d37c5d40c608214a321b3f0be6b6966770b321e14b838'
+        'src/host/getset.cpp' = 'aab0a2d8c6b4f50e3ab37d6454797a91850f1b0e325e289ea378210eb6012187'
+        'src/host/inputBuffer.cpp' = '6a08be44e0313a906700e613f030be7b8739cd9bb7bbfa78551bd930bb40a9dc'
         'src/host/output.cpp' = '56dafa59711fe591b6bd6eaae934079252720621a41ccf775fd5a56731881cdd'
         'src/host/screenInfo.cpp' = 'fced7e15d63ce8e7cf791d09fd1ba57a46a7bf65430e8770a372340650b483b0'
         'src/host/screenInfo.hpp' = 'a6ea94d71190d758429a8684887d5a60809cee1b5da4c7364facebfe9cfb003c'

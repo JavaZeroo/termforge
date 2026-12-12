@@ -66,15 +66,22 @@ jobs:
         run: cmake --build build/qt-cpp --config Release --target qt_vim_test qt_cpp_resize_smoke --parallel 2
       - name: Verify event delivery and the fixed-size editor control
         run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_win32_resize_compat|qt_vim_fixed_grid)$' --no-tests=error --verbose
-      - name: Record ten independent live resizes including every failure
+      - name: Compare two notifications with one final notification in independent sessions
         shell: python
         run: |
-          import subprocess, sys
+          import subprocess, sys, mmap, secrets, struct, os
           failures = []
-          for number in range(1,11):
-              print("live-resize trial",number,flush=True)
-              status = subprocess.run([sys.executable,"src/qt/run_smoke.py","build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe","--live-resize","local/r28-vim/fixture"]).returncode
-              if status:
-                  failures.append(number)
+          for number in range(1,13):
+              for merged in (0,1) if number%2 else (1,0):
+                  print("live-resize trial",number,"merged",merged,flush=True)
+                  name = 'TF_R28_' + secrets.token_hex(16)
+                  with mmap.mmap(-1,65536,tagname=name) as page:
+                      struct.pack_into('<I',page,4,merged)
+                      status = subprocess.run([sys.executable,"src/qt/run_smoke.py","build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe","--live-resize","local/r28-vim/fixture"],env=dict(os.environ,TF_R28_MAP=name)).returncode
+                      count, mode, overflow, _ = struct.unpack_from('<4I',page)
+                      records = [chr(key)+str((x,y,n)).replace(" ","") for key,x,y,n in struct.iter_unpack('<4I',page[16:16+16*count])]
+                      print("trace",number,merged,status,count,overflow," ".join(records[:100]),flush=True)
+                      if status or overflow or not count or merged!=mode:
+                          failures.append((number,merged))
           print("failed trials",failures,flush=True)
           sys.exit(bool(failures))
