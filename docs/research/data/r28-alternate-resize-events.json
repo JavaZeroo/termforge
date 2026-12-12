@@ -1,0 +1,202 @@
+{
+  "schema": "termforge-r28-resize-events-diagnostic-v1",
+  "os": "Windows 11 x64 10.0.26100.9711",
+  "diagnostic": "MinGW standalone Win32 child in owned Job, independent of Qt and MSYS",
+  "pair": "1.25.260930003-termforge.7",
+  "source": "97de0747eb5905a9a9db379ccee550c168c5e970",
+  "upstream": "dc8ae365847d41f62d1ebca93815bb00959bc12f",
+  "workflow_run": 47051619845,
+  "conpty_dll_sha256": "23dd5e48d5d3ab11914e2fd8cac051733e83fe0e649bd1d8c5c7dfd68ca78540",
+  "openconsole_sha256": "b4e6e6ddb9364b6e427e0a4d77de97c978877035bb983564da8c83f460ee0a30",
+  "probe_exe_sha256": "86fc49dfe94dc50ab64087b395534617dc916d836b02ec6beb3441ea55abd072",
+  "probe_source_sha256": "a67087ae1f808204a3e61bd05fcb13a97cdf1fb5f1ffffa360f34a052a7203af",
+  "creation_flags": 88,
+  "start": "80x24",
+  "preexisting_events": "one 80x24 on 1049h, none on primary. Recorded and removed before starting the resize.",
+  "method": "ReadConsoleInputW one record at a time. GetConsoleScreenBufferInfo after each event. Host sends T U I one byte each after child reports size event equal to target and confirms target buffer/viewport. The mapped host also waits for the active grid map before writing. Stop reading on third nonzero keydown. Check natural Job exit.",
+  "supervisor_job_each": {
+    "active": 0,
+    "total": 4,
+    "terminated": 0
+  },
+  "cases": [
+    {
+      "method": "plain",
+      "buffer": "primary",
+      "input_flags": 520,
+      "target": "60x12",
+      "events": [
+        "60x24",
+        "60x12"
+      ],
+      "csbi_buffer_and_window": "60x12",
+      "nonzero_down": "TUI",
+      "events_sha256": "ce0c8afbbe22a2bc1103aabd0fa3a9655acb318f51ef93315ca3370eba3cea8f",
+      "host_sha256": "bfb593aaa43888e49be8cfd7f3851ade32e6292b784d559850599ba0f7b92d49",
+      "count": 2
+    },
+    {
+      "method": "plain",
+      "buffer": "alt",
+      "input_flags": 8,
+      "target": "60x12",
+      "events": [
+        "60x24",
+        "60x12"
+      ],
+      "csbi_buffer_and_window": "60x12",
+      "nonzero_down": "TUI",
+      "events_sha256": "e58b6566169cc9323413706d1e685115c15715a950300aec9de7c3942890909e",
+      "host_sha256": "bfb593aaa43888e49be8cfd7f3851ade32e6292b784d559850599ba0f7b92d49",
+      "count": 2
+    },
+    {
+      "method": "plain",
+      "buffer": "alt",
+      "input_flags": 520,
+      "target": "100x30",
+      "events": [
+        "100x30"
+      ],
+      "csbi_buffer_and_window": "100x30",
+      "nonzero_down": "TUI",
+      "events_sha256": "783dd6976313a3062d8036eb3d114c0a51540d7303c731553a9951d24af9fa4b",
+      "host_sha256": "bfb593aaa43888e49be8cfd7f3851ade32e6292b784d559850599ba0f7b92d49",
+      "count": 2
+    },
+    {
+      "method": "plain",
+      "buffer": "alt",
+      "input_flags": 520,
+      "target": "60x12",
+      "events": [
+        "60x24",
+        "60x12"
+      ],
+      "csbi_buffer_and_window": "60x12",
+      "nonzero_down": "TUI",
+      "events_sha256": "e2c82c8adaf64bc02f18024e543a2c5aea1547a1fade72b80df1d57427a15358",
+      "host_sha256": "bfb593aaa43888e49be8cfd7f3851ade32e6292b784d559850599ba0f7b92d49",
+      "count": 2
+    },
+    {
+      "method": "plain",
+      "buffer": "alt",
+      "input_flags": 520,
+      "target": "60x24",
+      "events": [
+        "60x24"
+      ],
+      "csbi_buffer_and_window": "60x24",
+      "nonzero_down": "TUI",
+      "events_sha256": "128bd6e83b8c46f1259c52e986d2908e9f32542810b627375e627b2aa604c247",
+      "host_sha256": "bfb593aaa43888e49be8cfd7f3851ade32e6292b784d559850599ba0f7b92d49",
+      "count": 2
+    },
+    {
+      "method": "plain",
+      "buffer": "alt",
+      "input_flags": 520,
+      "target": "80x12",
+      "events": [
+        "80x12"
+      ],
+      "csbi_buffer_and_window": "80x12",
+      "nonzero_down": "TUI",
+      "events_sha256": "19a51acea7259a6017d4d3796e74222dca81271bbe7f81143e925c91ea870bb6",
+      "host_sha256": "bfb593aaa43888e49be8cfd7f3851ade32e6292b784d559850599ba0f7b92d49",
+      "count": 2
+    },
+    {
+      "method": "mapped",
+      "buffer": "primary",
+      "input_flags": 520,
+      "target": "60x12",
+      "events": [
+        "60x24",
+        "60x12"
+      ],
+      "csbi_buffer_and_window": "60x12",
+      "nonzero_down": "TUI",
+      "events_sha256": "ce0c8afbbe22a2bc1103aabd0fa3a9655acb318f51ef93315ca3370eba3cea8f",
+      "host_sha256": "addd2fd660fcb6089cbf7207708df453fb1f5576bca05d7af2cd773212f0b8cb",
+      "count": 2
+    },
+    {
+      "method": "mapped",
+      "buffer": "alt",
+      "input_flags": 8,
+      "target": "60x12",
+      "events": [
+        "60x24",
+        "60x12",
+        "80x12"
+      ],
+      "csbi_buffer_and_window": "60x12",
+      "nonzero_down": "TUI",
+      "events_sha256": "ce5bebc8a84f2d20821d8aee21d786b3fc0d28c9e34c1ca6968b267bcffc131c",
+      "host_sha256": "addd2fd660fcb6089cbf7207708df453fb1f5576bca05d7af2cd773212f0b8cb",
+      "count": 2
+    },
+    {
+      "method": "mapped",
+      "buffer": "alt",
+      "input_flags": 520,
+      "target": "100x30",
+      "events": [
+        "100x30",
+        "80x30"
+      ],
+      "csbi_buffer_and_window": "100x30",
+      "nonzero_down": "TUI",
+      "events_sha256": "75c155969024c8984a8b012855dacef26fa66c869db3c9e073faf7b4875bc46b",
+      "host_sha256": "aa7439192dd82d9b380252d8149961d8d58a0ca9a134d3ea0c11d011d4099242",
+      "count": 2
+    },
+    {
+      "method": "mapped",
+      "buffer": "alt",
+      "input_flags": 520,
+      "target": "60x12",
+      "events": [
+        "60x24",
+        "60x12",
+        "80x12"
+      ],
+      "csbi_buffer_and_window": "60x12",
+      "nonzero_down": "TUI",
+      "events_sha256": "da28a3f927a64045c1b1bfc683d015bb80d1218b0099d72f29cc9b017944cc4e",
+      "host_sha256": "addd2fd660fcb6089cbf7207708df453fb1f5576bca05d7af2cd773212f0b8cb",
+      "count": 2
+    },
+    {
+      "method": "mapped",
+      "buffer": "alt",
+      "input_flags": 520,
+      "target": "60x24",
+      "events": [
+        "60x24"
+      ],
+      "csbi_buffer_and_window": "60x24",
+      "nonzero_down": "TUI",
+      "events_sha256": "128bd6e83b8c46f1259c52e986d2908e9f32542810b627375e627b2aa604c247",
+      "host_sha256": "df5a3af64f78c674543ea1c44a4f4c1579ab46ed5db02c46581931baefdaf8b8",
+      "count": 2
+    },
+    {
+      "method": "mapped",
+      "buffer": "alt",
+      "input_flags": 520,
+      "target": "80x12",
+      "events": [
+        "80x12",
+        "80x12"
+      ],
+      "csbi_buffer_and_window": "80x12",
+      "nonzero_down": "TUI",
+      "events_sha256": "f45630ddf2890ce82e287690b8d222ebd0ed6913a7e8451e1f5281358913566c",
+      "host_sha256": "40e751b532f78d15ff792ec362aee63f6d5c88c32f343636cfa0253772f9e78e",
+      "count": 2
+    }
+  ]
+}

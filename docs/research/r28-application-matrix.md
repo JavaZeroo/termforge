@@ -57,6 +57,26 @@ Windows 11 x64（26100.9711）上，两次从相同的 61 文件工程包启动�
 
 另用诊断宿主向同一固定 ConPTY 写入两组应用回复。保持启动静默时，应用第一次只收到 CPR，第二次收到 DA1 和 CPR。显式回答启动查询的对照中，两次应用回复均完整交付。[输入解析器的截获条件、真实读回与拟议会话契约](r28-da1-startup-handshake.md)
 
+## 备用屏缩放时的 Win32 尺寸事件
+
+Windows 11 x64 10.0.26100.9711 的独立 Win32 子进程使用同一对 `termforge.7` 文件，创建标志均为 `0x58`。从 80×24 开始，主屏和备用屏分开，比较普通缩放入口及带原生映射的入口。先单列进入备用屏的 80×24 事件。缩放后逐条读 `WINDOW_BUFFER_SIZE_EVENT`，每次都查询 CSBI。等目标尺寸到达后发送 T、U、I，持续读取到第三个键。12 组各两轮，24 个 Job 均自然退出。每组两轮的事件和宿主记录逐字节相同。[环境、文件身份及全部记录摘要](data/r28-alternate-resize-events.json)
+
+| 屏幕及目标 | 普通缩放 | 带映射的缩放 |
+| --- | --- | --- |
+| 主屏 60×12 | 60×24、60×12 | 60×24、60×12 |
+| 备用屏 60×12 | 60×24、60×12 | 60×24、60×12、80×12 |
+| 备用屏 100×30 | 100×30 | 100×30、80×30 |
+| 备用屏 60×24 | 60×24 | 60×24 |
+| 备用屏 80×12 | 80×12 | 80×12、80×12 |
+
+备用屏 60×12 分别以 `ENABLE_WINDOW_INPUT` 及同时启用 `ENABLE_VIRTUAL_TERMINAL_INPUT` 验证。收到 80×12 事件时，实际活动缓冲区和视口均为 60×12。映射路径的 `UpdatePrimaryAfterResize` 在处理高度时让隐藏主屏保留源宽度，其 `ResizeScreenBuffer` 成功后又向共享输入队列发送隐藏屏的尺寸。修订版 `termforge.9` 保留隐藏主屏布局更新，伪控制台只有活动缓冲区在这一步发出尺寸事件。切回主屏时仍由原有切换路径通知应用。[固定源码修订](../../experiments/conpty/upstream/r29-native-map.patch)
+
+独立对照的每轮三个按键均完整。MSYS DLL 的读取竞态由下节的独立证据判定。正式回归另在 Qt 创建的会话中逐条核对进入备用屏、缩小至 60×12、首次输入 TUI、恢复主屏文字、原生读回和自然退出。[子进程事件读取](../../src/qt/resize_fixture.hpp) · [Qt 端顺序与屏幕断言](../../src/qt/resize_smoke.cpp)
+
+在 [`37fd6b4` 的正式 Windows 构建](https://github.com/JavaZeroo/termforge/actions/runs/48916143911/job/150443509103) 中，`qt_win32_resize_compat` 在备用屏 80×24 缩到 60×12 后只收到 60×24、60×12 两条通知。子进程依次收到 T、U、I，切换后原主屏恢复，退出码 37，Job 活动进程为零。原有三个网格的 Win32 API、`qt_cpp_resize` 与原生映射检查也通过。这些结果仅验证 Win32 应用，Vim 9.1 原 DLL 的编辑中缩放仍要独立验收。
+
+另在只修改测试和工作流的 [`8fa3e84` 诊断](https://github.com/JavaZeroo/termforge/actions/runs/48916327003/job/150444136923)中启动十次原版 Vim。第 2、6、10 次在发送 TUI 之前，映射和 `1;14R` 已到达，但最后一行仍是 `~`，没有重绘插入模式状态栏。其余七次显示完整的 `TF_CANDIDATE_TUI`，却因固定尺寸断言未包含这条缩放查询的回复，在保存前停止。该轮无法据此判定丢键，也未完成保存和恢复验收。[诊断追加的查询及重绘检查](https://github.com/JavaZeroo/termforge/commit/a62cdf7)
+
 ## 原 DLL 缩放的责任边界
 
 在 Windows 11 的独立运行库诊断中，MSYS 一个线程 Peek 到 resize 事件，释放输入锁发送 SIGWINCH，另一个线程读走该事件。第一个线程恢复后按旧数量调用 Read，实际消费了后到的首键。录得的 `read(0)` 从第二个字节开始。托管 Qt 的缩放失败保留其传输和网格证据。Win32 的 Peek 只读取当前记录，后续 Read 从届时的队首取记录。这两次调用之间并无记录预留。此处的快照有效性由 DLL 内持锁和消费的代码管理。[失败的调用顺序](vim-msys-input-boundary.md) · [固定源码](https://github.com/git-for-windows/msys2-runtime/blob/2e2ef940151485490aff0c7b00c00965ef7a71a4/winsup/cygwin/fhandler/console.cc#L1488) · [PeekConsoleInput](https://learn.microsoft.com/en-us/windows/console/peekconsoleinput) · [ReadConsoleInput](https://learn.microsoft.com/en-us/windows/console/readconsoleinput)

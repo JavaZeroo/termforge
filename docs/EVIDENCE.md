@@ -17,6 +17,8 @@
 | 括号粘贴（#28） | [WindTerm 系统剪贴板对端样本](../research/ui/fixtures/2026-11-27-bracketed-paste.json) · [正式 Qt 读写对照](../src/qt/clipboard_system_test.cpp) | 同一会话默认、启用、关闭三个阶段，分别用 Ctrl+Shift+V 粘贴单行及混合换行的 Unicode 正文。独立对照传输写入与子进程接收字节，并检查启用时的分块边界。 |
 | Ctrl 字母与应用光标模式（#28/#30） | [WindTerm 两轮对端样本](../research/ui/fixtures/2026-12-01-control-letters.json) · [正式 Qt 子进程对照](../src/qt/unicode_input_test.cpp) | 23 个实测字母逐键插入可见分隔符，在默认、开启和复位三个阶段比较 141 字节。Ctrl+L/T/V 的界面动作另验。 |
 | 宽字半格编辑后的寻址（#30） | [原版边界及后续写入](research/r30-wide-character-edits.md#擦除或覆写宽字的一半) · [固定三组输入及输出](../research/ui/fixtures/2026-12-12-wide-half-addressing.json) | 对照窄字和宽字在首尾列的 ECH、覆写、再次定位及最右两列的表现。六个独立进程核对正文、坐标和 CPR。 |
+| DCH 跨宽字边界（#30） | [两组原版输入及分段重画](../research/ui/fixtures/2026-12-12-wide-dch.json) · [核心及 Win32 对照](research/r30-wide-character-edits.md#dch-的两个删除边界) | 单独删除的 51 项及后续定位写入分别核对。 |
+| 备用屏的 Win32 尺寸事件（#28） | [两种入口、12 组各两轮](research/data/r28-alternate-resize-events.json) · [活动屏与隐藏主屏](research/r28-application-matrix.md#备用屏缩放时的-win32-尺寸事件) | 将子进程收到的逐条窗口事件与实际活动网格对照，单独保留 Vim 原 DLL 验收。 |
 | 水平编辑后的组合标记（#30） | [原版、核心和原生行读回](research/r30-edit-mark-attachment.md) | 标记附着到编辑后仍存在的前格或显式擦出的空格，单列原版行首、宽字尾格和超限观察。 |
 | 换行、插行及删行后的组合标记（#30） | [两轮 36 组原版正文和光标](../research/ui/fixtures/2026-12-12-vertical-mark-attachment.json) · [核心回放及差异](research/r30-edit-mark-attachment.md#换行插行和删行) | LF 保留列号并按新行取底字，IL 和 DL 回到首列。8 组行首重音按保留原文的决定处理。 |
 | 行首孤立重音（#30） | [两轮六组原版正文、选择与查找](../research/ui/fixtures/2026-12-12-isolated-mark.json) · [产品决定](adr/0009-r2-scope-decisions.md) | 原版可访问的行首重音丢失。产品保留原标量，Qt 仅在绘制时借用底字。[分块回放和验证范围](research/r30-edit-mark-attachment.md) |

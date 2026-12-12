@@ -35,6 +35,8 @@ python -m tools.prepare_qt_build --conpty-pair local/conpty-source-build/candida
 
 修订版 `termforge.8` 在同一 `0x58` 路径上保留行首没有底字的可见组合标记。原生行保存原始标量，Qt 仅在绘制时提供空白底字。UTF-8 和 UTF-16 分别经 `WriteFile` 和 `WriteConsoleW` 核对。[行首与编辑后的附着规则](../../docs/research/r30-edit-mark-attachment.md)
 
+修订版 `termforge.9` 在移动字符前按原行定位 DCH 的两个边界，防止复制孤立尾格时覆盖删除位置以前的文字。更新备用屏尺寸时，伪控制台在缓冲区缩放完成后只报告活动屏的尺寸，隐藏主屏仍按保留的源宽度更新高度。[DCH 对照](../../docs/research/r30-wide-character-edits.md#dch-的两个删除边界) · [独立尺寸事件对照](../../docs/research/r28-application-matrix.md#备用屏缩放时的-win32-尺寸事件)
+
 ## 官方包对照
 
 `-DTERMFORGE_CONPTY_SOURCE_BUILD=OFF` 启用 `Microsoft.Windows.Console.ConPTY 1.25.260930003` 的独立诊断配置。正式 Qt 会话启动要求源码修订版专用入口。按 [manifest.json](manifest.json) 的 URL 获取归档并核对大小和 SHA-256，只保留指定的 `conpty.dll` 与 `OpenConsole.exe`。双文件须来自同一归档。清单中的 `experimental`、`default_backend` 和 `supported_client_platforms_verified` 记录该包当时的集成状态。系统 ConPTY 也保留为独立诊断对照。
