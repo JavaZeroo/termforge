@@ -26,8 +26,10 @@ const auto& diagnostics = parser.diagnostics();
 | ESC 重同步 | 在未完成 ESC/CSI 中重新开始 ESC；字符串遵守上面的 ST 规则 |
 | 其他 C0/DEL | ground 中忽略；ESC/CSI 内忽略并继续原序列。CR/LF 等不会在序列中执行。字符串中的控制字节继续丢弃，除 BEL/CAN/SUB/ST 的特殊规则 |
 | 非法 UTF-8 | 以 Unicode maximal-subpart 策略输出 U+FFFD；不能续接当前字符的字节重新交给解析器，合法文本或 ESC 不被吞掉 |
-| 有基字的零宽标记达到存储上限 | 在后续格保存原始标记，跨片复制保留正文；每个新片计入 `grapheme_overflows` |
-| 有效但当前宽度策略不支持的标量 | 单个 U+FFFD 替换，包括无基字的组合标记、单列屏上的宽字符 |
+| 行首没有基字的零宽标记 | 按 Unicode 15 宽度表保留 Mn/Me 原标量，排除默认可忽略字符。首个标记占一格并使用当前样式，同格后续标记不额外占列。该首格不计为超限。[支持判定](grapheme_capacity.hpp) |
+| EL、ECH、DCH、ICH 后的零宽标记 | 重新查找编辑后光标左侧的完整单元格，包括删除宽字后留下的空白。若光标在首列，按行首规则处理 |
+| 零宽标记达到存储上限 | 在后续格保存原始标记，跨片复制保留正文。每个新片计入 `grapheme_overflows` |
+| 有效但当前宽度策略不支持的标量 | 以单个 U+FFFD 替换，包括行首无基字的 U+034F、U+FE0F 和单列屏上的宽字符 |
 | 原始 `0x80..0x9f` / 编码后的 U+0080..U+009F | 原始孤立字节按非法 UTF-8 处理；有效 UTF-8 解码所得控制标量按不支持标量替换。当前仅支持 7-bit ESC 控制编码，不重新解释 UTF-8 标量为 C1 控制 |
 
 没有终止符的字符串会继续吞掉随后的字节，直到 CAN/SUB、合法终止符或调用 `finish()`。不能猜测某个普通文本已经脱离字符串；也不以长度阈值擅自恢复 ground，否则超长字符串尾部可能变成命令或文本。
@@ -56,7 +58,7 @@ build/bin/Release/recovery_probe.exe input.bin 24 80 100 1,7,2,4096 recovery
 
 可选第七个参数 `finish_offset` 在指定字节偏移执行 EOF 屏障，然后继续输入，用于验证截断清理与恢复；探针每个屏障重复调用 `finish()`。输入上限 64 MiB，分块模式每项 1..1,048,576 字节、最多 1,024 项；子进程测试超时 15 秒。每条失败保留输入、命令参数和 stdout/stderr 到 `TERMFORGE_TEST_ARTIFACTS/recovery`，未设变量时使用 `build/test-artifacts/recovery`。
 
-33 项测试的期望文本和样式独立手写；新增 ECH 计数、边界、光标、pending wrap、宽字政策及完整 More 字节断言，来源与保留差异见 [ECH 合同](../../docs/research/more-capture-ech.md)。非法 UTF-8 子段额外用 Python 标准解码器交叉检查。短案例遍历固定块长并用 seed `20261023` 产生非均匀拆包；长案例覆盖百万字节 ESC intermediate、CSI 数字、OSC 正文。还覆盖取消、内嵌 ESC、C1 边界、无效 SGR 原子性、标量/组合标记限制、EOF 重入和恢复后的合法文本。任意字节流测试验证不同拆包结果一致，并在显式取消后执行已知合法文本。严格模式负面用例与共同子集快照也保持回归。
+回归测试独立指定正文、占用列数和样式。ECH 计数、边界、光标、pending wrap、宽字政策及完整 More 字节断言的来源与保留差异见 [ECH 合同](../../docs/research/more-capture-ech.md)。非法 UTF-8 子段额外用 Python 标准解码器交叉检查。短案例遍历固定块长并用 seed `20261023` 产生非均匀拆包；长案例覆盖百万字节 ESC intermediate、CSI 数字、OSC 正文。还覆盖取消、内嵌 ESC、C1 边界、无效 SGR 原子性、标量/组合标记限制、EOF 重入和恢复后的合法文本。任意字节流测试验证不同拆包结果一致，并在显式取消后执行已知合法文本。严格模式负面用例与共同子集快照也保持回归。
 
 ## 依据与边界
 
