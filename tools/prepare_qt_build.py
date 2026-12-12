@@ -49,7 +49,11 @@ def acquire(cache, name, url, size, digest, offline):
         candidate = Path(temporary) / "archive"
         received = 0
         try:
-            with urllib.request.urlopen(url, timeout=45) as response, candidate.open("wb") as output:
+            # Identify the build client to public hosts that reject generic urllib requests.
+            request = urllib.request.Request(url, headers={
+                "User-Agent": "TermForge-qt-build-preparation (+https://github.com/JavaZeroo/termforge)"
+            })
+            with urllib.request.urlopen(request, timeout=45) as response, candidate.open("wb") as output:
                 while chunk := response.read(1024 * 1024):
                     received += len(chunk)
                     if received > size:

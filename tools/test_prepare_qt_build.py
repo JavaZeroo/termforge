@@ -51,6 +51,18 @@ class PreparationCommandTests(unittest.TestCase):
         self.assertEqual(archive.read_bytes(), b"corrupt cached bytes")
         self.assertFalse(self.out.exists())
 
+    def test_runtime_license_request_identifies_the_build_client(self):
+        manifest = prepare_qt_build.ROOT / "third_party/msvc_runtime/manifest.json"
+        license_item = json.loads(manifest.read_text(encoding="utf-8"))["license"]
+        with patch("urllib.request.urlopen", return_value=io.BytesIO(b"wrong license")) as download:
+            with self.assertRaisesRegex(prepare_qt_build.PreparationError, "archive_identity"):
+                prepare_qt_build.acquire(self.cache, license_item["archive"], license_item["url"],
+                                         license_item["bytes"], license_item["sha256"], False)
+        request = download.call_args.args[0]
+        self.assertEqual(request.full_url, license_item["url"])
+        self.assertIn("TermForge", request.get_header("User-agent"))
+        self.assertEqual(list(self.cache.iterdir()), [])
+
     def test_download_with_wrong_content_is_not_cached(self):
         with patch("urllib.request.urlopen", return_value=io.BytesIO(b"wrong response")):
             code, result = self.run_command()
