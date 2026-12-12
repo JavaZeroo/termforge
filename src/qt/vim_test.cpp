@@ -258,6 +258,7 @@ QJsonObject scenario(const QString& source, bool clipboard_paste, bool live_resi
     }
     expected_file += '\n';
     if (!live_resize) require(!QFile::exists(workspace.filePath("resized")), "unexpected VimResized during fixed-size edit");
+    const auto before_quit = model.transport_capture().size();
     QTest::keyClick(&window, Qt::Key_Escape);
     QTest::keyClicks(&window, ":wq");
     QTest::keyClick(&window, Qt::Key_Return);
@@ -266,7 +267,15 @@ QJsonObject scenario(const QString& source, bool clipboard_paste, bool live_resi
         return false;
     };
     wait(model, [&] { return has_line("TF_VIM_EXIT_0") && has_line("TF_READY>"); }, "Vim did not return to cmd");
-    require(input_bytes() == edited_input + "\x1b:wq\r", "save and quit key bytes differ");
+    const auto quit_input = input_bytes();
+    const bool fixed_quit = quit_input == edited_input + "\x1b:wq\r";
+    if (live_resize) {
+        std::cerr << "Vim quit input_suffix_hex=" << QByteArray::fromStdString(quit_input.substr(edited_input.size())).toHex().constData()
+                  << " output_suffix_hex=" << QByteArray::fromStdString(model.transport_capture().substr(before_quit)).toHex().constData()
+                  << " file_hex=" << contents(workspace.filePath("editor.txt")).toHex().constData()
+                  << " primary=" << (model.screen().active_buffer() == termforge::ScreenBuffer::primary)
+                  << " marker=" << has_line("TF_VIM_PRIMARY") << '\n';
+    } else require(fixed_quit, "save and quit key bytes differ");
     require(contents(workspace.filePath("editor.txt")) == expected_file, "saved Vim file differs");
     checkpoint("saved-and-returned");
     require(model.screen().active_buffer() == termforge::ScreenBuffer::primary && !model.application_cursor_keys() &&
@@ -293,6 +302,11 @@ QJsonObject scenario(const QString& source, bool clipboard_paste, bool live_resi
     wait(model, [&] { return model.finished(); }, "Vim shell did not exit");
     require(model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && model.active_processes_after() == 0, "incomplete Vim shell lifecycle");
+    if (live_resize) {
+        std::cerr << "Vim saved editor bytes=" << expected_file.size()
+                  << " primary_restored=1 cmd_answer=750 cleanup=1\n";
+        require(fixed_quit, "save and quit key bytes differ");
+    }
     return {{"scenario",live_resize ? "vim-edit-live-resize" : clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit"},{"vim_enter","80x24"},
             {"edit_input_hex",QString::fromLatin1(QByteArray::fromStdString(edited_input).toHex())},{"file_bytes",expected_file.size()},{"saved_hex",QString::fromLatin1(expected_file.toHex())},{"shell_answer",750},{"cleanup_verified",true}};
 }
