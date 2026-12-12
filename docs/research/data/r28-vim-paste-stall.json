@@ -152,11 +152,63 @@
       "each_job": {"active": 0, "total": 5, "terminated": 0}
     }
   },
+  "layout_controls": {
+    "source": "3543f15af1c0a19ff8e65e729d6e3bb8709ad365",
+    "base": "201705f3713ea13a853d137e36529371da4fd05b",
+    "windows_image_version": "20261123.321.1",
+    "qt_archive_sha256": "4db84dee7fe3c558f242bef0a88852613af76580dc6d2b24596479f47004dad7",
+    "method": "One process per fresh host. Before publishing the clipboard, lay out one character with the terminal font on a two-column QImage, set the line width to the image width, obtain one nonzero glyph and its nonempty alpha map, then call paint_cell_text on the image. Both Vim sessions paste the same 中-Z.",
+    "phase_clock": "Differences between consecutive QElapsedTimer readings truncated to microseconds. Each interval after the first includes writing the preceding checkpoint to stderr. Widget and offscreen draws use GetTickCount64 milliseconds.",
+    "ascii": {
+      "job": "https://github.com/JavaZeroo/termforge/actions/runs/47056173871/job/144080000179",
+      "conpty_dll_sha256": "aadd88d6136a263962589b1761fa44aec630bb6554fb0854fec15038abba7d3b",
+      "openconsole_exe_sha256": "8ccf6a80fe84b80e809e3d17fccae1a050fce7ca4d9bebc4b26df8190136ca27",
+      "control_text": "A",
+      "phase_us": {"construct-layout": 1, "begin-layout": 25, "create-line": 4, "set-line-width": 14, "end-layout": 12, "get-glyph-run": 44, "raster-glyph": 24},
+      "total_us": 124,
+      "control_glyph": {"family": "Roboto Mono", "index": 2, "alpha_size": [13, 15]},
+      "control_draw_ms": 0,
+      "pipe_write": 924312,
+      "qt_set_pasted": 924328,
+      "vim_marker_observed": 924328,
+      "conpty_output_with_cjk": 924328,
+      "first_widget_han_draw_start": 924328,
+      "snapshot": {"tick": 926109, "event": 12, "receiver": "QWidget", "drawing_han": true, "vim_marker_present": true, "clipboard_open": false, "gui_wait_chain_cycle": false},
+      "first_widget_han_draw_end": 926796,
+      "draw_ms_by_call": [2468, 0],
+      "nested_event_ms": {"Paint": 2484, "UpdateRequest": 2484},
+      "grid_verified": 926812
+    },
+    "han": {
+      "job": "https://github.com/JavaZeroo/termforge/actions/runs/47056173871/job/144079999875",
+      "conpty_dll_sha256": "ee1655c21f68ad1f71c6fbf75339f03e1e2e7ce3d5fab0a98bd5cbd17ed5dde6",
+      "openconsole_exe_sha256": "371e9724d9ec8873d3d91327a53473879ae14237d33b064731bcbf6828679cc8",
+      "control_text": "中",
+      "phase_us": {"construct-layout": 1, "begin-layout": 32, "create-line": 7, "set-line-width": 2386723, "end-layout": 22, "get-glyph-run": 67, "raster-glyph": 76},
+      "total_us": 2386928,
+      "control_glyph": {"family": "MS UI Gothic", "index": 2928, "alpha_size": [15, 17]},
+      "control_draw_ms": 0,
+      "pipe_write": 1034468,
+      "qt_set_pasted": 1034468,
+      "vim_marker_observed": 1034484,
+      "conpty_output_with_cjk": 1034484,
+      "first_widget_han_draw_start": 1034484,
+      "first_widget_han_draw_end": 1034484,
+      "draw_ms_by_call": [0, 0],
+      "grid_verified": 1034500
+    },
+    "both_sessions": {
+      "post_paste_QTextLayout": {"requested_family": "Roboto Mono", "reported_raw_family": "MS UI Gothic", "glyph_count": 1, "glyph_index": 2928},
+      "paste_wire_matched": true, "file_bytes": 22, "saved_file_matched": true, "shell_answer": 750,
+      "each_job": {"active": 0, "total": 5, "terminated": 0}
+    }
+  },
   "limitations": [
     "The two 25-second timeouts did not record the thread and application witnesses available on the diagnostic branches. The root cause of either timeout is unknown.",
-    "Times are GetTickCount64 readings or differences on a single runner. The Vim marker is sampled after Vim created it. Observers and additional writes to the log can affect scheduling.",
+    "Except for the explicitly timed layout phases, times are GetTickCount64 readings or differences on a single runner. The Vim marker is sampled after Vim created it. Observers and additional writes to the log can affect scheduling.",
     "The hosted Windows Server 2025 runs use the windows QPA and real system clipboard. Ctrl+Shift+V is delivered by QTest::keyClick. These observations do not provide Windows 11 or physical-keyboard acceptance.",
     "The independent ReadConsoleW process and Vim run in separate jobs. Vim uses its original MSYS DLL. Its own buffer marker and saved file establish what Vim accepted.",
-    "The first-glyph controls run on separate hosts with separately built fixed-ConPTY binaries from the same source. Zero elapsed means both clock reads fell in one clock tick. The post-paste QTextLayout is a separate observation and does not identify the internal call or font responsible for the original QPainter time."
+    "The first-glyph controls run on separate hosts with separately built fixed-ConPTY binaries from the same source. Zero elapsed means both clock reads fell in one clock tick. The post-paste QTextLayout is a separate observation and does not identify the internal call or font responsible for the original QPainter time.",
+    "The layout controls have one sample per input. They isolate an interval around QTextLine::setLineWidth in a separate layout before paste. They do not distinguish font matching, loading or shaping inside that interval, or measure those operations inside the widget draw."
   ]
 }
