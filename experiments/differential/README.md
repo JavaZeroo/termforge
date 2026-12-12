@@ -100,9 +100,9 @@ Windows candidate workflow 强制构建并执行，其他平台或缺少 Vim/捕
 
 ## 有界 fuzz 与固定回归（#25）
 
-`fuzz_matrix.py` 在 Recovery 下按固定 token 池和种子生成 1–12 项、最长数十字节的输入，执行 whole/byte 对照并核对最终分块状态。它保留首个未登记失败的种子、计划、最早差异、原始输入和双二进制重放；按逆序单字节删除，只有同一字段差异仍存在才接受删除，不以更短但不同质的输入冒充最小化。`--seeds` 可扩大调查范围，未登记新失败始终使命令失败。
+`fuzz_matrix.py` 在 Recovery 下按固定 token 池和种子生成 1–12 项、最长数十字节的输入，执行 whole/byte 对照并核对最终分块状态。它保留首个未登记失败的种子、计划、最早差异、原始输入和双二进制重放；按逆序删除单个字节时，最早差异的字段及双方的值都必须保持一致。`--seeds` 可扩大调查范围，未登记新失败始终使命令失败。
 
-首个 seed 3 是行首组合标记后接宽字：自研按 Recovery 合同替换无相邻基字标记，候选附着到后续宽字，属于参考行为差异而非通过。逆序删除得到最小例 `81 e4 b8 ad 1b 5b 48`，保留同一 `.screen.cells[0][0].text` 差异。`fuzz-known-failures.json` 固定原输入和最小例的输入哈希、最早差异与双方最终状态；改变输入不能复用旧裁决。
+seed 3 的行首组合重音后接宽字。自研 Recovery 在首格保留 U+0301，候选在首格显示“中”。缩减样本 `cc 81 e4 b8 ad 1b 5b 48` 保留两者的原值。历史缩减样本 `81 e4 b8 ad 1b 5b 48` 以非法 UTF-8 续字节开头，单独验证 U+FFFD 替换。`fuzz-known-failures.json` 固定三例的输入哈希、最早差异与双方最终状态，改变输入不能复用旧裁决。
 
 [原始摘要](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/differential/results/2026-10-25-fuzz/summary.json)保留 seed 0–3 的 8 次 whole/byte 分类，[首次失败与最小化](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/differential/results/2026-10-25-fuzz/first-failure.json)独立保留。candidate workflow 持续运行固定小矩阵；该种子范围不是广泛兼容证明，扩大范围发现的新差异仍需逐项裁决，性能由独立[计量工具](../measure/README.md)观测。
 

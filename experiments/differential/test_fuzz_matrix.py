@@ -40,9 +40,10 @@ class FuzzMatrixTests(unittest.TestCase):
 
     def test_minimizer_preserves_failure_path_and_fixed_minimum(self):
         original = bytes.fromhex("cc81e4b8ad081b5b323b3348")
-        minimized = fuzz_matrix.minimize(self.core, self.candidate, original, ".screen.cells[0][0].text",
+        difference = {"path": ".screen.cells[0][0].text", "expected": "\u0301", "actual": "中"}
+        minimized = fuzz_matrix.minimize(self.core, self.candidate, original, difference,
                                         self.artifacts / "minimize-check")
-        self.assertEqual(minimized.hex(), "81e4b8ad1b5b48")
+        self.assertEqual(minimized.hex(), "cc81e4b8ad1b5b48")
         status, _, _, _ = fuzz_matrix.evaluate(self.core, self.candidate, minimized, "minimum-check",
                                                self.artifacts / "minimum-check")
         self.assertEqual(status, "known_failure")

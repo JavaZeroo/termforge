@@ -59,10 +59,12 @@ class RecoveryTests(unittest.TestCase):
             {"arguments_after_input": command[2:], "stdout": stdout, "stderr": stderr},
             indent=2, ensure_ascii=False), encoding="utf-8")
 
-    def expect(self, data, text, *, stats=None, cols=80, finish=None, long=False):
+    def expect(self, data, text, *, stats=None, cols=80, finish=None, long=False, occupied=None):
         # Every fixed chunk size for short cases plus deterministic nonuniform
         # patterns; expected text and counters never come from the parser.
         rng = random.Random(20261023)
+        if occupied is None:
+            occupied = len(text)
         patterns = [[1], [511], [4096]] if long else [[n] for n in range(1, len(data) + 2)]
         patterns += [[rng.randint(1, 13) for _ in range(17)] for _ in range(3)]
         for chunks in patterns:
@@ -71,11 +73,11 @@ class RecoveryTests(unittest.TestCase):
                 value = json.loads(result.stdout)
                 try:
                     screen = value["screen"]
-                    self.assertEqual(screen["lines"], [text + " " * (cols - len(text)), " " * cols])
+                    self.assertEqual(screen["lines"], [text + " " * (cols - occupied), " " * cols])
                     self.assertEqual(screen["history"], [])
                     self.assertEqual(screen["row"], 0)
-                    self.assertEqual(screen["column"], min(len(text), cols - 1))
-                    self.assertEqual(screen["wrap_pending"], len(text) == cols)
+                    self.assertEqual(screen["column"], min(occupied, cols - 1))
+                    self.assertEqual(screen["wrap_pending"], occupied == cols)
                     self.assertEqual(value["buffered_input_bytes_at_end"], 0)
                     d = value["diagnostics"]
                     self.assertLessEqual(d["max_parameters"], 16)
@@ -272,7 +274,8 @@ class RecoveryTests(unittest.TestCase):
 
     def test_isolated_acute_occupies_one_column_with_its_original_bytes(self):
         self.expect("\u0301Z".encode(), "\u0301Z", stats={"replaced_scalars": 0, "grapheme_overflows": 0})
-        self.expect("\u0301\u0301Z".encode(), "\u0301\u0301Z", stats={"replaced_scalars": 0, "grapheme_overflows": 0})
+        self.expect("\u0301\u0301Z".encode(), "\u0301\u0301Z", occupied=2,
+                    stats={"replaced_scalars": 0, "grapheme_overflows": 0})
         self.expect("\u200cZ".encode(), "\ufffdZ", stats={"replaced_scalars": 1})
 
     def test_combining_spill_preserves_source_and_reports_its_count(self):

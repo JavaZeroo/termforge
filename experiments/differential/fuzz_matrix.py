@@ -61,7 +61,9 @@ def evaluate(core_binary, candidate_binary, data, name, output):
     return status, report, core, candidate
 
 
-def minimize(core_binary, candidate_binary, data, path, output):
+def minimize(core_binary, candidate_binary, data, original_difference, output):
+    # A partial UTF-8 sequence can introduce an unrelated failure at the same field.
+    fields = ("path", "expected", "actual")
     current = data
     changed = True
     while changed:
@@ -71,7 +73,8 @@ def minimize(core_binary, candidate_binary, data, path, output):
             status, report, _, _ = evaluate(core_binary, candidate_binary, candidate_data,
                                             "minimize", output / f"{len(current)}-{index}")
             difference = report["first_difference"]
-            if status not in ("match", "reference_difference") and difference and difference["path"] == path:
+            if (status not in ("match", "reference_difference") and difference and
+                    all(difference[key] == original_difference[key] for key in fields)):
                 current, changed = candidate_data, True
                 break
     return current
@@ -116,9 +119,9 @@ def run_suite(core_binary, candidate_binary, output, seeds=4):
             records.append(report)
             if status not in ("match", "reference_difference", "known_failure"):
                 failure = dict(seed=seed, plan=plan, original_hex=data.hex(), report=report)
-                path = report["first_difference"]["path"] if report["first_difference"] else None
-                if path:
-                    minimized = minimize(core_binary, candidate_binary, data, path, output / "minimize")
+                if report["first_difference"]:
+                    minimized = minimize(core_binary, candidate_binary, data, report["first_difference"],
+                                         output / "minimize")
                     failure["minimized_hex"] = minimized.hex()
                     _, failure["minimized_report"], _, _ = evaluate(core_binary, candidate_binary, minimized,
                                                                      "minimized", output / "minimized")
