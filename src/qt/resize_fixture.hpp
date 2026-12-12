@@ -203,6 +203,11 @@ inline int size_child(const std::wstring& pipe_name) {
         if (!WriteFile(pipe.get(), &value, sizeof(value), &count, nullptr)) tf_conpty::fail("WriteFile(size child reply)");
         if (count != sizeof(value)) throw std::runtime_error("Size child reply pipe is full");
     };
+    const auto write = [&](std::string_view text) {
+        DWORD written = 0;
+        if (!WriteFile(output.get(), text.data(), static_cast<DWORD>(text.size()), &written, nullptr) ||
+            written != text.size()) tf_conpty::fail("WriteFile(size child output)");
+    };
     reply(0);
     std::string command;
     for (;;) {
@@ -216,43 +221,59 @@ inline int size_child(const std::wstring& pipe_name) {
             command += character;
             continue;
         }
-        if (command.size() < 3 || std::string_view("QXFEBWA").find(command[0]) == std::string_view::npos ||
+        if (command.size() < 3 || std::string_view("QXFEBWAV").find(command[0]) == std::string_view::npos ||
             command[1] != ' ')
             throw std::runtime_error("Size child input command malformed");
         const auto nonce = size_nonce(std::string_view(command).substr(2));
         const bool exit = command[0] == 'X';
-        if (command[0] == 'A') {
-            if (!SetConsoleMode(input.get(), ENABLE_WINDOW_INPUT))
+        if (command[0] == 'A' || command[0] == 'V') {
+            const bool alternate = command[0] == 'V';
+            if (!SetConsoleMode(input.get(), ENABLE_WINDOW_INPUT | (alternate ? ENABLE_VIRTUAL_TERMINAL_INPUT : 0)))
                 tf_conpty::fail("SetConsoleMode(Win32 window input)");
-            reply(nonce);
+            if (alternate) {
+                if (!SetConsoleMode(output.get(), ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT |
+                                    ENABLE_VIRTUAL_TERMINAL_PROCESSING | DISABLE_NEWLINE_AUTO_RETURN))
+                    tf_conpty::fail("SetConsoleMode(Win32 alternate resize)");
+                // The 1049h event itself is the arming witness. Report every
+                // subsequent size record until all three real keys arrive.
+                write("TF_PRIMARY\x1b[?1049h\x1b[HTF_CANDIDATE_");
+            } else reply(nonce);
+            std::wstring_view keys = L"TUI";
             bool ended = false;
-            for (int index = 0; index < 128 && !ended; ++index) {
+            for (size_t index = 0; !ended && (alternate || index < 128); ++index) {
                 INPUT_RECORD record{}; DWORD count = 0;
                 if (!ReadConsoleInputW(input.get(), &record, 1, &count) || count != 1)
                     tf_conpty::fail("ReadConsoleInputW(Win32 resize event)");
                 if (record.EventType == WINDOW_BUFFER_SIZE_EVENT)
                     reply(nonce, false, record.Event.WindowBufferSizeEvent.dwSize);
-                if (record.EventType == KEY_EVENT && record.Event.KeyEvent.bKeyDown &&
-                    record.Event.KeyEvent.uChar.UnicodeChar == L'~') ended = true;
+                if (record.EventType != KEY_EVENT || !record.Event.KeyEvent.bKeyDown) continue;
+                const auto& key = record.Event.KeyEvent;
+                if (!alternate) ended = key.uChar.UnicodeChar == L'~';
+                else if (key.uChar.UnicodeChar) {
+                    if (key.uChar.UnicodeChar != keys.front() || key.wRepeatCount != 1)
+                        throw std::runtime_error("Win32 alternate resize changed the first input sequence");
+                    keys.remove_prefix(1);
+                    ended = keys.empty();
+                }
             }
             if (!ended || !SetConsoleMode(input.get(), ENABLE_VIRTUAL_TERMINAL_INPUT))
                 throw std::runtime_error("Win32 resize event phase did not finish");
+            if (alternate) {
+                write("\x1b[?1049l");
+                constexpr std::wstring_view primary = L"TF_PRIMARY";
+                wchar_t text[primary.size()]{};
+                DWORD read = 0;
+                if (!ReadConsoleOutputCharacterW(output.get(), text, static_cast<DWORD>(primary.size()),
+                                                {0, 0}, &read) || read != primary.size() ||
+                    std::wstring_view(text, read) != primary)
+                    throw std::runtime_error("Win32 primary text was not restored after alternate resize");
+            }
             reply(nonce + 1);
             command.clear();
             continue;
         }
-        if (command[0] == 'E') {
-            const char clear[] = "\x1b[3J\x1b[H";
-            DWORD written = 0;
-            if (!WriteFile(output.get(), clear, sizeof(clear) - 1, &written, nullptr) ||
-                written != sizeof(clear) - 1) tf_conpty::fail("WriteFile(size child clear output)");
-        }
+        if (command[0] == 'E') write("\x1b[3J\x1b[H");
         if (command[0] == 'B' || command[0] == 'F') {
-            const auto write = [&](std::string_view text) {
-                DWORD written = 0;
-                if (!WriteFile(output.get(), text.data(), static_cast<DWORD>(text.size()), &written, nullptr) ||
-                    written != text.size()) tf_conpty::fail("WriteFile(size child finite output)");
-            };
             if (command[0] == 'B') {
                 write("TF_RESIZE_BEGIN\r\n");
                 reply(nonce);

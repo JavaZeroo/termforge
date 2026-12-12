@@ -52,10 +52,17 @@ static std::vector<CellReadbackCase> wide_half_cases() {
     add(marked + L"\x1b[3GQ", L"A Q|Z", 4);
     add(L"A\U0001f642|Z\x1b[3GQ", L"A Q|Z", 4);
     add(edge + L"\u4e2d|Z\x1b[89GQ", edge + L" Q|Z", 90);
+    // ReadConsoleOutputW returns both halves. ReadConsoleOutputCharacterW
+    // returns a single BMP character for a complete wide pair.
+    cases.push_back({L"A\u754cZ|K\x1b[2G\x1b[P", L"A\u754cZ|K", L"A\u754c\u754cZ|K", 2});
+    add(L"A\u754cZ|K\x1b[3G\x1b[P", L"AZ|K", 3);
+    cases.push_back({L"A\u754c\u56fdZ|K\x1b[3G\x1b[2P", L"A\u56fdZ|K", L"A\u56fd\u56fdZ|K", 3});
     const auto count = cases.size();
     for (size_t i = 0; i < count; ++i) {
-        const auto text = cases[i].source;
-        add(text, text, (std::min)(91, static_cast<int>(text.size()) + 1));
+        auto control = cases[i];
+        control.input = control.source;
+        control.cursor_column = (std::min)(91, static_cast<int>(control.native_cells.size()) + 1);
+        cases.push_back(std::move(control));
     }
     return cases;
 }
@@ -76,7 +83,8 @@ static void check_wide_half_display(SessionModel& model, const std::vector<CellR
         require(strip(i) == strip(i + count), "half-cell edit differs from directly painted text");
         const auto& expected = cases[i].source;
         const QPointF from(margin + 1, margin + i * h + h / 2);
-        const QPointF to(margin + static_cast<int>(expected.size()) * w - 1, from.y());
+        const auto columns = cases[i].native_cells.size();
+        const QPointF to(margin + static_cast<int>(columns) * w - 1, from.y());
         QMouseEvent press(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
         QMouseEvent move(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
         QMouseEvent release(QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -88,7 +96,7 @@ static void check_wide_half_display(SessionModel& model, const std::vector<CellR
         require(copy.status == termforge::SelectionCopyStatus::ok &&
                 copy.text == QString::fromStdWString(expected).toStdString() && spans.size() == 1 &&
                 spans[0].row == static_cast<size_t>(i) && spans[0].column_begin == 0 &&
-                spans[0].column_end == expected.size(), "wide-half selection changed columns or text");
+                spans[0].column_end == columns, "wide-half selection changed columns or text");
     }
 }
 
@@ -182,13 +190,21 @@ static size_t compare_cell_readback(const std::filesystem::path& exe, const std:
                 fail("cell readback Qt source bytes differ");
             const auto cells = report[2].split(',');
             const auto chars = report[3].split(',');
-            if (cells.size() != static_cast<qsizetype>(expected.native_cells.size()) || chars.size() != cells.size())
+            const auto& units = group == ReadbackGroup::wide ? expected.source : expected.native_cells;
+            if (cells.size() != static_cast<qsizetype>(expected.native_cells.size()) ||
+                chars.size() != static_cast<qsizetype>(units.size()))
                 fail("cell readback native character count differs");
             for (qsizetype col = 0; col < cells.size(); ++col) {
                 const auto value = QByteArray::number(expected.native_cells.at(col), 16);
-                if (!cells[col].startsWith(value + '/') || chars[col] != value)
-                    fail("cell readback Win32 WCHAR projections differ");
+                if (!cells[col].startsWith(value + '/')) fail("ReadConsoleOutputW cell differs");
+                if (units.size() != expected.native_cells.size() && (col == 1 || col == 2)) {
+                    const auto flag = col == 1 ? COMMON_LVB_LEADING_BYTE : COMMON_LVB_TRAILING_BYTE;
+                    if ((cells[col].split('/').last().toInt(nullptr, 16) & 0x300) != flag)
+                        fail("ReadConsoleOutputW DCH pair attributes differ");
+                }
             }
+            for (qsizetype unit = 0; unit < chars.size(); ++unit)
+                if (chars[unit] != QByteArray::number(units.at(unit), 16)) fail("ReadConsoleOutputCharacterW text differs");
         }
         require(offset == delivered.size(), "unaccounted child input after the last cell report");
         if (group == ReadbackGroup::wide) check_wide_half_display(model, cases);

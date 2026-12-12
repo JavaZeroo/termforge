@@ -411,6 +411,47 @@ static void oversized_area_uses_existing_bounds(const std::wstring& executable, 
     await([&] { return model.finished(); }, model, "bounded-size Session did not finish");
     require(model.natural_exit() && model.exit_code() == 37 && model.cleanup_verified(), "bounded-size Session cleanup failed");
 }
+static void win32_alternate_resize(const std::wstring& executable, const std::wstring& directory) {
+    SizeFixture fixture;
+    termforge::qt::SessionModel model;
+    require(model.resize(80, 24) && model.start(executable, L"--size-child \"" + fixture.pipe_name() + L"\"", directory) &&
+            model.uses_host_resize_maps(), "alternate resize requires the fixed mapped host");
+    const auto observe = [&](uint64_t nonce, QSize event, QSize actual) {
+        const auto reply = wait_reply(fixture, nonce);
+        require(reply.child_pid == model.resize_state().child_pid &&
+                QSize(reply.event_columns, reply.event_rows) == event,
+                "unexpected size event or child during alternate resize");
+        require(reply.window_left == 0 && reply.window_top == 0 &&
+                QSize(reply.buffer_columns, reply.buffer_rows) == actual &&
+                QSize(reply.window_columns(), reply.window_rows()) == actual,
+                "alternate resize event disagrees with the active Win32 grid");
+    };
+    observe(0, {0, 0}, {80, 24});
+    require(model.send(std::string("V 2300\r")), "alternate resize arm rejected");
+    observe(2300, {80, 24}, {80, 24});
+    await([&] { return model.screen().active_buffer() == termforge::ScreenBuffer::alternate &&
+                       has_line(model.screen(), "TF_CANDIDATE_"); }, model, "alternate screen did not open");
+    require(model.resize(60, 12), "alternate resize rejected");
+    // The fixed host changes the active width before the height. The lock
+    // covers both operations, so both CSBI reads already see the final grid.
+    observe(2300, {60, 24}, {60, 12});
+    observe(2300, {60, 12}, {60, 12});
+    await([&] { return !model.resize_state().pending && model.screen().width() == 60 &&
+                       model.screen().height() == 12; }, model, "alternate grid map was not applied");
+    for (const char key : std::string_view("TUI"))
+        require(model.send(std::string(1, key)), "alternate resize input rejected");
+    // Any extra event (including the hidden primary's 80x12) would still
+    // have nonce 2300 and fail before this key-verified return to primary.
+    observe(2301, {0, 0}, {60, 12});
+    await([&] { return model.screen().active_buffer() == termforge::ScreenBuffer::primary &&
+                       has_line(model.screen(), "TF_PRIMARY") && !has_line(model.screen(), "TF_CANDIDATE_"); },
+          model, "alternate resize did not restore the primary screen");
+    require(model.send(std::string("X 2302\r")), "alternate resize exit rejected");
+    observe(2302, {0, 0}, {60, 12});
+    await([&] { return model.finished(); }, model, "alternate resize child did not exit");
+    require(model.natural_exit() && model.exit_code() == 37 && model.cleanup_verified() && model.output_eof() &&
+            model.active_processes_after() == 0, "alternate resize child cleanup failed");
+}
 static void win32_resize_compat(const std::wstring& executable, const std::wstring& directory) {
     SizeFixture fixture;
     termforge::qt::SessionModel model;
@@ -490,7 +531,9 @@ static void win32_resize_compat(const std::wstring& executable, const std::wstri
     await([&] { return model.finished(); }, model, "Win32 resize child did not exit");
     require(model.natural_exit() && model.exit_code() == 37 && model.cleanup_verified() && model.output_eof() &&
             model.active_processes_after() == 0, "Win32 resize child cleanup failed");
+    win32_alternate_resize(executable, directory);
     std::cout << "{\"schema\":\"termforge-qt-win32-resize-v1\",\"grids\":3,\"api_checks_per_grid\":5,\"window_size_events\":2,"
+                 "\"alternate_resize_events\":[[60,24],[60,12]],\"alternate_keys\":\"TUI\",\"primary_restored\":true,"
                  "\"child_exit\":37,\"cleanup_verified\":true,\"presented_done\":null}\n";
 }
 
