@@ -1,0 +1,84 @@
+{
+  "schema": "termforge-r30-wide-half-addressing-v1",
+  "reference": {"application":"WindTerm 2.7.0 Windows x64","executable_sha256":"7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0","distribution_files_sha256":"e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203","grid":[91,25],"matching_fresh_processes_per_group":2,"per_process_job":{"active":0,"total":1,"terminated":0}},
+  "method": "Each group uses a single synthetic loopback Telnet session and a fresh non-input desktop. Send exchanges in row order, waiting for each CPR, then send end_marker. For each row read activeText.lineText and visibleRectFromPosition at each UTF-8 scalar start, relative to the TF_END line. Peer and UI hashes cover the complete local JSON files, identical across both runs.",
+  "row_fields": ["row_one_based","exchanges_as_sent_hex_and_received_hex","omitted_leading_spaces","remaining_line_text","remaining_rects_px"],
+  "hash_format": "Python json.dumps defaults, UTF-8, no final newline, keys in the order shown. rows_sha256 covers [{kind: complete, rows: [{row, text, positions}, ...]}] with spaces and rectangles restored. peer_sha256 covers {connected: true, columns: 91, rows: 25, received_hex: concatenated replies, sent_sha256: null, phases: [{phase: zero-based index, grid: [91,25], sent_hex, received_hex}, ...], closed: true} including the end marker.",
+  "geometry": "Rects are [x, width] for boundaries and followup, [x, width, y] for controls. Omitted leading U+0020 spaces have [147 + 8 * zero_based_column, 8] and, for controls, y = 18 * (row - 1). Width describes the measured rectangle. Inferred visual columns use x positions, not glyph ink widths.",
+  "groups": [
+    {
+      "name": "boundaries",
+      "peer_sha256": "ed3097c5d0b17f086f6aefbfb42c0180ec2802f2d26548c1da58fb792a5282e7",
+      "rows_sha256": "02da2f5d03095f8478fb95a731357f98c8158c56c5248f0ccf66dc9ca85814a2",
+      "end_marker": ["1b5b32303b314854465f454e441b5b366e","1b5b32303b3752"],
+      "rows": [
+        [3,[["1b5b324a1b5b333b3148e4b8ad1b5b3247581b5b366e","1b5b333b3352"]],0,"X",[[147,8]]],
+        [4,[["1b5b343b3148e4b8ad1b5b343b3248581b5b366e","1b5b343b3352"]],0,"X",[[147,8]]],
+        [5,[["1b5b353b3148e4b8ad581b5b3247511b5b366e","1b5b353b3352"]],0,"QX",[[147,8],[155,8]]],
+        [6,[["1b5b363b3148e4b8ad201b5b3247511b5b366e","1b5b363b3352"]],0,"Q ",[[147,8],[155,8]]],
+        [7,[["1b5b373b3148e4b8ad1b5b32471b5b581b5b366e","1b5b373b3252"]],0,"",[]],
+        [8,[["1b5b383b3148e4b8ad1b5b31471b5b581b5b366e","1b5b383b3152"]],0," 中",[[147,8],[155,13]]],
+        [9,[["1b5b393b3148e4b8adcc811b5b3247511b5b366e","1b5b393b3352"]],0,"Q",[[147,8]]],
+        [10,[["1b5b31303b31481b5b3f376c1b5b31303b393048e4b8ad581b5b366e","1b5b31303b393152"]],89,"X",[[859,8]]],
+        [11,[["1b5b31313b31481b5b3f37681b5b31313b393048e4b8ad1b5b31313b393148511b5b366e","1b5b31313b393152"]],89,"Q",[[859,8]]],
+        [12,[["1b5b31323b3148e7958c7c5a1b5b31471b5b581b5b366e","1b5b31323b3152"]],0," 界|Z",[[147,8],[155,13],[171,8],[179,8]]],
+        [13,[["1b5b31333b31481b5b31333b393048e4b8ad1b5b31333b3930481b5b581b5b366e","1b5b31333b393052"]],90,"中",[[147,13]]],
+        [14,[["1b5b31343b31481b5b31343b393048e4b8ad1b5b31343b3931481b5b581b5b366e","1b5b31343b393152"]],89,"",[]],
+        [15,[["1b5b31353b3148e4b8ad7c5a1b5b324751521b5b366e","1b5b31353b3452"]],0,"QRZ",[[147,8],[155,8],[163,8]]],
+        [16,[["1b5b31363b3148e4b8ad7c5a1b5b31471b5b581b5b581b5b366e","1b5b31363b3152"]],0," 中|Z",[[147,8],[155,13],[171,8],[179,8]]],
+        [17,[["1b5b31373b3148e4b8ad0d0a1b5b31373b3248511b5b366e","1b5b31373b3352"]],0,"Q",[[147,8]]]
+      ]
+    },
+    {
+      "name": "followup",
+      "peer_sha256": "381027c38a17e7a46c87dfbc2383b49d1398d8b7e40776df1b988efb361ecd22",
+      "rows_sha256": "2f9451128f84ce7634383918052c2b00934777c6d045cead94f909ce8772b69a",
+      "end_marker": ["1b5b32333b314854465f454e441b5b366e","1b5b32333b3752"],
+      "rows": [
+        [3,[["1b5b324a1b5b333b3148e4b8ad7c5a1b5b324751521b5b366e","1b5b333b3452"]],0,"QRZ",[[147,8],[155,8],[163,8]]],
+        [4,[["1b5b343b3148e4b8ad7c5a1b5b3247511b5b366e","1b5b343b3352"],["521b5b366e","1b5b343b3452"]],0,"QRZ",[[147,8],[155,8],[163,8]]],
+        [5,[["1b5b353b3148e4b8ad7c5a1b5b3247511b5b33316d521b5b6d1b5b366e","1b5b353b3452"]],0,"QRZ",[[147,8],[155,8],[163,8]]],
+        [6,[["1b5b363b3148e4b8ad7c5a1b5b3247511b5b3347521b5b366e","1b5b363b3452"]],0,"QRZ",[[147,8],[155,8],[163,8]]],
+        [7,[["1b5b373b3148e4b8ad7c5a1b5b32475108521b5b366e","1b5b373b3352"]],0,"R|Z",[[147,8],[155,8],[163,8]]],
+        [8,[["1b5b383b3148e4b8ad7c5a1b5b3147511b5b366e","1b5b383b3252"]],0,"Q中|Z",[[147,8],[155,13],[171,8],[179,8]]],
+        [9,[["1b5b393b3148e4b8ad7c5a1b5b314751521b5b366e","1b5b393b3352"]],0,"QR|Z",[[147,8],[155,8],[163,8],[171,8]]],
+        [10,[["1b5b31303b3148e4b8ad7c5a1b5b31471b5b58521b5b366e","1b5b31303b3252"]],0,"R中|Z",[[147,8],[155,13],[171,8],[179,8]]],
+        [11,[["1b5b31313b3148e4b8ad7c5a1b5b32471b5b58521b5b366e","1b5b31313b3352"]],0,"R|Z",[[147,8],[155,8],[163,8]]],
+        [12,[["1b5b31323b3148e4b8ad7c5a1b5b31471b5b32581b5b366e","1b5b31323b3152"]],0,"  |Z",[[147,8],[155,8],[163,8],[171,8]]],
+        [13,[["1b5b31333b3148e4b8ad7c5a1b5b32471b5b32581b5b366e","1b5b31333b3252"]],0,"  Z",[[147,8],[155,8],[163,8]]],
+        [14,[["1b5b31343b3148e4b8ad7c5a1b5b324751cc811b5b366e","1b5b31343b3352"]],0,"Q́|Z",[[147,16],[155,16],[155,8],[163,8]]],
+        [15,[["1b5b31353b3148e4b8ad7c5a1b5b3247e59bbd1b5b366e","1b5b31353b3452"]],0,"国Z",[[147,13],[163,8]]],
+        [16,[["1b5b31363b3148e4b8ad7c5a1b5b32471b5b581b5b366e","1b5b31363b3252"]],0," |Z",[[147,8],[155,8],[163,8]]],
+        [17,[["1b5b31373b3148e4b8ad7c5a1b5b3247511b5b581b5b366e","1b5b31373b3352"]],0,"Q Z",[[147,8],[155,8],[163,8]]],
+        [18,[["1b5b31383b3148e4b8ad7c5a1b5b3247511b5b43521b5b366e","1b5b31383b3552"]],0,"Q|R",[[147,8],[155,8],[163,8]]],
+        [19,[["1b5b31393b3148e4b8ad7c5a1b5b3247511b5b44521b5b366e","1b5b31393b3352"]],0,"R|Z",[[147,8],[155,8],[163,8]]],
+        [20,[["1b5b32303b3148e4b8ad7c5a1b5b3247511b5b306d521b5b366e","1b5b32303b3452"]],0,"QRZ",[[147,8],[155,8],[163,8]]],
+        [21,[["1b5b32313b3148e4b8ad7c5a1b5b3247511b5b3247521b5b366e","1b5b32313b3352"]],0,"R|Z",[[147,8],[155,8],[163,8]]]
+      ]
+    },
+    {
+      "name": "controls",
+      "peer_sha256": "b07dc01b2ebe5003c73203ff5fc8162348a7d56cdd2c9db3930b9aceb77764aa",
+      "rows_sha256": "e34bfc6c0bd97973e9acd58721371bb4d7f3a8790e235ea0a57b12f99594f6d9",
+      "end_marker": ["1b5b32333b314854465f454e441b5b366e","1b5b32333b3752"],
+      "rows": [
+        [3,[["1b5b324a1b5b333b314841427c5a1b5b31471b5b581b5b366e","1b5b333b3152"]],0," B|Z",[[147,8,36],[155,8,36],[163,8,36],[171,8,36]]],
+        [4,[["1b5b343b314841427c5a1b5b32471b5b581b5b366e","1b5b343b3252"]],0,"A |Z",[[147,8,54],[155,8,54],[163,8,54],[171,8,54]]],
+        [5,[["1b5b353b314841427c5a1b5b3147511b5b366e","1b5b353b3252"]],0,"QB|Z",[[147,8,72],[155,8,72],[163,8,72],[171,8,72]]],
+        [6,[["1b5b363b314841427c5a1b5b3247511b5b366e","1b5b363b3352"]],0,"AQ|Z",[[147,8,90],[155,8,90],[163,8,90],[171,8,90]]],
+        [7,[["1b5b373b314841427c5a1b5b3247511b5b366e","1b5b373b3352"],["521b5b366e","1b5b373b3452"]],0,"AQRZ",[[147,8,108],[155,8,108],[163,8,108],[171,8,108]]],
+        [8,[["1b5b383b314841427c5a1b5b3247511b5b3347521b5b366e","1b5b383b3452"]],0,"AQRZ",[[147,8,126],[155,8,126],[163,8,126],[171,8,126]]],
+        [9,[["1b5b393b314841427c5a1b5b32475108521b5b366e","1b5b393b3352"]],0,"AR|Z",[[147,8,144],[155,8,144],[163,8,144],[171,8,144]]],
+        [10,[["1b5b31303b314841427c5a1b5b32471b5b32581b5b366e","1b5b31303b3252"]],0,"A  Z",[[147,8,162],[155,8,162],[163,8,162],[171,8,162]]],
+        [11,[["1b5b31313b314841427c5a1b5b3247e59bbd1b5b366e","1b5b31313b3452"]],0,"A国Z",[[147,8,180],[155,13,180],[171,8,180]]],
+        [12,[["1b5b31323b3148e4b8ad7c5a1b5b31471b5b581b5b366e","1b5b31323b3152"]],0," 中|Z",[[147,8,198],[155,13,198],[171,8,198],[179,8,198]]],
+        [13,[["1b5b31333b3148e4b8ad7c5a1b5b32471b5b581b5b366e","1b5b31333b3252"]],0," |Z",[[147,8,216],[155,8,216],[163,8,216]]],
+        [14,[["1b5b31343b3148e4b8ad7c5a1b5b3147511b5b366e","1b5b31343b3252"]],0,"Q中|Z",[[147,8,234],[155,13,234],[171,8,234],[179,8,234]]],
+        [15,[["1b5b31353b3148e4b8ad7c5a1b5b3247511b5b366e","1b5b31353b3352"]],0,"Q|Z",[[147,8,252],[155,8,252],[163,8,252]]],
+        [16,[["1b5b31363b31481b5b39304741421b5b3930471b5b581b5b366e","1b5b31363b393052"]],90,"B",[[867,8,270]]],
+        [17,[["1b5b31373b31481b5b39304741421b5b3931471b5b581b5b366e","1b5b31373b393152"]],89,"A",[[859,8,288]]],
+        [18,[["1b5b31383b31481b5b393047e4b8ad1b5b3930471b5b581b5b366e","1b5b31383b393052"]],90,"中",[[147,13,324]]]
+      ]
+    }
+  ]
+}
