@@ -1,10 +1,12 @@
 #pragma once
+#include "../../experiments/core/grapheme_capacity.hpp"
 #include <QPainter>
 #include <algorithm>
 #include <string_view>
 
 namespace termforge::qt {
-inline void paint_cell_text(QPainter& painter, const QRectF& area, std::string_view bytes) {
+inline void paint_cell_text(QPainter& painter, const QRectF& area, std::string_view bytes,
+                            bool mark_fragment = false) {
     constexpr auto align = Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine;
     constexpr std::string_view vs16 = "\xef\xb8\x8f", enclosing_keycap = "\xe2\x83\xa3";
     const auto key = bytes.empty() ? '\0' : bytes.front();
@@ -36,6 +38,15 @@ inline void paint_cell_text(QPainter& painter, const QRectF& area, std::string_v
             return;
         }
     }
-    painter.drawText(area, align, QString::fromUtf8(bytes.data(), static_cast<qsizetype>(bytes.size())));
+    auto text = QString::fromUtf8(bytes.data(), static_cast<qsizetype>(bytes.size()));
+    if (mark_fragment && !text.isEmpty()) {
+        const auto first = text.front();
+        const char32_t scalar = first.isHighSurrogate() && text.size() > 1 ?
+            QChar::surrogateToUcs4(first, text.at(1)) : first.unicode();
+        // The blank supports the isolated accent only while shaping its glyph.
+        // Source text, Find offsets and clipboard contents use the original scalar.
+        if (termforge::supports_isolated_nonspacing_mark(scalar)) text.prepend(QChar::Nbsp);
+    }
+    painter.drawText(area, align, text);
 }
 }  // namespace termforge::qt

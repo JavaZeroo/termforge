@@ -73,6 +73,14 @@ jobs:
         run: ctest --test-dir build/qt-cpp -C Release -R '^qt_native_mark_readback$' --no-tests=error --verbose
       - name: Reflow nine independently marked source rows and compare native coordinates
         run: ctest --test-dir build/qt-cpp -C Release -R '^qt_dense_mark_reflow$' --no-tests=error --verbose
+      - name: Check isolated accent ink, selection, Find and child cursor replies
+        run: ctest --test-dir build/qt-cpp -C Release -R '^qt_isolated_mark_display$' --no-tests=error --verbose
+      - name: Copy the isolated accent and its adjacent text on native Windows
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: >-
+          python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
+          --hosted-isolated-mark-copy
       - name: Paste Unicode into the fixed Vim and verify its saved file and restored shell
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows

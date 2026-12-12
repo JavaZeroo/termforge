@@ -681,6 +681,7 @@ if(TERMFORGE_BUILD_QT_SHELL)
     termforge_qt_smoke(qt_query_reply qt_query_reply_test 45)
     termforge_qt_smoke(qt_native_mark_readback qt_query_reply_test 35 ARGS --native-mark-readback)
     termforge_qt_smoke(qt_dense_mark_reflow qt_query_reply_test 35 ARGS --dense-mark-reflow)
+    termforge_qt_smoke(qt_isolated_mark_display qt_query_reply_test 35 ARGS --isolated-mark-display)
     termforge_qt_smoke(qt_device_status qt_query_reply_test 35 ARGS --device-status-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-11-27-device-queries.json")
     termforge_qt_smoke(qt_unicode_long_marks qt_query_reply_test 35 ARGS --long-mark-reference

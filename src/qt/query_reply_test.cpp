@@ -768,6 +768,7 @@ void check_native_shortcut_copy(termforge::qt::TerminalWidget& terminal, const Q
 }
 
 #include "retained_emoji_comparison.hpp"
+#include "isolated_mark_comparison.hpp"
 #include "wide_edit_comparison.hpp"
 
 void compare_unicode_mouse(SessionModel& model, const QJsonObject& record) {
@@ -1270,6 +1271,8 @@ int main(int argc, char** argv) {
     }
     const bool native_marks = argc == 2 && std::string_view(argv[1]) == "--native-mark-readback";
     const bool dense_marks = argc == 2 && std::string_view(argv[1]) == "--dense-mark-reflow";
+    const bool hosted_isolated = argc == 2 && std::string_view(argv[1]) == "--hosted-isolated-mark-copy";
+    const bool isolated_marks = hosted_isolated || (argc == 2 && std::string_view(argv[1]) == "--isolated-mark-display");
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
     const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
@@ -1302,8 +1305,8 @@ int main(int argc, char** argv) {
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !dense_marks && !native_marks && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !isolated_marks && !dense_marks && !native_marks && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--isolated-mark-display|--hosted-isolated-mark-copy|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1325,6 +1328,7 @@ int main(int argc, char** argv) {
         const std::filesystem::path directory(workspace.path().toStdWString());
         if (native_marks) return compare_native_mark_readback(exe, directory);
         if (dense_marks) return compare_dense_mark_reflow(exe, directory);
+        if (isolated_marks) return compare_isolated_mark_display(exe, directory, hosted_isolated);
 
         if (focus_query) return compare_focus_queries(exe, directory, argv[2]);
         if (focus) return compare_focus(exe, directory, argv[2]);

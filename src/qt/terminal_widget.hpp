@@ -1140,7 +1140,7 @@ class TerminalWidget final : public QWidget {
                 const QRectF area(margin + static_cast<int>(column) * cell_width_, margin + static_cast<int>(row) * cell_height_,
                                   cell_width_ * cell.width, cell_height_);
                 painter.save(); painter.setClipRect(area);
-                paint_cell_text(painter, area, cell.text);
+                paint_cell_text(painter, area, cell.text, cell.grapheme_fragment);
                 if (cell.style.strikethrough)
                     painter.fillRect(QRectF(area.left(), area.center().y() - 0.5, area.width(), 1.0),
                                      ink);
