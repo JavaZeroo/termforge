@@ -1260,14 +1260,21 @@ static int compare_native_mark_readback(const std::filesystem::path& exe, const 
     return 0;
 }
 
+#include "isolated_mark_readback.hpp"
+
 int main(int argc, char** argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    if (argc == 3 && std::string_view(argv[1]) == "--isolated-mark-child") {
+        try { return isolated_mark_child(std::string_view(argv[2]) == "W"); }
+        catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 2; }
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--dense-mark-child")
         return query_child("replies.hex", CursorTrace::gated_grid, false, true);
     if (argc == 2 && std::string_view(argv[1]) == "--native-mark-child") {
         try { return tf_mark_readback::child(); }
         catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 2; }
     }
+    const bool isolated_readback = argc == 2 && std::string_view(argv[1]) == "--isolated-mark-readback";
     const bool native_marks = argc == 2 && std::string_view(argv[1]) == "--native-mark-readback";
     const bool dense_marks = argc == 2 && std::string_view(argv[1]) == "--dense-mark-reflow";
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
@@ -1302,8 +1309,8 @@ int main(int argc, char** argv) {
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !dense_marks && !native_marks && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !isolated_readback && !dense_marks && !native_marks && !focus_query && !focus && !words && !unicode && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1323,6 +1330,7 @@ int main(int argc, char** argv) {
         require(length && length < 32768, "query reply test executable path unavailable");
         const std::filesystem::path exe(executable);
         const std::filesystem::path directory(workspace.path().toStdWString());
+        if (isolated_readback) return compare_isolated_marks(exe, directory);
         if (native_marks) return compare_native_mark_readback(exe, directory);
         if (dense_marks) return compare_dense_mark_reflow(exe, directory);
 

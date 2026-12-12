@@ -44,16 +44,23 @@ void check_edit_mark_attachment(termforge::ParseMode mode) {
             require(p.take_replies() == std::vector<std::string>{"\x1b[1;" + std::to_string(columns + 3) + "R"},
                     "a continuation after editing used the wrong column");
         }
-        for (const auto& before : {std::string("\x1b[H"), wide + "\x1b[1;2H"}) {
+        {
             termforge::Parser p(2, 12, 4, mode);
-            p.feed(before + edit);
+            p.feed(std::string("\x1b[H") + edit);
             bool rejected = false;
             try { p.feed(acute); }
             catch (const termforge::InputError&) { rejected = true; }
             require(rejected == (mode == termforge::ParseMode::strict),
                     "an edit without a surviving predecessor did not keep the orphan policy");
-            for (const auto& cell : p.screen.visible_lines()[0])
-                require(cell.text != wide + acute, "a mark attached to a removed or shifted wide glyph");
+        }
+        {
+            termforge::Parser p(2, 12, 4, mode);
+            p.feed(wide + "\x1b[1;2H" + edit + acute + "X\x1b[6n");
+            const auto& line = p.screen.visible_lines()[0];
+            require(line[0].text == " " + acute && line[0].width == 1 && line[0].marks == 1 &&
+                    line[1].text == "X" && p.diagnostics().replaced_scalars == 0 &&
+                    p.take_replies() == std::vector<std::string>{"\x1b[1;3R"},
+                    "a mark after a wide-tail edit missed the preceding blank");
         }
     }
     for (const auto edit : {"\x1b[1K", "\x1b[2K"}) {

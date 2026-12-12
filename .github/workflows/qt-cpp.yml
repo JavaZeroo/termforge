@@ -67,6 +67,8 @@ jobs:
           ctest --test-dir build/qt-cpp -C Release -R '^qt_vim_capability_probe$' --no-tests=error --verbose
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ctest --test-dir build/qt-cpp -C Release -R '^qt_vim_fixed_grid$' --no-tests=error --repeat until-fail:3 --verbose
+      - name: Read isolated nonspacing marks from the app, Qt source and both Win32 character APIs
+        run: ctest --test-dir build/qt-cpp -C Release -R '^qt_isolated_mark_readback$' --no-tests=error --verbose
       - name: Compare child CPR and both Win32 Unicode reads at each marked cell
         run: ctest --test-dir build/qt-cpp -C Release -R '^qt_native_mark_readback$' --no-tests=error --verbose
       - name: Reflow nine independently marked source rows and compare native coordinates
