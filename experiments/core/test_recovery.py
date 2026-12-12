@@ -299,6 +299,32 @@ class RecoveryTests(unittest.TestCase):
                     self.assertEqual(value["diagnostics"]["replaced_scalars"], 0)
                     self.assertEqual(value["diagnostics"]["grapheme_overflows"], 0)
 
+    def test_marks_after_vertical_motion_and_row_edits(self):
+        fixture = ROOT / "research/ui/fixtures/2026-12-12-vertical-mark-attachment.json"
+        groups = json.loads(fixture.read_text(encoding="utf-8"))["groups"]
+        self.assertEqual([len(group["cases"]) for group in groups], [17, 19])
+        isolated = {"empty-il", "empty-dl", "letter-il", "letter-dl", "space-il", "space-dl", "wide-dl", "crlf"}
+        for group in groups:
+            for case in group["cases"]:
+                data = bytes.fromhex(case["output_hex"])
+                reply = bytes.fromhex(case["reply_hex"])
+                row, col = map(int, reply[2:-1].split(b";"))
+                lines = [bytes.fromhex(line) for line in case["line_text_hex"]]
+                if group["name"] == "mark-and-X" and case["name"] in isolated:
+                    # A preserved isolated accent and X occupy the first two cells.
+                    # This also replaces both halves of a wide glyph moved up by DL.
+                    self.assertEqual(col, 2)
+                    lines[row - 1] = b"\xcc\x81X"
+                    col = 3
+                for chunks in ([1], [2, 3, 1], [len(data)]):
+                    with self.subTest(group=group["name"], case=case["name"], chunks=chunks):
+                        value = json.loads(self.run_input(data, chunks, rows=25, cols=91).stdout)
+                        screen = value["screen"]
+                        self.assertEqual((screen["row"] + 1, screen["column"] + 1), (row, col))
+                        for actual, expected in zip(screen["lines"][:3], lines):
+                            self.assertEqual(actual.encode().rstrip(b" "), expected.rstrip(b" "))
+                        self.assertEqual(value["diagnostics"]["replaced_scalars"], 0)
+
     def test_combining_spill_preserves_source_and_reports_its_count(self):
         for count, fragments in ((17, 0), (4096, 0), (4097, 1)):
             atom = "e" + "\u0301" * (count - 1) + "\u0327"

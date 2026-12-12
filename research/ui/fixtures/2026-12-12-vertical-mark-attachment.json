@@ -1,0 +1,71 @@
+{
+  "schema": "termforge-r30-vertical-mark-reference-v1",
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "grid_at_query": [
+    91,
+    25
+  ],
+  "matching_fresh_processes_per_group": 2,
+  "lifecycle_per_process": {
+    "active": 0,
+    "total": 1,
+    "terminated": 0
+  },
+  "method": "Each group runs in a fresh synthetic loopback Telnet profile on an owned non-input desktop. Each case begins with ED 2 and CUP home. Wait for DSR 6n reply and then read public activeText.lineText before sending the next case. The first 15 cases are paired across groups, adding U+0301 and X before DSR in the second group. No selection or clipboard operations.",
+  "row_format": "line_text_hex gives UTF-8 for the first three visible rows. Empty entries indicate no text observed. positions lists [line index, y, height, width] for each nonempty row using visibleRectFromPosition on lineStart and lineEnd in pixels.",
+  "hash_format": "UTF-8 bytes of Python json.dumps with defaults and no newline. peer_sha256 covers {connected: true, columns: 91, rows: 25, received_hex: concatenated replies, sent_sha256: null, phases: [{phase: zero-based index, grid: [91,25], sent_hex: output_hex, received_hex: reply_hex}, ...], first_grid: [91,25], closed: true}. ui_sha256 covers [{kind: complete, frames: [{positions, lines: decoded line_text_hex}, ...]}].",
+  "groups": [
+    {
+      "name": "post-edit",
+      "peer_sha256": "7ce2ca2bbe5f5ec7d0315f6e79c1b818cdfdbba79fae4f35ae1a90499167365d",
+      "ui_sha256": "1bfd855b97f1596633a1a0e49f848cbf6cea1037e732168bac5d63fea2ee2ab9",
+      "cases": [
+        {"name":"empty-lf","output_hex":"1b5b324a1b5b48650a1b5b366e","reply_hex":"1b5b323b3252","line_text_hex":["65","20",""],"positions":[[0,0,18,8],[1,18,18,8]]},
+        {"name":"empty-il","output_hex":"1b5b324a1b5b48651b5b4c1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["","65",""],"positions":[[2,18,18,8]]},
+        {"name":"empty-dl","output_hex":"1b5b324a1b5b48651b5b4d1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["","",""],"positions":[]},
+        {"name":"empty-cup","output_hex":"1b5b324a1b5b48651b5b323b32481b5b366e","reply_hex":"1b5b323b3252","line_text_hex":["65","20",""],"positions":[[3,0,18,8],[4,18,18,8]]},
+        {"name":"letter-lf","output_hex":"1b5b324a1b5b481b5b323b3148661b5b48650a1b5b366e","reply_hex":"1b5b323b3252","line_text_hex":["65","66",""],"positions":[[4,0,18,8],[5,18,18,8]]},
+        {"name":"letter-il","output_hex":"1b5b324a1b5b481b5b323b3148661b5b48651b5b4c1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["","65","66"],"positions":[[7,18,18,8],[8,36,18,8]]},
+        {"name":"letter-dl","output_hex":"1b5b324a1b5b481b5b323b3148661b5b48651b5b4d1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["66","",""],"positions":[[9,0,18,8]]},
+        {"name":"letter-cup","output_hex":"1b5b324a1b5b481b5b323b3148661b5b48651b5b323b32481b5b366e","reply_hex":"1b5b323b3252","line_text_hex":["65","66",""],"positions":[[10,0,18,8],[11,18,18,8]]},
+        {"name":"space-lf","output_hex":"1b5b324a1b5b481b5b323b3148201b5b48650a1b5b366e","reply_hex":"1b5b323b3252","line_text_hex":["65","20",""],"positions":[[12,0,18,8],[13,18,18,8]]},
+        {"name":"space-il","output_hex":"1b5b324a1b5b481b5b323b3148201b5b48651b5b4c1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["","65","20"],"positions":[[15,18,18,8],[16,36,18,8]]},
+        {"name":"space-dl","output_hex":"1b5b324a1b5b481b5b323b3148201b5b48651b5b4d1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["20","",""],"positions":[[17,0,18,8]]},
+        {"name":"space-cup","output_hex":"1b5b324a1b5b481b5b323b3148201b5b48651b5b323b32481b5b366e","reply_hex":"1b5b323b3252","line_text_hex":["65","20",""],"positions":[[18,0,18,8],[19,18,18,8]]},
+        {"name":"wide-lf","output_hex":"1b5b324a1b5b481b5b323b3148e7958c1b5b4861620a1b5b366e","reply_hex":"1b5b323b3352","line_text_hex":["6162","e7958c",""],"positions":[[20,0,18,16],[21,18,18,16]]},
+        {"name":"wide-dl","output_hex":"1b5b324a1b5b481b5b323b3148e7958c1b5b4861621b5b4d1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["e7958c","",""],"positions":[[22,0,18,16]]},
+        {"name":"wide-cup","output_hex":"1b5b324a1b5b481b5b323b3148e7958c1b5b4861621b5b323b33481b5b366e","reply_hex":"1b5b323b3352","line_text_hex":["6162","e7958c",""],"positions":[[23,0,18,16],[24,18,18,16]]},
+        {"name":"narrow-prefill-explicit-il","output_hex":"1b5b324a1b5b481b5b323b3148667265641b5b486162631b5b314c1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["","616263","66726564"],"positions":[[26,18,18,24],[27,36,18,32]]},
+        {"name":"narrow-prefill-explicit-dl","output_hex":"1b5b324a1b5b481b5b323b3148667265641b5b486162631b5b314d1b5b366e","reply_hex":"1b5b313b3152","line_text_hex":["66726564","",""],"positions":[[28,0,18,32]]}
+      ]
+    },
+    {
+      "name": "mark-and-X",
+      "peer_sha256": "9c2ae3dfa276fc0208baf130679401fb71a5935fcd19eb863a38e27cf20afe63",
+      "ui_sha256": "0f30be1e1b4657c0491888711a5701e279d1ec26102f48f77cfa491f7fa23d45",
+      "cases": [
+        {"name":"empty-lf","output_hex":"1b5b324a1b5b48650acc81581b5b366e","reply_hex":"1b5b323b3352","line_text_hex":["65","20cc8158",""],"positions":[[0,0,18,8],[1,18,18,16]]},
+        {"name":"empty-il","output_hex":"1b5b324a1b5b48651b5b4ccc81581b5b366e","reply_hex":"1b5b313b3252","line_text_hex":["58","65",""],"positions":[[2,0,18,8],[3,18,18,8]]},
+        {"name":"empty-dl","output_hex":"1b5b324a1b5b48651b5b4dcc81581b5b366e","reply_hex":"1b5b313b3252","line_text_hex":["58","",""],"positions":[[4,0,18,8]]},
+        {"name":"empty-cup","output_hex":"1b5b324a1b5b48651b5b323b3248cc81581b5b366e","reply_hex":"1b5b323b3352","line_text_hex":["65","20cc8158",""],"positions":[[5,0,18,8],[6,18,18,16]]},
+        {"name":"letter-lf","output_hex":"1b5b324a1b5b481b5b323b3148661b5b48650acc81581b5b366e","reply_hex":"1b5b323b3352","line_text_hex":["65","66cc8158",""],"positions":[[7,0,18,8],[8,18,18,16]]},
+        {"name":"letter-il","output_hex":"1b5b324a1b5b481b5b323b3148661b5b48651b5b4ccc81581b5b366e","reply_hex":"1b5b313b3252","line_text_hex":["58","65","66"],"positions":[[9,0,18,8],[10,18,18,8],[11,36,18,8]]},
+        {"name":"letter-dl","output_hex":"1b5b324a1b5b481b5b323b3148661b5b48651b5b4dcc81581b5b366e","reply_hex":"1b5b313b3252","line_text_hex":["58","",""],"positions":[[12,0,18,8]]},
+        {"name":"letter-cup","output_hex":"1b5b324a1b5b481b5b323b3148661b5b48651b5b323b3248cc81581b5b366e","reply_hex":"1b5b323b3352","line_text_hex":["65","66cc8158",""],"positions":[[13,0,18,8],[14,18,18,16]]},
+        {"name":"space-lf","output_hex":"1b5b324a1b5b481b5b323b3148201b5b48650acc81581b5b366e","reply_hex":"1b5b323b3352","line_text_hex":["65","20cc8158",""],"positions":[[15,0,18,8],[16,18,18,16]]},
+        {"name":"space-il","output_hex":"1b5b324a1b5b481b5b323b3148201b5b48651b5b4ccc81581b5b366e","reply_hex":"1b5b313b3252","line_text_hex":["58","65","20"],"positions":[[17,0,18,8],[18,18,18,8],[19,36,18,8]]},
+        {"name":"space-dl","output_hex":"1b5b324a1b5b481b5b323b3148201b5b48651b5b4dcc81581b5b366e","reply_hex":"1b5b313b3252","line_text_hex":["58","",""],"positions":[[20,0,18,8]]},
+        {"name":"space-cup","output_hex":"1b5b324a1b5b481b5b323b3148201b5b48651b5b323b3248cc81581b5b366e","reply_hex":"1b5b323b3352","line_text_hex":["65","20cc8158",""],"positions":[[21,0,18,8],[22,18,18,16]]},
+        {"name":"wide-lf","output_hex":"1b5b324a1b5b481b5b323b3148e7958c1b5b4861620acc81581b5b366e","reply_hex":"1b5b323b3452","line_text_hex":["6162","e7958ccc8158",""],"positions":[[23,0,18,16],[24,18,18,24]]},
+        {"name":"wide-dl","output_hex":"1b5b324a1b5b481b5b323b3148e7958c1b5b4861621b5b4dcc81581b5b366e","reply_hex":"1b5b313b3252","line_text_hex":["58e7958c","",""],"positions":[[25,0,18,24]]},
+        {"name":"wide-cup","output_hex":"1b5b324a1b5b481b5b323b3148e7958c1b5b4861621b5b323b3348cc81581b5b366e","reply_hex":"1b5b323b3452","line_text_hex":["6162","e7958ccc8158",""],"positions":[[26,0,18,16],[27,18,18,24]]},
+        {"name":"lf-then-space","output_hex":"1b5b324a1b5b48650a20cc81581b5b366e","reply_hex":"1b5b323b3452","line_text_hex":["65","2020cc8158",""],"positions":[[28,0,18,8],[29,18,18,24]]},
+        {"name":"direct-space","output_hex":"1b5b324a1b5b4820cc81581b5b366e","reply_hex":"1b5b313b3352","line_text_hex":["20cc8158","",""],"positions":[[30,0,18,16]]},
+        {"name":"direct-e","output_hex":"1b5b324a1b5b4865cc81581b5b366e","reply_hex":"1b5b313b3352","line_text_hex":["65cc8158","",""],"positions":[[31,0,18,16]]},
+        {"name":"crlf","output_hex":"1b5b324a1b5b48650d0acc81581b5b366e","reply_hex":"1b5b323b3252","line_text_hex":["65","58",""],"positions":[[32,0,18,8],[33,18,18,8]]}
+      ]
+    }
+  ]
+}

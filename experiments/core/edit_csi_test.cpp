@@ -74,6 +74,42 @@ void check_edit_mark_attachment(termforge::ParseMode mode) {
     }
 }
 
+void check_vertical_mark_attachment(termforge::ParseMode mode) {
+    using namespace termforge;
+    const std::string acute = "\xcc\x81", wide = "\xe7\x95\x8c";
+    for (const auto& base : {std::string(" "), std::string("f"), wide}) {
+        Parser p(3, 12, 4, mode);
+        const bool two = base == wide;
+        p.feed("\x1b[2;1H" + base + "\x1b[H" + (two ? "ed" : "e") + "\n");
+        p.feed(acute + "X\x1b[6n");
+        require(row_text(p.screen, 0) == (two ? "ed" : "e") &&
+                row_text(p.screen, 1) == base + acute + "X" &&
+                p.take_replies() == std::vector<std::string>{two ? "\x1b[2;4R" : "\x1b[2;3R"},
+                "LF did not resolve the base on the destination row");
+    }
+    for (const bool region : {false, true}) {
+        Parser p(4, 12, 4, mode);
+        p.feed(region ? "\x1b[2;3r\x1b[3;1He\n" : "\x1b[4;1He\n");
+        p.feed(acute + "X\x1b[6n");
+        const int row = region ? 2 : 3;
+        require(row_text(p.screen, row - 1) == "e" && row_text(p.screen, row) == " " + acute + "X" &&
+                p.take_replies() == std::vector<std::string>{region ? "\x1b[3;3R" : "\x1b[4;3R"},
+                "LF reused a stale base after scrolling");
+    }
+    for (const auto edit : {"\x1b[L", "\x1b[1L", "\x1b[M", "\x1b[1M"}) {
+        Parser p(3, 12, 4, mode);
+        p.feed(std::string("\x1b[2;1Hfred\x1b[He") + edit + "\x1b[6n");
+        require(p.take_replies() == std::vector<std::string>{"\x1b[1;1R"}, "IL/DL did not return to column one");
+        if (mode == ParseMode::strict) continue;
+        p.feed(acute + "X\x1b[6n");
+        const bool insert = std::string_view(edit).back() == 'L';
+        require(row_text(p.screen, 0) == acute + (insert ? "X" : "Xed") &&
+                row_text(p.screen, 1) == (insert ? "e" : "") && p.diagnostics().replaced_scalars == 0 &&
+                p.take_replies() == std::vector<std::string>{"\x1b[1;3R"},
+                "IL/DL did not use the isolated mark policy at the new column");
+    }
+}
+
 void check_isolated_nonspacing_marks() {
     using namespace termforge;
     const std::string acute = "\xcc\x81";
@@ -439,6 +475,8 @@ int main() {
     check_isolated_nonspacing_marks();
     check_edit_mark_attachment(termforge::ParseMode::strict);
     check_edit_mark_attachment(termforge::ParseMode::recovery);
+    check_vertical_mark_attachment(termforge::ParseMode::strict);
+    check_vertical_mark_attachment(termforge::ParseMode::recovery);
     std::puts("edit csi contracts passed");
     return 0;
     } catch (const std::exception& error) {

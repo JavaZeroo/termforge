@@ -951,9 +951,9 @@ public:
         wrap_pending = false; invalidate_attachment();
         // Only the bottom margin scrolls; rows above it move down normally and
         // rows below it must not disturb the region at all.
-        if (row < bottom) { ++row; return; }
-        if (row > bottom) { if (row + 1 < height()) ++row; return; }
-        if (top > 0 || bottom < height() - 1) {
+        if (row != bottom) {
+            if (row + 1 < height()) ++row;
+        } else if (top > 0 || bottom < height() - 1) {
             // Scrolling inside the margins moves rows up and blanks the last one.
             for (int r = top; r < bottom; ++r) lines[r] = std::move(lines[r + 1]);
             lines[bottom] = make_line(width(), Cell{}, next_id_);
@@ -961,15 +961,18 @@ public:
             // A fresh row before retained rows below the region breaks the
             // increasing-id shortcut. Exact lookup must then use document order.
             advance_order(ordered_ && bottom == height() - 1);
-            return;
+        } else {
+            const auto limit = active_history_limit();
+            if (limit) {
+                history.push_back(std::move(lines.front()));
+                if (history.size() > limit) { history.pop_front(); ++discarded; }
+            } else ++discarded;
+            lines.erase(lines.begin()); lines.push_back(make_line(width(), Cell{}, next_id_));
+            advance_order(ordered_);
         }
-        const auto limit = active_history_limit();
-        if (limit) {
-            history.push_back(std::move(lines.front()));
-            if (history.size() > limit) { history.pop_front(); ++discarded; }
-        } else ++discarded;
-        lines.erase(lines.begin()); lines.push_back(make_line(width(), Cell{}, next_id_));
-        advance_order(ordered_);
+        // LF preserves the column. Only the destination row can supply a base.
+        // An automatic wrap is completed by the caller writing its new cell.
+        if (!automatic) attach_before_cursor();
     }
     void put(uint32_t cp, const std::string& utf8, bool allow_isolated_mark = false) {
         int cells = scalar_width(cp);
@@ -1079,8 +1082,7 @@ public:
         // stay spent. Inserted rows are new lines and get fresh identities.
         for (int r = bottom; r >= row + insert; --r) lines[r] = std::move(lines[r - insert]);
         for (int r = row; r < row + insert; ++r) lines[r] = make_line(width(), Cell{}, next_id_);
-        wrap_pending = false;
-        invalidate_attachment();
+        move(row, 0);
         // New ids may precede surviving rows; readers must refresh cached ranks.
         advance_order(false);
     }
@@ -1091,8 +1093,7 @@ public:
         if (remove <= 0) { wrap_pending = false; return; }
         for (int r = row; r <= bottom - remove; ++r) lines[r] = std::move(lines[r + remove]);
         for (int r = bottom - remove + 1; r <= bottom; ++r) lines[r] = make_line(width(), Cell{}, next_id_);
-        wrap_pending = false;
-        invalidate_attachment();
+        move(row, 0);
         advance_order(ordered_ && bottom == height() - 1);
     }
     void insert_characters(int count) {
