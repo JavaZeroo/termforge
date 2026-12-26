@@ -5,9 +5,9 @@
 #include "../../experiments/conpty/resize_map.hpp"
 #include "../../experiments/shell/queues.hpp"
 #include <QByteArray>
+#include <QMetaObject>
 #include <QObject>
 #include <QString>
-#include <QTimer>
 #include <algorithm>
 #include <atomic>
 #include <functional>
@@ -39,7 +39,7 @@ private:
     OutputQueue output_;
     std::unique_ptr<tf_conpty::Session> session_;
     std::unique_ptr<InputQueue> input_;
-    QTimer timer_;
+    std::atomic<bool> drain_posted_{false};
     std::thread lifecycle_;
     std::atomic<bool> close_requested_{false};
     std::atomic<bool> cleanup_done_{false};
@@ -95,7 +95,7 @@ private:
     }
     // Only this worker calls resize/wait/cancel/close after startup. The latest
     // bounded request is taken without holding a lock over a native API call.
-    // During natural close the Qt timer keeps draining the queue, allowing the
+    // During natural close the Qt thread keeps draining the queue, allowing the
     // ConPTY reader to make progress while ClosePseudoConsole waits for EOF.
     void supervise(bool startup_succeeded) noexcept {
         bool child_exited = false;
@@ -188,6 +188,7 @@ private:
             completion_.cleanup_verified = true;
         }
         cleanup_done_.store(true, std::memory_order_release);
+        schedule_drain();
     }
     void apply_native_resize(const tf_conpty::NativeResizeMap& map, const ResizeRequest& request) {
         const auto& old = map.old_window;
@@ -233,7 +234,18 @@ private:
             send(reply);
         }
     }
-    void poll() {
+    // Coalesce output and EOF into a single pending event per session. Reset
+    // before taking bytes so a producer arriving during the drain wakes us
+    // again. The receiver owns the event and joins both workers before its
+    // QObject base is destroyed.
+    void schedule_drain() {
+        if (drain_posted_.exchange(true, std::memory_order_acq_rel)) return;
+        QMetaObject::invokeMethod(this, [this] {
+            drain_posted_.exchange(false, std::memory_order_acq_rel);
+            drain_output();
+        }, Qt::QueuedConnection);
+    }
+    void drain_output() {
         if (finished_) return;
         bool changed = false;
         const auto bytes = output_.take(32 * 1024);
@@ -269,7 +281,11 @@ private:
                 }
             }
         }
-        if (cleanup_done_.load(std::memory_order_acquire) && !output_.snapshot().queued_bytes) {
+        const bool done = cleanup_done_.load(std::memory_order_acquire);
+        if (output_.snapshot().queued_bytes) {
+            // Yield to input, paints and other sessions after each bounded slice.
+            schedule_drain();
+        } else if (done) {
             if (!parser_failed_) {
                 try {
                     if (native_queries_) native_queries_->finish([this](std::string_view output) { feed_output(output); });
@@ -288,7 +304,6 @@ private:
                 !parser_failed_ && completion_.error.empty();
             if (!cleanup_verified_) remember_error(QStringLiteral("Session cleanup could not be verified"));
             finished_ = true;
-            timer_.stop();
             if (lifecycle_.joinable()) lifecycle_.join();
             changed = true;
         }
@@ -296,15 +311,11 @@ private:
     }
 
 public:
-    explicit SessionModel(QObject* parent = nullptr) : QObject(parent) {
-        timer_.setInterval(10);
-        QObject::connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
-    }
+    explicit SessionModel(QObject* parent = nullptr) : QObject(parent) {}
     ~SessionModel() override {
         on_changed = {};
-        timer_.stop();
         close_requested_.store(true, std::memory_order_release);
-        // QApplication may already have stopped dispatching timers. Abandoning
+        // QApplication may already have stopped dispatching events. Abandoning
         // this view must still release queue backpressure before worker join.
         output_.stop();
         if (lifecycle_.joinable()) lifecycle_.join();
@@ -324,7 +335,10 @@ public:
             apply_native_maps_ = session_->supports_resize_map() && !native_map_token_;
             input_ = std::make_unique<InputQueue>(*session_);
             input_->set_trace_hook(input_trace);
-            session_->start(executable, arguments, [this](std::string_view bytes) { output_.push(bytes); },
+            session_->start(executable, arguments, [this](std::string_view bytes) {
+                                output_.push(bytes);
+                                schedule_drain();
+                            },
                             working_directory, {static_cast<short>(parser_.screen.width()),
                                                 static_cast<short>(parser_.screen.height())});
             input_->start();
@@ -342,7 +356,6 @@ public:
             output_.stop();
         }
         lifecycle_ = std::thread([this, succeeded] { supervise(succeeded); });
-        timer_.start();
         notify();
         return succeeded;
     }

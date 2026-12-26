@@ -35,6 +35,7 @@
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 
 #include <windows.h>
 #include <algorithm>
@@ -433,7 +434,10 @@ ProductStage run_product(const std::filesystem::path& executable, const std::fil
     QElapsedTimer lifecycle;
     lifecycle.start();
     while (!model.finished() && lifecycle.elapsed() < static_cast<qint64>(product_finish_timeout_ms)) {
-        QTest::qWait(5);
+        // Dispatch only posted session events. DSR, EOF and completion must
+        // progress even when the GUI does not run a periodic poll timer.
+        QCoreApplication::sendPostedEvents(&model, QEvent::MetaCall);
+        QThread::msleep(1);
         if (!model.error().isEmpty()) throw std::runtime_error(model.error().toStdString());
     }
     require(model.finished(), "product SessionModel did not finish within its bounded deadline");
