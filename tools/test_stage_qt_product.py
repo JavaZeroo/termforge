@@ -14,9 +14,11 @@ import zipfile
 
 if __package__:
     from . import stage_qt_product
+    from .qt_candidate_transfer import transfer
     from .prepare_qt_build import tree_identity
 else:
     import stage_qt_product
+    from qt_candidate_transfer import transfer
     from prepare_qt_build import tree_identity
 
 REAL_ROOT = Path(__file__).resolve().parents[1]
@@ -443,6 +445,42 @@ class StagingTests(unittest.TestCase):
         path.write_text("[missing](absent.md)", encoding="utf-8")
         git(self.fixture.root, "commit", "-qam", "broken reference fixture")
         self.assert_failure("capabilities_link:absent.md")
+
+    def test_candidate_transfer_requires_the_exact_commit_runtime_and_original_manifest(self):
+        result, out, _ = self.fixture.stage()
+        subset = out.parent / "subset"
+        restored = out.parent / "restored"
+        commit = result["source"]["commit"]
+        transfer(out, subset, commit)
+        self.assertTrue((subset / "termforge_qt_shell.exe").is_file())
+        self.assertTrue((subset / "conpty-backend/OpenConsole.exe").is_file())
+        self.assertEqual([p.name for p in subset.rglob("*.dll")], ["conpty.dll"])
+        self.assertFalse((subset / "LICENSE-MICROSOFT-VC-REDIST.docx").exists())
+        kwargs = dict(runtime=self.fixture.bin, manifest_sha256=result["manifest_sha256"])
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "transfer_source_identity"):
+            transfer(subset, restored, "0" * 40, **kwargs)
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "transfer_manifest_identity"):
+            transfer(subset, restored, commit, runtime=self.fixture.bin, manifest_sha256="0" * 64)
+        extra = subset / "Qt6Core.dll"
+        extra.write_bytes((out / extra.name).read_bytes())
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "transfer_file_set"):
+            transfer(subset, restored, commit, **kwargs)
+        extra.unlink()
+        dll = self.fixture.bin / "Qt6Core.dll"
+        original = dll.read_bytes()
+        dll.write_bytes(original + b"changed")
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "transfer_file_identity"):
+            transfer(subset, restored, commit, **kwargs)
+        dll.unlink()
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "transfer_runtime_missing"):
+            transfer(subset, restored, commit, **kwargs)
+        self.assertFalse(restored.exists())
+        dll.write_bytes(original)
+        verified = transfer(subset, restored, commit, **kwargs)
+        self.assertEqual(verified["staging"], result["staging"])
+        self.assertEqual(verified["manifest_sha256"], result["manifest_sha256"])
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "output_exists"):
+            transfer(subset, restored, commit, **kwargs)
 
     def test_verify_detects_content_change(self):
         _, out, _ = self.fixture.stage()

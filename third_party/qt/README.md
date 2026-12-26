@@ -61,6 +61,23 @@ CI 的 `windows-2025` 已实际解析到 `windows-2025-vs2026`，该映像没有
 - **许可文本**：22 个被引用许可 id 的规范文本从同一源码归档 `LICENSES/<id>.txt` 提取并随仓库提交（[LICENSES/](LICENSES/)）；组件原始的许可/版权文件身份记录在清单中而不重复提交。Qt 模块采用动态链接 LGPL-3.0-only 选项，其余备选许可文本不随包分发。
 - **状态**：`materials_prepared_user_review_pending`。对应源码交付、重链接/替换条件、法律与干净机器验证仍未完成；清单与 notice 是事实索引，不是再分发结论。
 
+## 将同一次构建转到 Windows 11 验证
+
+手动运行 `qt-cpp.yml` 并勾选 `windows_verification` 时，CI 会从已核对的 staging 中取出项目文件、固定 ConPTY 文件对及许可材料，用构建目录中已部署的 Qt 和 CRT 试还原一次。单独的 `qt-cpp-windows-verification` 保留一天，内含不完整的 `local/windows-verification` 和分开存放的测试程序。它不含 Qt DLL、CRT、SDK 或完整可执行产品。日常推送不生成这份材料。
+
+在测试机上，从同一运行的 `qt-cpp-product-staging` 取得 `qt-product-staging.json`。核实其提交与 GitHub Actions 显示的完整提交相同。准备一份本地运行目录，目录内 Qt、插件子目录、CRT 及许可文件的相对位置应与 `windeployqt` 和本项目 CRT 部署结果一致。可用已验证的旧运行目录提供相同字节，但入口程序和 ConPTY 始终取自本次构建。
+
+```powershell
+$s = Get-Content local/qt-product-staging.json -Raw | ConvertFrom-Json
+python -m tools.qt_candidate_transfer restore --source local/windows-verification `
+  --runtime local/verified-runtime --commit $s.source.commit `
+  --manifest-sha256 $s.manifest_sha256 --out local/verified-product
+if ($LASTEXITCODE -ne 0) { throw '还原失败' }
+python -m tools.smoke_qt_archive local/verified-product
+```
+
+还原只写新目录。缺件或多件、开发覆盖、提交或清单不符、文件身份不符均会中止。核对还原后的 `staging` 与原运行摘要相同，再单独记录测试机、OS、显示、启动以及交互结果。测试程序的 `runtime-manifest.json` 来自同一运行的 `qt-cpp-runtime-manifests`，不得放进产品目录。
+
 ## 许可与分发边界
 
 Qt 模块保留自己的许可，不由项目 MIT 许可覆盖。[Qt 6.10 许可说明](https://doc.qt.io/qt-6.10/licensing.html)与 SDK SBOM／头文件显示，当前 Core、Gui、Widgets、Test 的模块许可选项包含 LGPL-3.0-only，以及相应 GPL／商业许可选项；manifest 保留精确 SPDX 表达式及实际 SBOM 身份。当前应用计划采用**动态链接的 LGPLv3 路径**，这不是对完整产品分发条件已经满足的声明。仓库随附从固定 qtbase 6.10.3 源码归档 `LICENSES/LGPL-3.0-only.txt` 提取的许可原文（[LICENSES/LGPL-3.0-only.txt](LICENSES/LGPL-3.0-only.txt)），staging 会把该文本连同其归档成员身份与 SHA-256 一起带入产品目录。

@@ -9,6 +9,10 @@ on:
         description: Check ten independent Vim edits with a live 80x24 to 60x12 resize
         type: boolean
         default: false
+      windows_verification:
+        description: Keep the project and fixed ConPTY binaries for one day for isolated Windows 11 verification
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -167,6 +171,46 @@ jobs:
           python tools/msvc_runtime.py manifest --directory build/qt-cpp/qt-more-bin/Release --executable qt_more_test.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/msvc_runtime.py manifest --directory build/qt-cpp/qt-paste-bin/Release --executable qt_paste_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/msvc_runtime.py manifest --directory build/qt-cpp/qt-native-tabs-bin/Release --executable qt_native_ime_tabs_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/msvc_runtime.py manifest --directory build/qt-cpp/qt-mouse-bin/Release --executable qt_mouse_reporting_test.exe
+      - name: Reconstruct and verify the original staged bytes without transmitting the Qt or CRT runtimes
+        if: inputs.windows_verification
+        run: |
+          $summary = Get-Content local/qt-product-staging.json -Raw | ConvertFrom-Json
+          python -m tools.qt_candidate_transfer subset --commit $env:GITHUB_SHA `
+            --source local/qt-product-staging --out local/windows-verification
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m tools.qt_candidate_transfer restore --commit $env:GITHUB_SHA `
+            --source local/windows-verification --runtime build/qt-cpp/qt-bin/Release `
+            --manifest-sha256 $summary.manifest_sha256 --out local/windows-restored
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve only the verification subset and independent project probes
+        if: inputs.windows_verification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qt-cpp-windows-verification
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            local/windows-verification
+            build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
+            build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
+            build/qt-cpp/qt-native-tabs-bin/Release/shell_eight_session_client.exe
+            build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe
+            build/qt-cpp/qt-more-bin/Release/qt_more_test.exe
+            build/qt-cpp/qt-mouse-bin/Release/qt_mouse_reporting_test.exe
+            build/qt-cpp/qt-resize-bin/Release/qt_cpp_resize_smoke.exe
+            build/qt-cpp/qt-history-bin/Release/qt_history_navigation_test.exe
+            build/qt-cpp/qt-selection-bin/Release/qt_selection_migration_test.exe
+            build/qt-cpp/qt-find-bin/Release/qt_find_test.exe
+            build/qt-cpp/qt-clipboard-bin/Release/qt_clipboard_system_test.exe
+            build/qt-cpp/qt-paste-bin/Release/qt_paste_test.exe
+            build/qt-cpp/qt-unicode-bin/Release/qt_unicode_input_test.exe
+            build/qt-cpp/qt-unicode-bin/Release/shell_input_client.exe
+            build/qt-cpp/qt-unicode-render-bin/Release/qt_unicode_render_test.exe
+            build/qt-cpp/qt-unicode-render-bin/Release/shell_unicode_echo_client.exe
       - name: Preserve runtime file identities without binaries
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -190,6 +234,11 @@ jobs:
             build/qt-cpp/qt-vim-bin/Release/runtime-manifest.json
             build/qt-cpp/qt-more-bin/Release/runtime-manifest.json
             build/qt-cpp/qt-paste-bin/Release/runtime-manifest.json
+            build/qt-cpp/qt-mouse-bin/Release/runtime-manifest.json
+            build/qt-cpp/qt-native-tabs-bin/Release/runtime-manifest.json
+            build/qt-cpp/qt-find-bin/Release/runtime-manifest.json
+            build/qt-cpp/qt-scrollbar-size-bin/Release/runtime-manifest.json
+            build/qt-cpp/qt-autoscroll-bin/Release/runtime-manifest.json
       - name: Run Qt offscreen smoke in its owned Job
         run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_cpp_(shell|resize)|qt_win32_resize_compat|qt_native_resize_map|qt_bcd_local_reference|qt_unicode_input|qt_control_letters|qt_modified_keys|qt_alt_(alphanumeric|oem)|qt_unicode_render|qt_eight_session|qt_terminal_modes(_retained|_resize_repro)?|qt_hidden_retention|qt_history_navigation|qt_selection_migration|qt_find|qt_scrollbar_size|qt_autoscroll|qt_query_reply|qt_device_status|qt_primary_device_attributes|qt_secondary_device_attributes|qt_unicode_cells|qt_unicode_long_marks|qt_unicode_emoji|qt_text_presentation|qt_variation_selectors|qt_emoji_sequences|qt_unicode_range_sweep|qt_word_clicks|qt_wide_character_edits|qt_retained_emoji|qt_retained_marks|qt_default_colors|qt_focus_queries|qt_mouse_reporting|qt_paste|qt_more|qt_vim_fixed_grid|qt_vim_capability_probe)$' --no-tests=error --verbose
       - name: Compare real Windows foreground changes and fixed ConPTY input
@@ -318,5 +367,5 @@ jobs:
           print("Failed Vim live resizes", failed)
           sys.exit(bool(failed))
       # Keep this configuration independent from the default/system-backend and
-      # Alacritty reference jobs. SDKs, runtime folders and raw logs are not
-      # publication artifacts; this job does not produce a release package.
+      # Alacritty reference jobs. The opt-in Windows test subset is incomplete
+      # by design. No SDK, complete runtime folder or release package is published.
