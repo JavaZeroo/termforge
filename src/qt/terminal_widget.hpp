@@ -68,6 +68,7 @@ struct WheelSettingForTest {
 
 class TerminalWidget final : public QWidget {
     SessionModel& model_;
+    CellTextPainter::Observer paint_observer_;
     tf_shell::KeyboardEncoder keyboard_;
     // Every widget owns its page and selection; row identities are never shared
     // with another session. Hits resolve the last painted page, not a newer row.
@@ -1124,6 +1125,7 @@ class TerminalWidget final : public QWidget {
             }
         }
         const auto base_font = font();
+        CellTextPainter cell_painter(painter, paint_observer_);
         for (size_t row = 0; row < visible_rows; ++row) {
             const auto& line = page.lines[painted_row_offset_ + row];
             for (size_t column = 0; column < columns; ++column) {
@@ -1140,7 +1142,7 @@ class TerminalWidget final : public QWidget {
                 const QRectF area(margin + static_cast<int>(column) * cell_width_, margin + static_cast<int>(row) * cell_height_,
                                   cell_width_ * cell.width, cell_height_);
                 painter.save(); painter.setClipRect(area);
-                paint_cell_text(painter, area, cell.text, cell.grapheme_fragment);
+                cell_painter.paint(row, column, area, cell.text, cell.grapheme_fragment);
                 if (cell.style.strikethrough)
                     painter.fillRect(QRectF(area.left(), area.center().y() - 0.5, area.width(), 1.0),
                                      ink);
@@ -1184,6 +1186,9 @@ class TerminalWidget final : public QWidget {
                          Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, status);
     }
 public:
+    void set_cell_paint_observer_for_test(CellTextPainter::Observer observer) {
+        paint_observer_ = std::move(observer);
+    }
     // Call only after a close is accepted, before its tab is hidden or focus moves.
     void cancel_composition_for_close() {
         if (input_method_closing_) return;

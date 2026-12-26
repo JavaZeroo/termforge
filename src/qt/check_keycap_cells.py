@@ -13,7 +13,7 @@ def normalized_rows(rows):
     # The diagnostic font names are a set. Qt can enumerate independent glyph
     # runs in a different order across processes with identical native pixels.
     for row in rows:
-        for cell in row["parallel_layout"]:
+        for cell in row["paint_layout"]:
             cell["families"].sort()
     return rows
 
@@ -30,6 +30,10 @@ def verify(frames, background="#1c1c1c", foreground="#f8f8f2"):
             row, plain = rows[i], frames["plain"][i]
             if row["row"] != i + 3 or row["selected_hex"] != (base + suffix).encode().hex():
                 raise ValueError(f"{name} {base}: drag-copy changed the input")
+            layout = row["paint_layout"]
+            if (len(layout) != 1 or layout[0]["shaped_hex"] != base.encode().hex()
+                    or layout != plain["paint_layout"] or not layout[0]["indexes"] or 0 in layout[0]["indexes"]):
+                raise ValueError(f"{name} {base}: painted key did not use its unmodified base glyph")
             if row["delimiters"] != plain["delimiters"] or row["client_ink"][0] <= 0:
                 raise ValueError(f"{name} {base}: key face is blank or adjacent text changed")
             same_as_plain = row["rgb_sha256"] == plain["rgb_sha256"]

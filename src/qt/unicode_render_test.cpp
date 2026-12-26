@@ -3,9 +3,9 @@
 // One real child process receives the sample bytes from the Qt key-event path,
 // writes them to a receive file (the independent byte oracle) and echoes those
 // same bytes to the console output. The terminal parses that output and the widget
-// paints it; an offscreen capture then measures actual ink and glyph runs for the
-// same font. This is a local offscreen check only: it is not physical presentation,
-// not an OS IME, and it does not approve a new grapheme/width policy.
+// paints it. The observer reads the actual layout for each painted cell. An
+// independent offscreen image checks ink. Neither exercises physical displays
+// or an OS IME.
 #include "terminal_widget.hpp"
 #include "font_observation.hpp"
 #include <QApplication>
@@ -28,7 +28,6 @@
 #include <string>
 #include <vector>
 
-using termforge::qt::test::observe_glyphs;
 using termforge::qt::SessionModel;
 using termforge::qt::TerminalWidget;
 
@@ -225,6 +224,49 @@ QJsonArray observed_cells(const termforge::Screen& screen, size_t row) {
     }
     return cells;
 }
+// Exercise both the first and cached uses of an ASCII layout. Fractional
+// device ratios here only check raster arithmetic, not physical monitor DPI.
+int check_layout_pixels(const QFont& font, int width, int height) {
+    struct Face { const char* text; int columns; };
+    constexpr Face faces[]{
+        {"M", 1}, {" ", 1}, {"字", 2}, {"e\xcc\x81", 1}, {"🙂", 2},
+        {"A\xef\xb8\x8f", 1}, {"葛\xf3\xa0\x84\x80", 2}, {"M", 1},
+    };
+    const termforge::qt::CellTextPainter::Observer no_observer;
+    int checks = 0;
+    for (const qreal dpr : {1.0, 1.25, 1.5, 2.0}) {
+        const auto render = [&](bool using_layout) {
+            QImage target(qCeil(16 * width * dpr), qCeil((height + 4) * dpr), QImage::Format_RGB32);
+            target.setDevicePixelRatio(dpr);
+            target.fill(QColor(28, 28, 28));
+            QPainter painter(&target);
+            painter.setFont(font);
+            termforge::qt::CellTextPainter cells(painter, no_observer);
+            int column = 1;
+            for (const auto& face : faces) {
+                painter.save();
+                painter.setPen(column % 2 ? QColor(248, 248, 242) : QColor(222, 64, 64));
+                const QRectF area(column * width, 1, face.columns * width, height);
+                painter.setClipRect(area);
+                if (using_layout) {
+                    cells.paint(0, column, area, face.text, false);
+                } else {
+                    painter.drawText(area, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine,
+                                     QString::fromUtf8(face.text));
+                }
+                painter.restore();
+                column += face.columns;
+            }
+            painter.end();
+            return target;
+        };
+        require(render(true) == render(false),
+                "explicit glyph layout changed the reference raster at DPR " + std::to_string(dpr));
+        ++checks;
+    }
+    return checks;
+}
+
 QJsonObject presentation_case(const QString& receiver, const QString& directory) {
     const QString receiver_path = directory + QStringLiteral("/unicode-received.bin");
     const QString echo_path = directory + QStringLiteral("/unicode-echo.bin");
@@ -267,7 +309,10 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
             "echoed lines did not reach the terminal");
 
     // Offscreen capture of the owned display chain.
+    termforge::qt::test::PaintObservations frame;
+    terminal.set_cell_paint_observer_for_test(termforge::qt::test::record_painted_cells(frame));
     const QImage image = terminal.grab().toImage();
+    terminal.set_cell_paint_observer_for_test({});
     require(!image.isNull() && image.width() > 0 && image.height() > 0, "offscreen capture is empty");
     require(terminal.painted_page().has_value(), "widget published no painted page");
     const auto& page = *terminal.painted_page();
@@ -326,7 +371,8 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
             const int cell_x_begin = margin + static_cast<int>(column) * cell_width;
             const int cell_x_end = cell_x_begin + span_px;
             const InkBox ink = measure_ink(image, cell_x_begin, cell_x_end, band_top, band_top + cell_height, background);
-            const auto glyphs = observe_glyphs(glyph_text, terminal.font());
+            const auto& glyphs = frame.at({display_row, column});
+            require(glyphs.source == cell.text, std::string(sample.id) + ": glyph source differs from cell");
             const bool missing = glyphs.missing > 0;
             const bool bundled_face = std::find(glyphs.families.begin(), glyphs.families.end(),
                                                 terminal.font().family()) != glyphs.families.end();
@@ -359,6 +405,7 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
             for (const auto& family : glyphs.families) families.append(family);
             QJsonObject cell_json{{"column", static_cast<int>(column)},
                                   {"text_hex", QString::fromStdString(hex(cell.text))},
+                                  {"shaped_hex", QString::fromLatin1(glyphs.shaped_text.toUtf8().toHex())},
                                   {"width", cell.width},
                                   {"marks", static_cast<int>(cell.marks)},
                                   {"families", families},
@@ -401,6 +448,8 @@ QJsonObject presentation_case(const QString& receiver, const QString& directory)
         {"case", "samples-through-qt-presentation"},
         {"backend", model.configuration_identity()},
         {"font_family", terminal.font().family()},
+        {"layout_raster_comparisons", check_layout_pixels(terminal.font(), cell_width, cell_height)},
+        {"glyph_source", "painted_text_layout"},
         {"bundled_font_sha256", QString::fromStdString(sha256_hex(bundled_font))},
         {"host_fallback_verified", host_fallback_verified},
         {"font_database_families", QFontDatabase::families().size()},

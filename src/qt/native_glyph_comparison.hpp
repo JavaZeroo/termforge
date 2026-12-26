@@ -38,8 +38,11 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
     terminal.show();
     require(QTest::qWaitForWindowExposed(&terminal, 3000), "terminal was not exposed");
     terminal.refresh_session();
+    termforge::qt::test::PaintObservations frame;
+    terminal.set_cell_paint_observer_for_test(termforge::qt::test::record_painted_cells(frame));
     terminal.repaint();
     QGuiApplication::sync();
+    terminal.set_cell_paint_observer_for_test({});
     const HWND window = reinterpret_cast<HWND>(terminal.winId());
     DWORD owner = 0;
     require(GetWindowThreadProcessId(window, &owner) && owner == GetCurrentProcessId() &&
@@ -118,11 +121,14 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
                 matches &= (ink > 0) == (counts.at(column - 5).toInt(-1) > 0);
                 const auto& cell = line[column];
                 if (cell.width) {
-                    const auto text = QString::fromUtf8(cell.text.data(), static_cast<qsizetype>(cell.text.size()));
-                    const auto glyphs = termforge::qt::test::observe_glyphs(text, terminal.font());
-                    QJsonArray families;
+                    const auto& glyphs = frame.at({static_cast<size_t>(row), static_cast<size_t>(column)});
+                    require(glyphs.source == cell.text, "native paint trace differs from the displayed cell");
+                    QJsonArray families, indexes;
                     for (const auto& family : glyphs.families) families.append(family);
+                    for (const auto index : glyphs.indexes) indexes.append(static_cast<qint64>(index));
                     shaped.append(QJsonObject{{"cell", column}, {"families", families}, {"missing", glyphs.missing},
+                                              {"shaped_hex", QString::fromLatin1(glyphs.shaped_text.toUtf8().toHex())},
+                                              {"indexes", indexes},
                                               {"glyphs", glyphs.glyphs}});
                     if (counts.at(column - 5).toInt() > 0)
                         glyphs_available &= glyphs.missing == 0 && glyphs.glyphs > 0;
@@ -149,7 +155,7 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
         require(copied.status == termforge::SelectionCopyStatus::ok &&
                 copied.text == source.sliced(5, source.size() - 7).toStdString(),
                 "the displayed selection changed the source bytes");
-        const QJsonObject observation{{"row", row + 1}, {"client_ink", measured}, {"parallel_layout", shaped},
+        const QJsonObject observation{{"row", row + 1}, {"client_ink", measured}, {"paint_layout", shaped},
             {"delimiters", delimiters}, {"selected_hex", QString::fromStdString(hex(copied.text))},
             {"background", QColor::fromRgb(paper).name()}, {"strongest_ink", QColor::fromRgb(strongest).name()},
             {"interior_sha256", QString::fromLatin1(QCryptographicHash::hash(interior, QCryptographicHash::Sha256).toHex())},
@@ -167,6 +173,6 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
         require(fingerprints.at(a) != fingerprints.at(b), "two distinct reference glyphs have identical pixels");
     }
     require(matches, "native terminal differs from original blank / ink cells or delimiters");
-    require(glyphs_available, "same-configuration text layout reports missing visible glyphs");
+    require(glyphs_available, "painted layout reports missing visible glyphs");
     return observations;
 }
