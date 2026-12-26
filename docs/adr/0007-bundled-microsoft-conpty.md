@@ -31,6 +31,12 @@ WindTerm 2.7.0 官方说明为避免 vi 的非法字符而改用 WinPTY，[已�
 
 正式固定源码构建要求匹配的接口、DLL 与宿主；缺失或身份不符时明确失败。上游的焦点订阅和原生 Win32 焦点事件仍按其各自语义工作。直接从 ConPTY 回写子进程会打乱混合查询顺序，而从宿主订阅序列推算应用状态在复位后会取错值。[同输入反例](https://github.com/JavaZeroo/termforge/actions/runs/46835283312/job/143302076614) · [有序接口原型与五组对照](https://github.com/JavaZeroo/termforge/actions/runs/46840456304/job/143319439669) · [正式验收 #28](https://github.com/JavaZeroo/termforge/issues/28)
 
+## #28 应用 DA1 与启动握手（2026-12-26）
+
+针对[有序事件方案和公有属性列表](../research/r28-da1-startup-handshake.md)，用户在本次 R2 会话答复「目标是这样的，有限以windterm为准，除非windterm有bug，那可以倾向于修复。」据此采用固定原版的应用 DA1 字节。该列表用于兼容，不能据此声称每个扩展都可用。固定原版在两个会话中分别对无参数、零参数、重复、DECID 和混合查询给出了相同的回复。[逐条往返记录](../../research/ui/fixtures/2026-12-26-primary-device-attributes.json)
+
+正式入口要求 `ConptyCreatePseudoConsoleWithOrderedQueries`。保持启动探测静默，只有应用发起的查询才伴随本会话的有序记录。Qt 在记录位置将回复放进已有输入队列。原生输入端不截获这条应用回复。上游普通创建入口和继承光标所需的握手仍保留。严格离线回放的 VT102 响应是另一项合同。非零及多参数请求的原版光标移动另记，不把未实现的行为计为一致。
+
 ## 已知差异
 
 按 #41 的裁决，以下差异**书面接受**，作为 R2 的声明边界而非待修缺陷。

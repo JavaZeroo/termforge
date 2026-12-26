@@ -26,14 +26,16 @@ inline size_t native_metadata_overlap(std::string_view bytes, std::string_view p
     return tail == prefix.substr(0, tail.size()) ? tail.size() : 0;
 }
 
-struct NativeFocusState { bool enabled; };
+// Only application dispatch produces these records. ConPTY's startup
+// request uses the same public bytes as DA1 but carries no record.
+enum class NativeQuery { focus_enabled, focus_disabled, primary_attributes };
 
-class NativeFocusReports {
+class NativeQueryReports {
     std::string prefix_;
     std::string pending_;
 public:
-    explicit NativeFocusReports(const std::array<uint8_t, 16>& token)
-        : prefix_(native_metadata_prefix("\x1b]633;TermForgeFocusState;1;", token)) {}
+    explicit NativeQueryReports(const std::array<uint8_t, 16>& token)
+        : prefix_(native_metadata_prefix("\x1b]633;TermForgeQuery;1;", token)) {}
 
     template<class Output, class Report>
     void feed(std::string_view bytes, Output&& output, Report&& report) {
@@ -60,16 +62,21 @@ public:
                 return;
             }
             bytes.remove_prefix(prefix_.size());
-            if ((bytes[0] != '1' && bytes[0] != '2') || bytes.substr(1, 2) != "\x1b\\")
-                throw std::runtime_error("Invalid fixed ConPTY focus state record");
-            report(NativeFocusState{bytes[0] == '1'});
+            if (bytes.substr(1, 2) != "\x1b\\")
+                throw std::runtime_error("Invalid fixed ConPTY query terminator");
+            switch (bytes[0]) {
+            case '1': report(NativeQuery::focus_enabled); break;
+            case '2': report(NativeQuery::focus_disabled); break;
+            case 'A': report(NativeQuery::primary_attributes); break;
+            default: throw std::runtime_error("Unknown fixed ConPTY query record");
+            }
             bytes.remove_prefix(3);
         }
     }
 
     template<class Output> void finish(Output&& output) {
         if (pending_.size() >= prefix_.size())
-            throw std::runtime_error("ConPTY output ended inside an authenticated focus state record");
+            throw std::runtime_error("ConPTY output ended inside an authenticated query record");
         if (!pending_.empty()) output(pending_);
         pending_.clear();
     }

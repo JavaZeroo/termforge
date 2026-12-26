@@ -79,7 +79,7 @@ private:
     unsigned long long transport_consumed_ = 0;
     std::optional<std::array<uint8_t, 16>> native_map_token_;
     std::optional<tf_conpty::NativeResizeMapObservation> native_map_;
-    std::optional<tf_conpty::NativeFocusReports> native_focus_;
+    std::optional<tf_conpty::NativeQueryReports> native_queries_;
     std::optional<unsigned long long> native_reader_revision_;
     bool apply_native_maps_ = false;
 
@@ -246,10 +246,20 @@ private:
             }
             if (!parser_failed_) {
                 try {
-                    native_focus_->feed(bytes, [this](std::string_view data) { feed_output(data); },
-                        [this](tf_conpty::NativeFocusState state) {
+                    native_queries_->feed(bytes, [this](std::string_view data) { feed_output(data); },
+                        [this](tf_conpty::NativeQuery query) {
+                            // Flush earlier DSR/DA2 replies before this event, even when
+                            // all requests arrived in a single read from the pipe.
                             send_parser_replies();
-                            if (running()) send(std::string(state.enabled ? "\x1b[?1004;1$y" : "\x1b[?1004;2$y"));
+                            if (!running()) return;
+                            switch (query) {
+                            case tf_conpty::NativeQuery::focus_enabled: send(std::string("\x1b[?1004;1$y")); break;
+                            case tf_conpty::NativeQuery::focus_disabled: send(std::string("\x1b[?1004;2$y")); break;
+                            case tf_conpty::NativeQuery::primary_attributes:
+                                // WindTerm's compatibility response, not a feature inventory.
+                                send(std::string("\x1b[?65;1;2;6;9;15;16;18;21;22;28;29c"));
+                                break;
+                            }
                         });
                     send_parser_replies();
                 } catch (const std::exception& error) {
@@ -262,7 +272,7 @@ private:
         if (cleanup_done_.load(std::memory_order_acquire) && !output_.snapshot().queued_bytes) {
             if (!parser_failed_) {
                 try {
-                    if (native_focus_) native_focus_->finish([this](std::string_view output) { feed_output(output); });
+                    if (native_queries_) native_queries_->finish([this](std::string_view output) { feed_output(output); });
                     if (native_map_) native_map_->finish([this](std::string_view output) { parser_.feed(output); });
                     parser_.finish();
                 }
@@ -310,7 +320,7 @@ public:
         try {
             const auto token = create_metadata_token();
             session_ = std::make_unique<tf_conpty::Session>(tf_conpty::Backend::for_qt_product(token));
-            native_focus_.emplace(token);
+            native_queries_.emplace(token);
             apply_native_maps_ = session_->supports_resize_map() && !native_map_token_;
             input_ = std::make_unique<InputQueue>(*session_);
             input_->set_trace_hook(input_trace);

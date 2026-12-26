@@ -148,29 +148,30 @@ int compare_focus(const std::filesystem::path& exe, const std::filesystem::path&
                  "\"win32_events\":[false,true],\"initial_console_mode\":" << mode << ",\"cleanup_verified\":true}\n";
     return 0;
 }
-void check_focus_record_boundaries() {
+void check_query_record_boundaries() {
     std::array<uint8_t,16> identity{};
     identity.fill(0xa5);
-    const std::string prefix = "\x1b]633;TermForgeFocusState;1;a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5;";
-    const std::string foreign = "\x1b]633;TermForgeFocusState;1;00000000000000000000000000000000;2\x1b\\";
+    const std::string prefix = "\x1b]633;TermForgeQuery;1;a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5;";
+    const std::string foreign = "\x1b]633;TermForgeQuery;1;00000000000000000000000000000000;2\x1b\\";
     const std::string tail = "text\x1b]633;TermForge";
-    const std::string bytes = "a" + prefix + "1\x1b\\b" + foreign + prefix + "2\x1b\\" + tail;
+    const std::string bytes = "a" + prefix + "1\x1b\\b" + foreign + prefix + "A\x1b\\" + prefix + "2\x1b\\" + tail;
     for (size_t chunk_size = 1; chunk_size <= bytes.size(); ++chunk_size) {
-        tf_conpty::NativeFocusReports decoder(identity);
+        tf_conpty::NativeQueryReports decoder(identity);
         std::string observed;
         const auto append = [&](std::string_view data) { observed.append(data); };
         for (size_t i = 0; i < bytes.size(); i += chunk_size) {
-            decoder.feed(std::string_view(bytes).substr(i,chunk_size), append, [&](tf_conpty::NativeFocusState state) {
-                observed.push_back(state.enabled ? 'I' : 'O');
+            decoder.feed(std::string_view(bytes).substr(i,chunk_size), append, [&](tf_conpty::NativeQuery state) {
+                observed.push_back(state == tf_conpty::NativeQuery::primary_attributes ? 'A' :
+                                   state == tf_conpty::NativeQuery::focus_enabled ? 'I' : 'O');
             });
         }
         decoder.finish(append);
-        require(observed == "aIb" + foreign + "O" + tail, "ConPTY focus record ordering depends on pipe boundaries");
+        require(observed == "aIb" + foreign + "AO" + tail, "ConPTY query record ordering depends on pipe boundaries");
     }
     const auto drop_data = [](std::string_view) {};
-    const auto drop_state = [](tf_conpty::NativeFocusState) {};
-    for (const auto suffix : {"1\x1b", "3\x1b\\"}) {
-        tf_conpty::NativeFocusReports decoder(identity);
+    const auto drop_state = [](tf_conpty::NativeQuery) {};
+    for (const auto suffix : {"1\x1b", "3\x1b\\", "A", "A\x1b", "A\x1b!"}) {
+        tf_conpty::NativeQueryReports decoder(identity);
         bool rejected = false;
         try {
             decoder.feed(prefix + suffix, drop_data, drop_state);
@@ -178,13 +179,31 @@ void check_focus_record_boundaries() {
         } catch (const std::runtime_error&) {
             rejected = true;
         }
-        require(rejected, "invalid or truncated authenticated focus state record was accepted");
+        require(rejected, "invalid or truncated authenticated query record was accepted");
     }
+}
+
+std::string run_ordered_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
+                                const std::string& writes, const std::string& expected_rows,
+                                const std::string& expected_transport) {
+    write_binary(directory / "sources.hex", writes);
+    SessionModel model;
+    model.enable_transport_capture();
+    require(model.resize(91,25) && model.start(exe.wstring(), L"--query-writes-child", directory.wstring(),
+            termforge::qt::tui_test::observe_input), "ordered query child did not start");
+    QElapsedTimer timer;
+    timer.start();
+    while (!model.finished() && timer.elapsed() < static_cast<qint64>(product_finish_timeout_ms)) QTest::qWait(5);
+    require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() && model.cleanup_verified() &&
+            model.active_processes_after() == 0 && model.error().isEmpty(), "ordered query child lifecycle failed");
+    require(read_binary(directory / "replies.hex") == expected_rows &&
+            termforge::qt::tui_test::input_bytes() == expected_transport, "ordered reply order or child input differs");
+    return model.transport_capture();
 }
 
 int compare_focus_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
                           const std::filesystem::path& reference) {
-    check_focus_record_boundaries();
+    check_query_record_boundaries();
     const auto fixture = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
     const auto query = fixture.value("mode_query").toObject();
     const auto stages = query.value("stages").toArray();
@@ -209,23 +228,11 @@ int compare_focus_queries(const std::filesystem::path& exe, const std::filesyste
     expect("\x1b[?1004;1$y\x1b[8;12R");
     // This child has no access to the private signal pipe. An OSC with the
     // correct structure and a different identity remains ordinary application output.
-    writes += hex("\x1b]633;TermForgeFocusState;1;00000000000000000000000000000000;2\x1b\\"
+    writes += hex("\x1b]633;TermForgeQuery;1;00000000000000000000000000000000;2\x1b\\"
                   "\x1b[9;13H\x1b[6n") + "\n";
     expect("\x1b[9;13R");
-    write_binary(directory / "sources.hex", writes);
-    SessionModel model;
-    model.enable_transport_capture();
-    require(model.resize(91,25) && model.start(exe.wstring(), L"--query-writes-child", directory.wstring(),
-            termforge::qt::tui_test::observe_input), "focus query child did not start");
-    QElapsedTimer timer;
-    timer.start();
-    while (!model.finished() && timer.elapsed() < static_cast<qint64>(product_finish_timeout_ms)) QTest::qWait(5);
-    require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() && model.cleanup_verified() &&
-            model.active_processes_after() == 0 && model.error().isEmpty(), "focus query child lifecycle failed");
-    require(read_binary(directory / "replies.hex") == expected_rows &&
-            termforge::qt::tui_test::input_bytes() == expected_transport, "focus reply order or child input differs");
-    const std::string request_then_event = "\x1b[?1004$p\x1b]633;TermForgeFocusState;1;";
-    const auto& output = model.transport_capture();
+    const auto output = run_ordered_queries(exe, directory, writes, expected_rows, expected_transport);
+    const std::string request_then_event = "\x1b[?1004$p\x1b]633;TermForgeQuery;1;";
     size_t matches = 0, position = 0;
     while ((position = output.find(request_then_event, position)) != std::string::npos) {
         ++matches;
@@ -235,5 +242,58 @@ int compare_focus_queries(const std::filesystem::path& exe, const std::filesyste
     std::cout << "{\"scenario\":\"ordered-focus-queries\",\"reference_stages\":5,\"native_records\":" << matches
               << ",\"split_write\":true,\"foreign_record_ignored\":true,\"child_input_hex\":\"" << hex(expected_transport)
               << "\",\"cleanup_verified\":true}\n";
+    return 0;
+}
+
+int compare_primary_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
+                            const std::filesystem::path& reference) {
+    const auto fixture = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
+    const auto stages = fixture.value("stages").toArray();
+    require(fixture.value("sessions").toInt() == 2 && stages.size() == 8, "incomplete WindTerm DA1 sample");
+    std::string writes, expected_rows, expected_transport;
+    const auto expect = [&](std::string_view received) {
+        expected_rows += hex(received) + "\n";
+        expected_transport += received;
+    };
+    for (const auto item : stages) {
+        const auto stage = item.toObject();
+        const auto sent = stage.value("sent_hex").toString().toLatin1();
+        const auto received = stage.value("received_hex").toString().toLatin1();
+        const auto response = QByteArray::fromHex(received);
+        require(QByteArray::fromHex(sent).toHex() == sent && QByteArray::fromHex(sent).endsWith("\x1b[6n") &&
+                response.toHex() == received && response.endsWith('R'), "invalid DA1 sample bytes");
+        writes += sent.toStdString() + "\n";
+        // WindTerm advances its cursor on these unsupported requests. Only
+        // absence of a DA1 response is shared; our recovery parser ignores them.
+        const auto name = stage.value("name").toString();
+        if (name == "nonzero" || name == "extra") {
+            require(!response.contains("\x1b[?"), "unexpected attributes for an unsupported query");
+            expect(QByteArray::fromHex(stage.value("control_hex").toString().toLatin1()).toStdString());
+        } else {
+            expect(response.toStdString());
+        }
+    }
+    writes += hex("\x1b[11;15H\x1b[0") + "\n" + hex("c\x1b[6n") + "\n";
+    expect("\x1b[?65;1;2;6;9;15;16;18;21;22;28;29c\x1b[11;15R");
+    writes += hex("\x1b]633;TermForgeQuery;1;00000000000000000000000000000000;A\x1b\\"
+                  "\x1b[12;16H\x1b[6n") + "\n";
+    expect("\x1b[12;16R");
+    const auto output = run_ordered_queries(exe, directory, writes, expected_rows, expected_transport);
+    require(output.find("\x1b[c\x1b[?1004h\x1b[?9001h") != std::string::npos, "startup handshake changed");
+    const std::string prefix = "\x1b]633;TermForgeQuery;1;";
+    size_t matches = 0;
+    for (const std::string request : {"\x1b[c", "\x1b[0c", "\x1bZ"}) {
+        const auto adjacent = request + prefix;
+        size_t pos = 0;
+        while ((pos = output.find(adjacent, pos)) != std::string::npos) {
+            pos += adjacent.size();
+            require(output.compare(pos + 32, 4, ";A\x1b\\") == 0, "DA1 missing its application record");
+            ++matches;
+        }
+    }
+    require(matches == 9, "application DA1 record count differs");
+    std::cout << "{\"scenario\":\"ordered-primary-queries\",\"reference_stages\":6,\"native_records\":" << matches
+              << ",\"unsupported_controls\":2,\"split_write\":true,\"foreign_record_ignored\":true,"
+                 "\"child_input_hex\":\"" << hex(expected_transport) << "\",\"cleanup_verified\":true}\n";
     return 0;
 }

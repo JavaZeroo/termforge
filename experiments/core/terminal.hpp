@@ -144,8 +144,8 @@ class Parser {
             throw InputError("unsupported CSI command");
         case 'c':
             // Strict replay answers DA1 with the candidate's VT102 reply (\x1b[?6c).
-            // Fixed ConPTY emits DA1 during startup. A product reply on the
-            // bounded input path could race with session shutdown.
+            // Only the ordered ConPTY record distinguishes an application's
+            // DA1 from the identical startup request on the product stream.
             if (mode == ParseMode::strict && params.size() == 1 && params[0] == 0) {
                 pending_replies.push_back("\x1b[?6c");
                 return;
