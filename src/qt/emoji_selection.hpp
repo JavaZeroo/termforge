@@ -14,9 +14,9 @@ inline std::optional<TextRange> emoji_at(const TextDocument& document, TextPosit
         return std::nullopt;
 
     // Screen's combining marks already belong to the base cell, but ZWJ,
-    // regional indicators and skin tones each have a physical cell. Include
+    // regional indicators, tags and skin tones occupy their own cells. Include
     // possible neighbours across soft wraps and let Qt segment their text.
-    enum class Kind { other, emoji, joiner, regional, modifier };
+    enum class Kind { other, emoji, joiner, regional, modifier, tag };
     static const QRegularExpression emoji_base(QStringLiteral(
         R"(^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|[#*0-9]\x{fe0f}?\x{20e3}))"));
     const auto kind = [](const QString& text) {
@@ -25,6 +25,7 @@ inline std::optional<TextRange> emoji_at(const TextDocument& document, TextPosit
         if (cp == 0x200d) return Kind::joiner;
         if (cp >= 0x1f1e6 && cp <= 0x1f1ff) return Kind::regional;
         if (cp >= 0x1f3fb && cp <= 0x1f3ff) return Kind::modifier;
+        if (cp >= 0xe0020 && cp <= 0xe007f) return Kind::tag;
         return emoji_base.match(text).hasMatch() ? Kind::emoji : Kind::other;
     };
     struct Part { QString text; Kind kind; TextPosition begin, end; };
@@ -59,7 +60,8 @@ inline std::optional<TextRange> emoji_at(const TextDocument& document, TextPosit
                 const auto left = forward ? parts.back().kind : next.kind;
                 const auto right = forward ? next.kind : parts.front().kind;
                 if (left == Kind::other || right == Kind::other) break;
-                if (!(left == Kind::joiner || right == Kind::joiner || right == Kind::modifier)) break;
+                if (!(left == Kind::joiner || right == Kind::joiner || right == Kind::modifier ||
+                      right == Kind::tag)) break;
                 if (parts.size() >= TextSelection::maximum_snapshot_bytes / sizeof(Part)) return std::nullopt;
                 if (forward) parts.push_back(next);
                 else parts.push_front(next);

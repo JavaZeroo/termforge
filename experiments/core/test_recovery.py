@@ -252,7 +252,50 @@ class RecoveryTests(unittest.TestCase):
                     stats={"malformed_utf8": 1, "replaced_scalars": 1})
 
     def test_unsupported_valid_scalar_replacement(self):
-        self.expect("A\u200c\ufe0e\ue000Z".encode(), "A\ufffd\ufffd\ufffdZ", stats={"replaced_scalars": 3})
+        self.expect("A\u2060\u200b\ue000Z".encode(), "A\ufffd\ufffd\ufffdZ", stats={"replaced_scalars": 3})
+        for mark in ("\ufe00", "\ufe0e", "\ufe0f", "\U000e0100", "\U000e01ef"):
+            self.expect((mark + "Z").encode(), "\ufffdZ", stats={"replaced_scalars": 1})
+
+    def test_selector_and_tag_reference_rows(self):
+        for name in ("text-presentation", "variation-selectors", "emoji-sequences", "unicode-range-sweep"):
+            fixture = ROOT / f"research/ui/fixtures/2026-12-26-{name}.json"
+            rows = json.loads(fixture.read_text(encoding="utf-8"))["samples"]
+            sweep = name == "unicode-range-sweep"
+            self.assertEqual(len(rows), 21 if sweep else 12)
+            writes, lines = [], []
+            for number, row in enumerate(rows, start=3):
+                self.assertEqual(row["row"], number)
+                parts = [bytes.fromhex(value) for value in row["writes_hex"]]
+                writes.extend(parts)
+                body = b"".join(parts).removeprefix(f"\x1b[{number};1H".encode()).replace(b"\x1b[6n", b"").decode()
+                self.assertEqual(body, row.get("product_text", row["line_text"]))
+                # The original truncates supplementary selectors to 16 bits in
+                # both public text APIs. Preserve the full input in TermForge.
+                observed = "".join(chr(ord(c) & 0xffff) if "\U000e0100" <= c <= "\U000e01ef" else c for c in body)
+                self.assertEqual(observed, row["line_text"])
+                if sweep:
+                    self.assertEqual(row["selection_text"], observed + ("" if number == 23 else "\n"))
+                self.assertEqual(bytes.fromhex(row["replies_hex"][-1]),
+                                 f"\x1b[{number};{row['cursor_column']}R".encode())
+                lines.append(body)
+            if sweep:
+                self.assertEqual(lines[0][5:-2], "".join("A" + chr(c) for c in range(0xfe00, 0xfe10)))
+                self.assertEqual("".join(line[5:-2] for line in lines[1:16]),
+                                 "".join("葛" + chr(c) for c in range(0xe0100, 0xe01f0)))
+                self.assertEqual("".join(line[5:-2] for line in lines[16:18]),
+                                 "".join(map(chr, range(0xe0020, 0xe0080))))
+            stream = b"".join(writes)
+            for mode in ("strict", "recovery"):
+                for chunks in ([len(stream)], list(map(len, writes)), [1]):
+                    with self.subTest(name=name, mode=mode, chunks=chunks):
+                        result = self.run_input(stream, chunks, mode=mode, rows=25, cols=91)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        state = json.loads(result.stdout)
+                        for line, row in zip(lines, rows):
+                            self.assertEqual(state["screen"]["lines"][row["row"] - 1],
+                                             line + " " * (91 - (row["cursor_column"] - 1 + 2)))
+                        self.assertEqual(state["diagnostics"]["replaced_scalars"], 0)
+                        self.assertEqual(state["diagnostics"]["grapheme_overflows"], 0)
 
     def test_observed_windterm_unicode_rows(self):
         fixture = json.loads((ROOT / "research/ui/fixtures/2026-12-01-unicode-cells.json").read_text(encoding="utf-8"))
@@ -276,7 +319,7 @@ class RecoveryTests(unittest.TestCase):
         self.expect("\u0301Z".encode(), "\u0301Z", stats={"replaced_scalars": 0, "grapheme_overflows": 0})
         self.expect("\u0301\u0301Z".encode(), "\u0301\u0301Z", occupied=2,
                     stats={"replaced_scalars": 0, "grapheme_overflows": 0})
-        self.expect("\u200cZ".encode(), "\ufffdZ", stats={"replaced_scalars": 1})
+        self.expect("\u200cZ".encode(), "\u200cZ", stats={"replaced_scalars": 0})
 
     def test_line_start_and_erased_marks_keep_the_original_text(self):
         fixture = ROOT / "research/ui/fixtures/2026-12-12-isolated-mark.json"

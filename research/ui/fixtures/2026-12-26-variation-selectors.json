@@ -1,0 +1,32 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "columns": 91,
+  "rows": 25,
+  "matching_sessions_per_trace": 2,
+  "text_source": "window.activeText.lineText(row - 1)",
+  "peer_sha256": [
+    "613d5065a233bbeed2c32bb2c97a8aa7057a173e9573259189b21edd73688376",
+    "613d5065a233bbeed2c32bb2c97a8aa7057a173e9573259189b21edd73688376"
+  ],
+  "text_observation_sha256": [
+    "6617cb1e6533681bfe01311b77d4ce157434d4695cfe9648d4bd397d8269d4b1",
+    "6617cb1e6533681bfe01311b77d4ce157434d4695cfe9648d4bd397d8269d4b1"
+  ],
+  "samples": [
+    {"row": 3, "method": "whole", "line_text": "TF03|A\ufe00B|Z", "writes_hex": ["1b5b333b3148544630337c41efb880421b5b366e", "7c5a"], "replies_hex": ["1b5b333b3852"], "cursor_column": 8},
+    {"row": 4, "method": "bytes", "line_text": "TF04|A\ufe00B|Z", "writes_hex": ["1b5b343b3148544630347c", "41", "ef", "b8", "80", "42", "1b5b366e", "7c5a"], "replies_hex": ["1b5b343b3852"], "cursor_column": 8},
+    {"row": 5, "method": "queried-scalars", "line_text": "TF05|A\ufe00B|Z", "writes_hex": ["1b5b353b3148544630357c411b5b366e", "efb8801b5b366e", "421b5b366e", "7c5a"], "replies_hex": ["1b5b353b3752", "1b5b353b3752", "1b5b353b3852"], "cursor_column": 8},
+    {"row": 6, "method": "whole", "line_text": "TF06|A\ufe0dB|Z", "writes_hex": ["1b5b363b3148544630367c41efb88d421b5b366e", "7c5a"], "replies_hex": ["1b5b363b3852"], "cursor_column": 8},
+    {"row": 7, "method": "bytes", "line_text": "TF07|A\ufe0dB|Z", "writes_hex": ["1b5b373b3148544630377c", "41", "ef", "b8", "8d", "42", "1b5b366e", "7c5a"], "replies_hex": ["1b5b373b3852"], "cursor_column": 8},
+    {"row": 8, "method": "queried-scalars", "line_text": "TF08|A\ufe0dB|Z", "writes_hex": ["1b5b383b3148544630387c411b5b366e", "efb88d1b5b366e", "421b5b366e", "7c5a"], "replies_hex": ["1b5b383b3752", "1b5b383b3752", "1b5b383b3852"], "cursor_column": 8},
+    {"row": 9, "method": "whole", "line_text": "TF09|A\u01efB|Z", "writes_hex": ["1b5b393b3148544630397c41f3a087af421b5b366e", "7c5a"], "replies_hex": ["1b5b393b3852"], "cursor_column": 8, "product_text": "TF09|A\udb40\uddefB|Z"},
+    {"row": 10, "method": "bytes", "line_text": "TF10|A\u01efB|Z", "writes_hex": ["1b5b31303b3148544631307c", "41", "f3", "a0", "87", "af", "42", "1b5b366e", "7c5a"], "replies_hex": ["1b5b31303b3852"], "cursor_column": 8, "product_text": "TF10|A\udb40\uddefB|Z"},
+    {"row": 11, "method": "queried-scalars", "line_text": "TF11|A\u01efB|Z", "writes_hex": ["1b5b31313b3148544631317c411b5b366e", "f3a087af1b5b366e", "421b5b366e", "7c5a"], "replies_hex": ["1b5b31313b3752", "1b5b31313b3752", "1b5b31313b3852"], "cursor_column": 8, "product_text": "TF11|A\udb40\uddefB|Z"},
+    {"row": 12, "method": "whole", "line_text": "TF12|A\ufe0e\ufe0fB|Z", "writes_hex": ["1b5b31323b3148544631327c41efb88eefb88f421b5b366e", "7c5a"], "replies_hex": ["1b5b31323b3852"], "cursor_column": 8},
+    {"row": 13, "method": "bytes", "line_text": "TF13|A\ufe0e\ufe0fB|Z", "writes_hex": ["1b5b31333b3148544631337c", "41", "ef", "b8", "8e", "ef", "b8", "8f", "42", "1b5b366e", "7c5a"], "replies_hex": ["1b5b31333b3852"], "cursor_column": 8},
+    {"row": 14, "method": "queried-scalars", "line_text": "TF14|A\ufe0e\ufe0fB|Z", "writes_hex": ["1b5b31343b3148544631347c411b5b366e", "efb88e1b5b366e", "efb88f1b5b366e", "421b5b366e", "7c5a"], "replies_hex": ["1b5b31343b3752", "1b5b31343b3752", "1b5b31343b3752", "1b5b31343b3852"], "cursor_column": 8}
+  ]
+}

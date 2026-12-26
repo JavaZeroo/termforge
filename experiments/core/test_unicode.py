@@ -57,6 +57,14 @@ class UnicodeTests(unittest.TestCase):
     def test_ambiguous_is_narrow(self):
         self.expect("α", ["α     "], 1, details=[cell(0, 0, "α")])
 
+    def test_presentation_selectors_attach_without_rewriting_the_base(self):
+        self.expect("A\ufe00\ufe0e\ufe0fB", ["A\ufe00\ufe0e\ufe0fB    "], 2,
+                    details=[cell(0, 0, "A\ufe00\ufe0e\ufe0f")])
+        self.expect("中\U000e0100X", ["中\U000e0100X   "], 3,
+                    details=[cell(0, 0, "中\U000e0100", 2), cell(0, 1, "", 0)])
+        self.expect("A葛\U000e01ef\r\nX", ["X  "], 1, cols=3, hist=["A葛\U000e01ef"],
+                    hdetails=[cell(0, 1, "葛\U000e01ef", 2), cell(0, 2, "", 0)])
+
     def test_combining_at_margin(self):
         self.expect("ABe\u0301X", ["ABe\u0301", "X  "], 1, row=1, cols=3,
                     details=[cell(0, 2, "e\u0301")])
@@ -98,7 +106,7 @@ class UnicodeTests(unittest.TestCase):
         cases = [b"\x80", b"\xc0\xaf", b"\xe0\x80\xaf", b"\xed\xa0\x80", b"\xf4\x90\x80\x80",
                  b"\xf5\x80\x80\x80", b"\xe4A", b"\xe4\xb8", b"\xe4\x1b[0m",
                  "\u0301".encode(), "A\r\u0301".encode(),
-                 "A\u200c".encode(), "A\ufe0e".encode(),
+                 "A\u2060".encode(), "\ufe0e".encode(), "\U000e0100".encode(),
                  b"\x1b[38;2;1;2;3m", b"\x1b[58;5;1m"]  # underline colour is still unimplemented
         for data in cases:
             for chunk in (1, 2, 3, 65536):

@@ -1,0 +1,32 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "columns": 91,
+  "rows": 25,
+  "matching_sessions_per_trace": 2,
+  "text_source": "window.activeText.lineText(row - 1)",
+  "peer_sha256": [
+    "e6ebc8fded1ebccbf559874857ad6e5c5b7cfb05073d844b3191b12098fe531b",
+    "e6ebc8fded1ebccbf559874857ad6e5c5b7cfb05073d844b3191b12098fe531b"
+  ],
+  "text_observation_sha256": [
+    "8a5993c8f89380da15ab8d5332cca48bd9cc1204bc711d5070de81f0cb9557fc",
+    "8a5993c8f89380da15ab8d5332cca48bd9cc1204bc711d5070de81f0cb9557fc"
+  ],
+  "samples": [
+    {"row": 3, "method": "whole", "line_text": "TF03|\u2764\ufe0e|Z", "writes_hex": ["1b5b333b3148544630337ce29da4efb88e1b5b366e", "7c5a"], "replies_hex": ["1b5b333b3752"], "cursor_column": 7},
+    {"row": 4, "method": "bytes", "line_text": "TF04|\u2764\ufe0e|Z", "writes_hex": ["1b5b343b3148544630347c", "e2", "9d", "a4", "ef", "b8", "8e", "1b5b366e", "7c5a"], "replies_hex": ["1b5b343b3752"], "cursor_column": 7},
+    {"row": 5, "method": "queried-scalars", "line_text": "TF05|\u2764\ufe0e|Z", "writes_hex": ["1b5b353b3148544630357ce29da41b5b366e", "efb88e1b5b366e", "7c5a"], "replies_hex": ["1b5b353b3752", "1b5b353b3752"], "cursor_column": 7},
+    {"row": 6, "method": "whole", "line_text": "TF06|\ud83d\ude42\ufe0e|Z", "writes_hex": ["1b5b363b3148544630367cf09f9982efb88e1b5b366e", "7c5a"], "replies_hex": ["1b5b363b3852"], "cursor_column": 8},
+    {"row": 7, "method": "bytes", "line_text": "TF07|\ud83d\ude42\ufe0e|Z", "writes_hex": ["1b5b373b3148544630377c", "f0", "9f", "99", "82", "ef", "b8", "8e", "1b5b366e", "7c5a"], "replies_hex": ["1b5b373b3852"], "cursor_column": 8},
+    {"row": 8, "method": "queried-scalars", "line_text": "TF08|\ud83d\ude42\ufe0e|Z", "writes_hex": ["1b5b383b3148544630387cf09f99821b5b366e", "efb88e1b5b366e", "7c5a"], "replies_hex": ["1b5b383b3852", "1b5b383b3852"], "cursor_column": 8},
+    {"row": 9, "method": "whole", "line_text": "TF09|A\u200cB|Z", "writes_hex": ["1b5b393b3148544630397c41e2808c421b5b366e", "7c5a"], "replies_hex": ["1b5b393b3952"], "cursor_column": 9},
+    {"row": 10, "method": "bytes", "line_text": "TF10|A\u200cB|Z", "writes_hex": ["1b5b31303b3148544631307c", "41", "e2", "80", "8c", "42", "1b5b366e", "7c5a"], "replies_hex": ["1b5b31303b3952"], "cursor_column": 9},
+    {"row": 11, "method": "queried-scalars", "line_text": "TF11|A\u200cB|Z", "writes_hex": ["1b5b31313b3148544631317c411b5b366e", "e2808c1b5b366e", "421b5b366e", "7c5a"], "replies_hex": ["1b5b31313b3752", "1b5b31313b3852", "1b5b31313b3952"], "cursor_column": 9},
+    {"row": 12, "method": "whole", "line_text": "TF12|\u845b\u0100|Z", "writes_hex": ["1b5b31323b3148544631327ce8919bf3a084801b5b366e", "7c5a"], "replies_hex": ["1b5b31323b3852"], "cursor_column": 8, "product_text": "TF12|\u845b\udb40\udd00|Z"},
+    {"row": 13, "method": "bytes", "line_text": "TF13|\u845b\u0100|Z", "writes_hex": ["1b5b31333b3148544631337c", "e8", "91", "9b", "f3", "a0", "84", "80", "1b5b366e", "7c5a"], "replies_hex": ["1b5b31333b3852"], "cursor_column": 8, "product_text": "TF13|\u845b\udb40\udd00|Z"},
+    {"row": 14, "method": "queried-scalars", "line_text": "TF14|\u845b\u0100|Z", "writes_hex": ["1b5b31343b3148544631347ce8919b1b5b366e", "f3a084801b5b366e", "7c5a"], "replies_hex": ["1b5b31343b3852", "1b5b31343b3852"], "cursor_column": 8, "product_text": "TF14|\u845b\udb40\udd00|Z"}
+  ]
+}

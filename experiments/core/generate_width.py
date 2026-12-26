@@ -7,17 +7,14 @@ if ud.unidata_version != "15.0.0":
 
 
 def width(cp):
-    # WindTerm 2.7.0 advances one column for ZWJ and attaches VS16 to the preceding cell.
-    if cp == 0x200D:
+    # WindTerm advances one column for each join control and emoji tag.
+    if cp in (0x200C, 0x200D) or 0xE0020 <= cp <= 0xE007F:
         return 1
-    if cp == 0xFE0F:
-        return 0
-    # The reference advances two cells for each regional indicator and skin tone.
-    if 0x1F3FB <= cp <= 0x1F3FF or 0x1F1E6 <= cp <= 0x1F1FF:
+    # The reference advances two cells for a white flag even before VS16,
+    # and for each regional indicator and skin tone.
+    if cp == 0x1F3F3 or 0x1F3FB <= cp <= 0x1F3FF or 0x1F1E6 <= cp <= 0x1F1FF:
         return 2
-    # Other presentation sequences still need a width contract.
-    if 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF:
-        return -1
+    # Mn includes both variation selector blocks. Preserve the full scalar.
     category = ud.category(chr(cp))
     if category in ("Mn", "Me"):
         return 0
