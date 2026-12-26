@@ -403,7 +403,7 @@ diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.c
 +void PtySignalInputThread::_DoResizeWindow(const ResizeWindowData& data, const std::array<uint8_t, 16>* token)
 @@ -182,0 +193 @@
 +        _earlyResizeToken = token ? std::optional(*token) : std::nullopt;
-@@ -186 +197,55 @@
+@@ -186 +197,59 @@
 -    _api.ResizeWindow(data.sx, data.sy);
 +    if (!token)
 +    {
@@ -459,6 +459,10 @@ diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.c
 +        packet.append("\x1b\\");
 +        writer.WriteUTF8(packet);
 +        writer.Submit();
++        if (success && &primary != &screen)
++        {
++            screen.RecordMappedCursor(cursor);
++        }
 +    }
 diff --git a/src/host/PtySignalInputThread.hpp b/src/host/PtySignalInputThread.hpp
 --- a/src/host/PtySignalInputThread.hpp
@@ -492,12 +496,21 @@ diff --git a/src/host/VtInputThread.cpp b/src/host/VtInputThread.cpp
 @@ -30 +29 @@
 -    auto engine = std::make_unique<InputStateMachineEngine>(std::move(dispatch));
 +    auto engine = std::make_unique<InputStateMachineEngine>(std::move(dispatch), captureStartupDA1);
+@@ -190,0 +190,6 @@
++bool VtInputThread::CaptureMappedCursorReport(const til::point position) const noexcept
++{
++    auto& engine = static_cast<InputStateMachineEngine&>(_pInputStateMachine->Engine());
++    return engine.CaptureMappedCursorReport(position);
++}
++
 diff --git a/src/host/VtInputThread.hpp b/src/host/VtInputThread.hpp
 --- a/src/host/VtInputThread.hpp
 +++ b/src/host/VtInputThread.hpp
 @@ -29 +29 @@
 -        explicit VtInputThread(_In_ wil::unique_hfile hPipe);
 +        explicit VtInputThread(_In_ wil::unique_hfile hPipe, bool captureStartupDA1 = true);
+@@ -32,0 +33 @@
++        bool CaptureMappedCursorReport(til::point position) const noexcept;
 diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 --- a/src/host/VtIo.cpp
 +++ b/src/host/VtIo.cpp
@@ -548,15 +561,29 @@ diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 +    }
 +}
 +
+@@ -751,0 +784,11 @@
++bool VtIo::Writer::ConfirmMappedCursor(const til::point position) const
++{
++    if (_io->_queryPrefix.empty() || !_io->_pVtInputThread ||
++        !_io->_pVtInputThread->CaptureMappedCursorReport(position))
++    {
++        return false;
++    }
++    _io->_back.append("\x1b[6n");
++    return true;
++}
++
 diff --git a/src/host/VtIo.hpp b/src/host/VtIo.hpp
 --- a/src/host/VtIo.hpp
 +++ b/src/host/VtIo.hpp
 @@ -42,0 +43 @@
 +            void WriteOrderedQuery(char query) const;
-@@ -80 +81 @@
+@@ -43,0 +45 @@
++            bool ConfirmMappedCursor(til::point position) const;
+@@ -80 +82 @@
 -        [[nodiscard]] HRESULT _Initialize(const HANDLE InHandle, const HANDLE OutHandle, _In_opt_ const HANDLE SignalHandle);
 +        [[nodiscard]] HRESULT _Initialize(const HANDLE InHandle, const HANDLE OutHandle, _In_opt_ const HANDLE SignalHandle, bool orderedQueries);
-@@ -108,0 +110 @@
+@@ -108,0 +111 @@
 +        std::string _queryPrefix;
 diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
 --- a/src/host/_stream.cpp
@@ -654,13 +681,36 @@ diff --git a/src/host/screenInfo.cpp b/src/host/screenInfo.cpp
 +        {
 +            ScreenBufferSizeChange(coordNewScreenSize);
 +        }
-@@ -1908 +1946,4 @@
+@@ -1421,0 +1460,5 @@
++void SCREEN_INFORMATION::RecordMappedCursor(const til::point position) noexcept
++{
++    _mappedCursor = position;
++}
++
+@@ -1432,0 +1476 @@
++        _mappedCursor.reset();
+@@ -1478,0 +1523,14 @@
++        // A VT window-input client may be holding its input mutex between
++        // PeekConsoleInput and ReadConsoleInput. The ordered host applies the
++        // same alternate-buffer cursor we just sent. Return that known value
++        // without waiting inside the client's critical section. Consume the
++        // confirmation without moving a cursor the client may since have used.
++        if (writer && _mappedCursor && *_mappedCursor == _textBuffer->GetCursor().GetPosition() &&
++            IsInVirtualTerminalInputMode() && WI_IsFlagSet(gci.pInputBuffer->InputMode, ENABLE_WINDOW_INPUT) &&
++            writer.ConfirmMappedCursor(*_mappedCursor - _viewport.Origin()))
++        {
++            writer.Submit();
++            ResetConptyCursorPositionMayBeWrong();
++            return;
++        }
++
+@@ -1908 +1966,4 @@
 -    _handleDeferredResize(siMain);
 +    if (!siMain._fitWidthOnReturn)
 +    {
 +        _handleDeferredResize(siMain);
 +    }
-@@ -1952,0 +1994 @@
+@@ -1952,0 +2014 @@
 +        psiMain->_fitWidthOnReturn = false;
 diff --git a/src/host/screenInfo.hpp b/src/host/screenInfo.hpp
 --- a/src/host/screenInfo.hpp
@@ -676,8 +726,14 @@ diff --git a/src/host/screenInfo.hpp b/src/host/screenInfo.hpp
 +    };
 +    // A caller scoped to the console lock can subscribe to the actual resize copies.
 +    std::vector<PtyResizeOperation>* PtyResizeOperations = nullptr;
-@@ -175,0 +186 @@
+@@ -163,0 +174 @@
++    void RecordMappedCursor(til::point position) noexcept;
+@@ -175,0 +187 @@
 +    bool _fitWidthOnReturn = false;
+@@ -223,0 +236,3 @@
++    // A successful alternate-buffer map makes this exact position authoritative.
++    // Access only while holding the console lock.
++    std::optional<til::point> _mappedCursor;
 diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adaptDispatch.cpp
 --- a/src/terminal/adapter/adaptDispatch.cpp
 +++ b/src/terminal/adapter/adaptDispatch.cpp
@@ -899,7 +955,27 @@ diff --git a/src/terminal/parser/InputStateMachineEngine.cpp b/src/terminal/pars
 +InputStateMachineEngine::InputStateMachineEngine(std::unique_ptr<IInteractDispatch> pDispatch, const bool captureStartupDA1) :
 @@ -93,0 +94 @@
 +    _captureStartupDA1{ captureStartupDA1 },
-@@ -496 +497 @@
+@@ -98,0 +100,12 @@
++bool InputStateMachineEngine::CaptureMappedCursorReport(const til::point position) noexcept
++{
++    // Ordered writes and input dispatch both hold the console lock. At most
++    // one mapped confirmation can precede a regular, synchronous cursor query.
++    if (_mappedCursorReport || _captureNextCursorPositionReport.load(std::memory_order_relaxed))
++    {
++        return false;
++    }
++    _mappedCursorReport = position;
++    return true;
++}
++
+@@ -426,0 +440,6 @@
++        if (_mappedCursorReport && parameters.size() == 2 &&
++            _mappedCursorReport->y == parameters.at(0) - 1 && _mappedCursorReport->x == parameters.at(1) - 1)
++        {
++            _mappedCursorReport.reset();
++            return true;
++        }
+@@ -496 +515 @@
 -        if (_deviceAttributes.load(std::memory_order_relaxed) == 0)
 +        if (_captureStartupDA1 && _deviceAttributes.load(std::memory_order_relaxed) == 0)
 diff --git a/src/terminal/parser/InputStateMachineEngine.hpp b/src/terminal/parser/InputStateMachineEngine.hpp
@@ -908,8 +984,12 @@ diff --git a/src/terminal/parser/InputStateMachineEngine.hpp b/src/terminal/pars
 @@ -164 +164 @@
 -        InputStateMachineEngine(std::unique_ptr<IInteractDispatch> pDispatch);
 +        InputStateMachineEngine(std::unique_ptr<IInteractDispatch> pDispatch, bool captureStartupDA1 = true);
-@@ -194,0 +195 @@
+@@ -166,0 +167 @@
++        bool CaptureMappedCursorReport(til::point position) noexcept;
+@@ -194,0 +196 @@
 +        const bool _captureStartupDA1;
+@@ -196,0 +199 @@
++        std::optional<til::point> _mappedCursorReport;
 diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMachine.hpp
 --- a/src/terminal/parser/stateMachine.hpp
 +++ b/src/terminal/parser/stateMachine.hpp

@@ -221,13 +221,14 @@ inline int size_child(const std::wstring& pipe_name) {
             command += character;
             continue;
         }
-        if (command.size() < 3 || std::string_view("QXFEBWAV").find(command[0]) == std::string_view::npos ||
+        if (command.size() < 3 || std::string_view("QXFEBWAVS").find(command[0]) == std::string_view::npos ||
             command[1] != ' ')
             throw std::runtime_error("Size child input command malformed");
         const auto nonce = size_nonce(std::string_view(command).substr(2));
         const bool exit = command[0] == 'X';
-        if (command[0] == 'A' || command[0] == 'V') {
-            const bool alternate = command[0] == 'V';
+        const bool delayed_host = command[0] == 'S';
+        if (command[0] == 'A' || command[0] == 'V' || delayed_host) {
+            const bool alternate = command[0] == 'V' || delayed_host;
             if (!SetConsoleMode(input.get(), ENABLE_WINDOW_INPUT | (alternate ? ENABLE_VIRTUAL_TERMINAL_INPUT : 0)))
                 tf_conpty::fail("SetConsoleMode(Win32 window input)");
             if (alternate) {
@@ -240,12 +241,18 @@ inline int size_child(const std::wstring& pipe_name) {
             } else reply(nonce);
             std::wstring_view keys = L"TUI";
             bool ended = false;
+            unsigned size_events = 0;
             for (size_t index = 0; !ended && (alternate || index < 128); ++index) {
                 INPUT_RECORD record{}; DWORD count = 0;
                 if (!ReadConsoleInputW(input.get(), &record, 1, &count) || count != 1)
                     tf_conpty::fail("ReadConsoleInputW(Win32 resize event)");
-                if (record.EventType == WINDOW_BUFFER_SIZE_EVENT)
+                if (record.EventType == WINDOW_BUFFER_SIZE_EVENT) {
+                    // After entering the alternate buffer and the first resize
+                    // event, the native size read has issued its cursor query.
+                    // Advance before Qt dispatches that report.
+                    if (delayed_host && ++size_events == 3) write("\x1b[5;7H");
                     reply(nonce, false, record.Event.WindowBufferSizeEvent.dwSize);
+                }
                 if (record.EventType != KEY_EVENT || !record.Event.KeyEvent.bKeyDown) continue;
                 const auto& key = record.Event.KeyEvent;
                 if (!alternate) ended = key.uChar.UnicodeChar == L'~';
@@ -259,6 +266,12 @@ inline int size_child(const std::wstring& pipe_name) {
             if (!ended || !SetConsoleMode(input.get(), ENABLE_VIRTUAL_TERMINAL_INPUT))
                 throw std::runtime_error("Win32 resize event phase did not finish");
             if (alternate) {
+                if (delayed_host) {
+                    CONSOLE_SCREEN_BUFFER_INFO info{};
+                    if (size_events != 3 || !GetConsoleScreenBufferInfo(output.get(), &info) ||
+                        info.dwCursorPosition.X != 6 || info.dwCursorPosition.Y != 4)
+                        throw std::runtime_error("A delayed mapped CPR rewound the native application cursor");
+                }
                 write("\x1b[?1049l");
                 constexpr std::wstring_view primary = L"TF_PRIMARY";
                 wchar_t text[primary.size()]{};

@@ -52,7 +52,7 @@ static void record_area(const char* kind, int stage, const QSize& requested_pixe
               << ",\"window_height\":" << window->height() << ",\"visible_region_width\":" << visible.width()
               << ",\"visible_region_height\":" << visible.height() << "}\n";
 }
-static SizeReply wait_reply(SizeFixture& fixture, unsigned long long nonce) {
+static SizeReply wait_reply(SizeFixture& fixture, unsigned long long nonce, bool hold_gui = false) {
     QElapsedTimer timer; timer.start();
     while (timer.elapsed() < 5000) {
         if (const auto reply = fixture.take_reply()) {
@@ -61,7 +61,8 @@ static SizeReply wait_reply(SizeFixture& fixture, unsigned long long nonce) {
             require(reply->query_error == 0, "child GetConsoleScreenBufferInfo failed");
             return *reply;
         }
-        QTest::qWait(5);
+        if (hold_gui) Sleep(1);
+        else QTest::qWait(5);
     }
     throw std::runtime_error("real child size reply did not arrive within the fixed deadline");
 }
@@ -412,13 +413,14 @@ static void oversized_area_uses_existing_bounds(const std::wstring& executable, 
     await([&] { return model.finished(); }, model, "bounded-size Session did not finish");
     require(model.natural_exit() && model.exit_code() == 37 && model.cleanup_verified(), "bounded-size Session cleanup failed");
 }
-static void win32_alternate_resize(const std::wstring& executable, const std::wstring& directory) {
+static void win32_alternate_resize(const std::wstring& executable, const std::wstring& directory, bool delayed_host) {
     SizeFixture fixture;
     termforge::qt::SessionModel model;
+    model.enable_transport_capture();
     require(model.resize(80, 24) && model.start(executable, L"--size-child \"" + fixture.pipe_name() + L"\"", directory) &&
             model.uses_host_resize_maps(), "alternate resize requires the fixed mapped host");
-    const auto observe = [&](uint64_t nonce, QSize event, QSize actual) {
-        const auto reply = wait_reply(fixture, nonce);
+    const auto observe = [&](uint64_t nonce, QSize event, QSize actual, bool hold_gui = false) {
+        const auto reply = wait_reply(fixture, nonce, hold_gui);
         require(reply.child_pid == model.resize_state().child_pid &&
                 QSize(reply.event_columns, reply.event_rows) == event,
                 "unexpected size event or child during alternate resize");
@@ -428,17 +430,29 @@ static void win32_alternate_resize(const std::wstring& executable, const std::ws
                 "alternate resize event disagrees with the active Win32 grid");
     };
     observe(0, {0, 0}, {80, 24});
-    require(model.send(std::string("V 2300\r")), "alternate resize arm rejected");
+    require(model.send(std::string(delayed_host ? "S 2300\r" : "V 2300\r")), "alternate resize arm rejected");
     observe(2300, {80, 24}, {80, 24});
     await([&] { return model.screen().active_buffer() == termforge::ScreenBuffer::alternate &&
                        has_line(model.screen(), "TF_CANDIDATE_"); }, model, "alternate screen did not open");
+    const auto offset = model.transport_consumed();
     require(model.resize(60, 12), "alternate resize rejected");
     // The fixed host changes the active width before the height. The lock
     // covers both operations, so both CSBI reads already see the final grid.
-    observe(2300, {60, 24}, {60, 12});
-    observe(2300, {60, 12}, {60, 12});
+    observe(2300, {60, 24}, {60, 12}, delayed_host);
+    observe(2300, {60, 12}, {60, 12}, delayed_host);
+    if (delayed_host)
+        require(model.transport_consumed() == offset, "Qt dispatched the query before the child moved");
     await([&] { return !model.resize_state().pending && model.screen().width() == 60 &&
                        model.screen().height() == 12; }, model, "alternate grid map was not applied");
+    if (delayed_host) {
+        await([&] { return model.screen().row == 4 && model.screen().column == 6; }, model,
+              "ordered output did not retain the later cursor position");
+        const auto output = model.transport_capture().substr(offset);
+        const auto request = output.find("\x1b[6n");
+        require(request != output.npos && request < output.find("\x1b[5;7H") &&
+                output.find("\x1b[5;7H") != output.npos && output.find("\x1b[6n", request + 4) == output.npos,
+                "expected one resize query before the child cursor move");
+    }
     for (const char key : std::string_view("TUI"))
         require(model.send(std::string(1, key)), "alternate resize input rejected");
     // Any extra event (including the hidden primary's 80x12) would still
@@ -532,7 +546,8 @@ static void win32_resize_compat(const std::wstring& executable, const std::wstri
     await([&] { return model.finished(); }, model, "Win32 resize child did not exit");
     require(model.natural_exit() && model.exit_code() == 37 && model.cleanup_verified() && model.output_eof() &&
             model.active_processes_after() == 0, "Win32 resize child cleanup failed");
-    win32_alternate_resize(executable, directory);
+    win32_alternate_resize(executable, directory, false);
+    win32_alternate_resize(executable, directory, true);
     std::cout << "{\"schema\":\"termforge-qt-win32-resize-v1\",\"grids\":3,\"api_checks_per_grid\":5,\"window_size_events\":2,"
                  "\"alternate_resize_events\":[[60,24],[60,12]],\"alternate_keys\":\"TUI\",\"primary_restored\":true,"
                  "\"child_exit\":37,\"cleanup_verified\":true,\"presented_done\":null}\n";
