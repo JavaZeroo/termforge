@@ -86,7 +86,8 @@ def _physical_candidate(host, window_class, rect, screen, *, root_hit, visible, 
             end_y - y < (bottom - top) // 2)
 
 
-def candidate_rectangles(user, *, target_pid, input_windows=None, surface_audit=None):
+def candidate_rectangles(user, *, target_pid, input_windows=None, surface_audit=None,
+                         candidate_roots=None):
     """Keep actual physical root hits separate from visible or cloaked input surfaces."""
     require_hosted()
     check(type(target_pid) is int and target_pid > 0, "invalid foreground target")
@@ -184,6 +185,8 @@ def candidate_rectangles(user, *, target_pid, input_windows=None, surface_audit=
         if _physical_candidate(host, buffer.value, bounds, screen[0], root_hit=root and point_hit,
                                visible=is_visible, cloaked=cloaked):
             results.append(bounds)
+            if candidate_roots is not None:
+                candidate_roots.append(hwnd)
     return sorted(results)
 
 

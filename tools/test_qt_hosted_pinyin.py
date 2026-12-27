@@ -151,6 +151,39 @@ class PinyinChecks(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "measured grid"):
                 packaged.check_candidate_sequence(bad)
 
+    def test_preedit_hit_counts_use_the_two_verified_roots_and_reject_unrelated_windows(self):
+        native = Mock(window=35)
+        native.foreground.return_value = 35
+        points = [(21, 22), (71, 80), (121, 136)]
+        api = {name: Mock() for name in ("ClientToScreen", "WindowFromPhysicalPoint", "GetAncestor")}
+        api["ClientToScreen"].return_value = True
+        hit, root = api["WindowFromPhysicalPoint"], api["GetAncestor"]
+        with patch.object(packaged, "require_hosted", side_effect=RuntimeError("disposable")), \
+                patch.object(packaged, "_win32") as bind:
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                packaged.preview_hits(native, points, 37)
+            bind.assert_not_called()
+        with patch.object(packaged, "require_hosted"), \
+                patch.object(packaged, "_win32", side_effect=lambda lib, name, *args: api[name]):
+            hit.return_value = 42
+            root.side_effect = [35, 37, 35]
+            self.assertEqual(packaged.preview_hits(native, points, 37), {"terminal": 2, "candidate": 1})
+            self.assertEqual([(p.x, p.y) for (p,), _ in hit.call_args_list], points)
+            root.assert_called_with(42, 2)
+            for popup in (0, 35):
+                with self.assertRaisesRegex(RuntimeError, "popup"):
+                    packaged.preview_hits(native, points, popup)
+            root.side_effect = [49]
+            with self.assertRaisesRegex(RuntimeError, "unexpected window"):
+                packaged.preview_hits(native, points, 37)
+            hit.return_value = 0
+            with self.assertRaisesRegex(RuntimeError, "unexpected window"):
+                packaged.preview_hits(native, points, 37)
+            hit.return_value, root.side_effect = 42, [35] * len(points)
+            native.foreground.side_effect = [35, 59]
+            with self.assertRaisesRegex(RuntimeError, "focus changed"):
+                packaged.preview_hits(native, points, 37)
+
     def test_packaged_preedit_uses_the_measured_grid_and_excludes_the_caret(self):
         sample = {"marker_px": [51, 74], "cell_px": [9, 22]}
         frame = 200, 300, bytearray(200 * 300 * 4)
@@ -158,6 +191,7 @@ class PinyinChecks(unittest.TestCase):
             frame[2][(226 * 200 + x) * 4 + 1] = 250
         self.assertEqual(packaged.preview_ink(frame, sample, (10, 9)), 0)
         frame[2][(216 * 200 + 114) * 4 + 1] = 200
+        self.assertEqual(packaged.preview_points(frame, sample, (10, 9)), [(114, 216)])
         self.assertEqual(packaged.preview_ink(frame, sample, (10, 9)), 1)
         self.assertEqual(packaged.preview_ink(frame, sample, (10, 10)), 0)
         with self.assertRaisesRegex(RuntimeError, "preedit grid"):

@@ -14,18 +14,47 @@ from tools.qt_hosted_pinyin import LATIN, COMMIT, candidate_rectangles, check, p
 from tools.stage_qt_product import sha256_path, verify_staging
 
 
-def preview_ink(frame, sample, xy, *, dpi=96):
+def preview_points(frame, sample, xy, *, dpi=96):
     """Observe the six composing cells, excluding the two-DIP underline."""
     width, height, pixels = frame
     left, top, extent, ch = cell_box(sample, *xy, dpi=dpi, span=6)
     check(tuple(sample["cell_px"]) == (9 * dpi / 96, 22 * dpi / 96) and
           left >= 0 and top >= 0 and left + extent <= width and top + ch <= height and
           len(pixels) == 4 * width * height, "unexpected preedit grid")
-    count = 0
+    points = []
     for row in range(top, top + ch - round(2 * dpi / 96)):
         start = 4 * (row * width + left) + 1
-        count += sum(value > 100 for value in pixels[start:start + 4 * extent:4])
-    return count
+        points.extend((left + i, row) for i, value in enumerate(pixels[start:start + 4 * extent:4])
+                      if value > 100)
+    return points
+
+
+def preview_ink(frame, sample, xy, *, dpi=96):
+    return len(preview_points(frame, sample, xy, dpi=dpi))
+
+
+def preview_hits(native, points, candidate):
+    """Count physical hits on the terminal and the verified popup. Never log window handles."""
+    require_hosted()
+    native.check_owner()
+    window = native.window
+    check(candidate and candidate != window and native.foreground() == window,
+          "missing Pinyin popup or terminal focus")
+    convert = _win32(native.user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
+    hit = _win32(native.user, "WindowFromPhysicalPoint", w.HWND, w.POINT)
+    root = _win32(native.user, "GetAncestor", w.HWND, w.HWND, w.UINT)
+    counts = {"terminal": 0, "candidate": 0}
+    for x, y in points:
+        point = w.POINT(x, y)
+        _checked(convert(window, c.byref(point)))
+        child = hit(point)
+        owner = root(child, 2) if child else None  # GA_ROOT
+        check(owner in (window, candidate), "unexpected window over preedit ink")
+        counts["terminal" if owner == window else "candidate"] += 1
+    native.check_owner()
+    check(native.foreground() == window, "Pinyin focus changed during hit test")
+    return counts
+
 
 def console(display, action, xy):
     # ReadConsoleW in this tab verifies the expected UTF-16 units before a
@@ -111,16 +140,22 @@ def exercise(display, pid):
         # The native popup and the painted preview are separate surfaces.
         # Frame completion on one is not an event fence for the other.
         def panel():
-            windows, surfaces = [], []
-            rects = candidate_rectangles(user, target_pid=pid, input_windows=windows, surface_audit=surfaces)
+            windows, surfaces, roots = [], [], []
+            rects = candidate_rectangles(user, target_pid=pid, input_windows=windows,
+                                         surface_audit=surfaces, candidate_roots=roots)
             if len(rects) == int(composing):
-                return {"text_input_rects": rects, "input_provider_windows": windows, "input_surfaces": surfaces}
+                return ({"text_input_rects": rects, "input_provider_windows": windows,
+                         "input_surfaces": surfaces}, roots)
             return None
 
-        observed = display.until(panel, "product candidate visibility differs at " + name)
+        observed, roots = display.until(panel, "product candidate visibility differs at " + name)
         check(native.foreground() == window and all(_focus(user, window).values()), "Pinyin focus changed at " + name)
-        event = {"phase": name, "xy": xy, "ink_px": ink(xy), "anchor_px": [anchor.x, anchor.y], **observed}
+        points = preview_points(_client(user, window), sample, xy, dpi=display.dpi)
+        event = {"phase": name, "xy": xy, "ink_px": len(points), "anchor_px": [anchor.x, anchor.y], **observed}
         check(bool(event["ink_px"]) == composing, "unstable Pinyin ink at " + name)
+        if composing:
+            popup, = roots
+            event["ink_hits"] = preview_hits(native, points, popup)
         result["events"].append(event)
         print("product Pinyin", json.dumps(event), flush=True)
 
