@@ -122,7 +122,38 @@ def exercise(display, pid):
         event = {"phase": name, "xy": xy, "ink_px": ink(xy), "anchor_px": [anchor.x, anchor.y], **observed}
         check(bool(event["ink_px"]) == composing, "unstable Pinyin ink at " + name)
         strip = x, y, width_px, height - round(2 * display.dpi / 96)
-        native.verify_visible(display, "ime-" + name, [(strip, None if composing else bytes((28, 28, 28)))])
+        if name in ("moved","resized"):
+            require_hosted()
+            native.check_owner()
+            rects=observed["text_input_rects"]
+            check(len(rects)==1,"no active geometry")
+            frame=_client(user, window)
+            root=_win32(user,"GetAncestor",w.HWND,w.HWND,w.UINT)
+            hit=_win32(user,"WindowFromPhysicalPoint",w.HWND,w.POINT)
+            at=_win32(user,"ClientToScreen",w.BOOL,w.HWND,c.POINTER(w.POINT))
+            kind=_win32(user,"GetClassNameW",c.c_int,w.HWND,w.LPWSTR,c.c_int)
+            width,height,pixels=frame
+            counts=[0,0,0]
+            for j in range(strip[1],strip[1]+strip[3]):
+                for col in range(strip[0],strip[0]+strip[2]):
+                    if pixels[(j*width+col)*4+1]<=100: continue
+                    point=w.POINT(col,j)
+                    _checked(at(window,c.byref(point)))
+                    owner=root(hit(point),2)
+                    if owner==window:
+                        counts[0]+=1
+                        continue
+                    target=w.DWORD()
+                    native.owner(owner,c.byref(target))
+                    buf=c.create_unicode_buffer(128)
+                    left,top,right,bottom=rects[0]
+                    if target.value==pid and left<=point.x<right and top<=point.y<bottom and kind(owner,buf,len(buf)) and buf.value=="Microsoft.IME.UIManager.CandidateWindow.Host":
+                        counts[1]+=1
+                    else: counts[2]+=1
+            print("IME root hit counts",name,counts,rects,[anchor.x,anchor.y],flush=True)
+            check(sum(counts)==event["ink_px"] and counts[2]==0,"unknown hit owner")
+        else:
+            native.verify_visible(display, "ime-" + name, [(strip, None if composing else bytes((28, 28, 28)))])
         result["events"].append(event)
         print("product Pinyin", json.dumps(event), flush=True)
 
