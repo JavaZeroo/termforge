@@ -30,20 +30,25 @@ QImage client_glyph_strip(HWND window, const QRect& area) {
 QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples, const QJsonArray& distinct_rows) {
     require(QGuiApplication::platformName() == QStringLiteral("windows"),
             "native glyph test requires the Windows platform plugin");
-    termforge::qt::TerminalWidget terminal(model);
+    const int offset = qEnvironmentVariableIntValue("TF_PROBE_TOP");
+    require(offset == 24 || offset == 25 || offset == 26, "invalid diagnostic offset");
+    QWidget host;
+    termforge::qt::TerminalWidget terminal(model, &host);
     const int margin = terminal.content_margin();
     const int width = terminal.cell_width(), height = terminal.cell_height();
     terminal.resize(2 * margin + 91 * width, 3 * margin + 26 * height);
-    terminal.setWindowFlag(Qt::WindowStaysOnTopHint);
-    terminal.show();
-    require(QTest::qWaitForWindowExposed(&terminal, 3000), "terminal was not exposed");
+    terminal.move(2, offset);
+    host.resize(terminal.width() + 4, terminal.height() + 28);
+    host.setWindowFlag(Qt::WindowStaysOnTopHint);
+    host.show();
+    require(QTest::qWaitForWindowExposed(&host, 3000), "terminal was not exposed");
     terminal.refresh_session();
     termforge::qt::test::PaintObservations frame;
     terminal.set_cell_paint_observer_for_test(termforge::qt::test::record_painted_cells(frame));
     terminal.repaint();
     QGuiApplication::sync();
     terminal.set_cell_paint_observer_for_test({});
-    const HWND window = reinterpret_cast<HWND>(terminal.winId());
+    const HWND window = reinterpret_cast<HWND>(host.winId());
     DWORD owner = 0;
     require(GetWindowThreadProcessId(window, &owner) && owner == GetCurrentProcessId() &&
             IsWindowVisible(window), "glyph window is not owned and visible");
@@ -52,8 +57,8 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
     const int first = samples.first().toObject().value("row").toInt() - 1;
     const int last = samples.last().toObject().value("row").toInt() - 1;
     require(first == 2 && last == 13, "unexpected native glyph row bounds");
-    const int left = px(margin), top = px(margin + first * height);
-    const QRect area(left, top, px(margin + 22 * width) - left, px(margin + (last + 1) * height) - top);
+    const int left = px(margin + 2), top = px(margin + offset + first * height);
+    const QRect area(left, top, px(margin + 2 + 22 * width) - left, px(margin + offset + (last + 1) * height) - top);
     const auto image = client_glyph_strip(window, area);
     require(!image.isNull(), "terminal client capture failed");
     const auto artifacts = qEnvironmentVariable("TERMFORGE_TEST_ARTIFACTS");
@@ -74,18 +79,18 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
         require(row == first + static_cast<int>(fingerprints.size()) &&
                 end >= 6 && end <= 10 && counts.size() == end - 5,
                 "invalid native reference cell bounds");
-        const int y = px(margin + row * height) - top;
-        const int bottom = px(margin + (row + 1) * height) - top;
-        const QRgb padding = image.pixel(px(margin + 21 * width) - left, y);
-        const QRgb paper = image.pixel(px(margin + 5 * width) - left, y);
+        const int y = px(margin + offset + row * height) - top;
+        const int bottom = px(margin + offset + (row + 1) * height) - top;
+        const QRgb padding = image.pixel(px(margin + 2 + 21 * width) - left, y);
+        const QRgb paper = image.pixel(px(margin + 2 + 5 * width) - left, y);
         QRgb strongest = paper;
         int max_contrast = 0;
         QByteArray rgb, interior;
         QJsonArray measured, shaped, delimiters;
         const auto& line = model.screen().visible_lines().at(row);
         for (int column = 4; column < 22; ++column) {
-            const int x = px(margin + column * width) - left;
-            const int right = px(margin + (column + 1) * width) - left;
+            const int x = px(margin + 2 + column * width) - left;
+            const int right = px(margin + 2 + (column + 1) * width) - left;
             const QRgb background = column <= end + 1 ? paper : padding;
             int ink = 0;
             QByteArray tile;
@@ -160,7 +165,7 @@ QJsonArray compare_native_glyphs(SessionModel& model, const QJsonArray& samples,
             {"background", QColor::fromRgb(paper).name()}, {"strongest_ink", QColor::fromRgb(strongest).name()},
             {"interior_sha256", QString::fromLatin1(QCryptographicHash::hash(interior, QCryptographicHash::Sha256).toHex())},
             {"rgb_sha256", QString::fromLatin1(fingerprints.back())}, {"dpi", static_cast<int>(GetDpiForWindow(window))},
-            {"cell_dip", QJsonArray{width, height}}, {"dpr", dpr}};
+            {"diagnostic_top", offset}, {"cell_dip", QJsonArray{width, height}}, {"dpr", dpr}};
         std::cerr << "native glyph " << QJsonDocument(observation).toJson(QJsonDocument::Compact).toStdString() << '\n';
         observations.append(observation);
     }
