@@ -1,0 +1,239 @@
+{
+  "schema": "termforge-reviewed-grid-transition-v1",
+  "source": "05845d8e2f37d63bdfa6bf80f09ee8024e89474c",
+  "archive_sha256": "7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4",
+  "control_jobs": [
+    {
+      "run": 52092689259,
+      "job": 161074955793,
+      "dpi": 144,
+      "kind": "unresolved_timeout",
+      "observer_sha256": "66b8445b69932005a2dba8e0fb68a51c6ef0af02a24ec30c2370ef439e61282a",
+      "raw_observation": null,
+      "failed_cycle": 5,
+      "job_before_cleanup": {
+        "active": 4,
+        "total": 23,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 23,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 99
+    },
+    {
+      "run": 52093059341,
+      "job": 161076128502,
+      "dpi": 96,
+      "kind": "unaligned",
+      "observer_sha256": "8f0236bb9addbfc762e28a9e41cde3464f18cc7c29aee0f7732932a0e1fcaa45",
+      "raw_observation": null,
+      "failed_cycle": 12,
+      "job_before_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 37
+    },
+    {
+      "run": 52093059341,
+      "job": 161076128495,
+      "dpi": 144,
+      "kind": "unaligned",
+      "observer_sha256": "5fe66d299b8fdbd72502d414b32f358669c90b73dd73b283e7cf044848e1da67",
+      "raw_observation": null,
+      "failed_cycle": 12,
+      "job_before_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 37
+    },
+    {
+      "run": 52093059341,
+      "job": 161076128249,
+      "dpi": 96,
+      "kind": "conditional_delay",
+      "observer_sha256": "878fd9830e5f02f415f4f4ac650a1a426314471beb674e71576d3faf1036a9e0",
+      "raw_observation": null,
+      "failed_cycle": 12,
+      "job_before_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 37
+    },
+    {
+      "run": 52093059341,
+      "job": 161076128530,
+      "dpi": 144,
+      "kind": "conditional_delay",
+      "observer_sha256": "700caf1e47182287ab0c54fa5fecd05b4d2aa664d942a936190878fadad561a2",
+      "raw_observation": null,
+      "failed_cycle": 12,
+      "job_before_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 37
+    },
+    {
+      "run": 52093338683,
+      "job": 161077043706,
+      "dpi": 96,
+      "kind": "before_cup",
+      "observer_sha256": "9786e3114b7f6b791fe8ba2ee5c47ba71169d02f03459fd946cfcf50a47c7908",
+      "raw_observation": "mismatch step=1 before=78x24 window=0,0,77,23 after=1,80x24 window=0,0,79,23 cursor=79,23 cpr=1b5b32343b383052",
+      "failed_cycle": 1,
+      "job_before_cleanup": {
+        "active": 5,
+        "total": 7,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 7,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 99
+    },
+    {
+      "run": 52093338683,
+      "job": 161077044105,
+      "dpi": 144,
+      "kind": "before_cup",
+      "observer_sha256": "6c8aa736b2f926ea9e4771c9582b7372644344f89b9242e477efff21d863bf3e",
+      "raw_observation": "mismatch step=1 before=78x24 window=0,0,77,23 after=1,80x24 window=0,0,79,23 cursor=79,23 cpr=1b5b32343b383052",
+      "failed_cycle": 1,
+      "job_before_cleanup": {
+        "active": 4,
+        "total": 7,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 7,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 99
+    },
+    {
+      "run": 52093538572,
+      "job": 161077689711,
+      "dpi": 96,
+      "kind": "after_cpr",
+      "observer_sha256": "2df3d6b2857e789530587dcae9de6f9ce907bcac752b5123f48d94d8edbd43fc",
+      "raw_observation": "mismatch step=1 before=78x24 window=0,0,77,23 after=1,80x24 window=0,0,79,23 cursor=77,23 cpr=1b5b32343b373852",
+      "failed_cycle": 1,
+      "job_before_cleanup": {
+        "active": 7,
+        "total": 7,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 7,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 99
+    },
+    {
+      "run": 52093538572,
+      "job": 161077689330,
+      "dpi": 144,
+      "kind": "after_cpr",
+      "observer_sha256": "df74ce5b96552da6fbaa11bfbc1cd8d6454c5eaea260b1b43b1945d925c5f371",
+      "raw_observation": "mismatch step=1 before=78x24 window=0,0,77,23 after=1,80x24 window=0,0,79,23 cursor=77,23 cpr=1b5b32343b373852",
+      "failed_cycle": 1,
+      "job_before_cleanup": {
+        "active": 4,
+        "total": 7,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 7,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 99
+    },
+    {
+      "run": 52093785655,
+      "job": 161078504359,
+      "dpi": 96,
+      "kind": "both_orders",
+      "observer_sha256": "73ec1c1e430e21107ef18032d7e7d128e9366ba85b8e47e75171980929b0fa2f",
+      "raw_observation": null,
+      "failed_cycle": 12,
+      "job_before_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 37
+    },
+    {
+      "run": 52093785655,
+      "job": 161078504433,
+      "dpi": 144,
+      "kind": "both_orders",
+      "observer_sha256": "a7e2cac4e59371241c8072cfe4cf95eabf20265d2dd9313fd180823bb91ac352",
+      "raw_observation": null,
+      "failed_cycle": 12,
+      "job_before_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "job_after_cleanup": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "exit_after_cleanup": 37
+    }
+  ],
+  "private_non_input_desktop": {
+    "os": "Windows 11 26100.9711",
+    "compiler": "MinGW-w64",
+    "observer_sha256": "bc7a65f63fc1d1dad49fcad1909a22f90cbb8ec2b3516ee07a51c61062a91f13",
+    "stable_first_columns": [78,80,80,80,80,80,80,80,80,80,80,80],
+    "job_after": {
+      "active": 0,
+      "total": 51,
+      "terminated": 0
+    },
+    "dpi": 96
+  }
+}

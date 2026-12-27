@@ -46,12 +46,12 @@ Windows 11 26100.9711 为单屏 2560×1440，托管运行器为单屏 1024×768�
 
 ## 持续输出与标签回收
 
-[解压检查](../../tools/smoke_qt_archive.py)另有 `--session-cycles`。需要单屏 96 DPI、独立的 `--grid-observer` 和同一次构建的 ZIP 身份。该项始终在自有非输入桌面执行。在准备好[同包验证材料](../../third_party/qt/README.md#将同一次构建转到-windows-11-验证)的目录，以实际文件位置和原构建哈希执行下列命令。不要在本机加托管输入选项。
+[解压检查](../../tools/smoke_qt_archive.py)另有 `--session-cycles`。支持单屏 96 或 144 DPI，需要独立的 `--grid-observer` 和同一次构建的 ZIP 身份。该项始终在自有非输入桌面执行。在准备好[同包验证材料](../../third_party/qt/README.md#将同一次构建转到-windows-11-验证)的目录，以实际文件位置和原构建哈希执行下列命令。示例按本机 96 DPI 编写。144 DPI 时使用实测值，参数只检查显示环境，不改变设置。不要在本机加托管输入选项。
 
 ```powershell
 python -m tools.smoke_qt_archive local/restored `
   --observer "$bin/qt_archive_observer.exe" --grid-observer "$bin/qt_archive_grid.exe" `
-  --expected-archive-sha256 $expectedArchive --session-cycles
+  --expected-archive-sha256 $expectedArchive --session-cycles --expected-dpi 96
 ```
 
 [固定步骤](../../tools/qt_archive_cycles.py)在同一个窗口、同一个首标签里执行 12 轮。原始 cmd 每轮用内置循环输出 2,048 行短 ASCII，核对最后一个编号后进入控制台观察器。第二个标签单独启动 cmd 和相同的程序。先后核对两页的实际文字墨迹、焦点、点击、各自的输入字节、缓冲区、视口和右下角 CPR。点击第二页的关闭按钮后，该页 cmd 和控制台程序须各自返回 91。第一页的控制台程序恢复原模式后返回 0。同一 cmd 及其随包主机须贯穿所有轮次。每轮结束时外层 Job 应有 3 个活动进程，累计进程数为 `3 + 4 × 已完成轮数`。最后由第一 cmd 自然退出 37，入口也应为 37，51 个进程中活动和外层强制终止均须为 0。
@@ -61,6 +61,16 @@ python -m tools.smoke_qt_archive local/restored `
 最初用 `5b2a9ae` 的 ZIP 检查时，把后台首次读数当作切回后的预期，第一轮耗尽 48 次请求。随后两次单轮对照观察到第一次查询为 78×24，后续为 80×24。第二次对照在切回前就已两次读到 80×24。主屏有历史时滚动条占用两列，进入备用屏后不再保留该宽度。现允许后台第一次读到这两种尺寸之一，仍要求切回前后都达到 80×24，三处读数分别核对视口和 CPR。[反例](../../tools/test_qt_archive_cycles.py)拒绝滞留的 78 列、无关尺寸、残留进程和外层强制终止。
 
 在 Windows 11 26100.9711 的 2560×1440 单屏上，使用上述观察器复核 `05845d8` 的[同次构建](https://github.com/JavaZeroo/termforge/actions/runs/52087812577/job/161059265451)。ZIP 为 `7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4`。12 轮共 24 次活动标签采样通过。首轮第一次读到 78 列，其余轮第一次均为 80 列。全部 12 轮均在切回前达到 80×24。各轮结束均为 3 个活动进程，最终入口返回 37，Job 累计 51、活动 0、外层强制终止 0。资源原始样本仅留在本机。
+
+### 区分切换中的读数和稳定的网格
+
+用同一份 `05845d8` 工程 ZIP 和独立编译的观察器做[一次 144 DPI 检查](https://github.com/JavaZeroo/termforge/actions/runs/52092689259/job/161074955793)时，第五轮隐藏标签的第一次网格请求没有回复。清理前有 4 个活动进程，清理后为零，退出码 99 来自清理。原事件没有第二次原生读数，成因仍未知。增加记录后做[四组各 12 轮](https://github.com/JavaZeroo/termforge/actions/runs/52093059341)，第一次都已达到 80 列，未覆盖读到 78 列的分支。
+
+另用受控观察器紧靠进入备用屏做首次原生读取。在 96、144 DPI 均观察到缓冲区和视口从 78×24 恢复至 80×24，旧观察器会因两次尺寸不同而退出。把位置查询[安排在恢复之后](https://github.com/JavaZeroo/termforge/actions/runs/52093338683)，光标与 CPR 都为第 24 行第 80 列。先[读完回复再取得第二份尺寸](https://github.com/JavaZeroo/termforge/actions/runs/52093538572)，两者都为第 24 行第 78 列。试验用的等待只放在独立对照程序内。
+
+[网格客户端](../../tools/qt_archive_grid.cpp)会写出两端读数、光标和回复。[驱动](../../tools/qt_archive_cycles.py)仅在该隐藏标签进入备用屏时记录一次 78→80 的过渡。两次视口均须覆盖各自的整个缓冲区，光标必须位于其中一个右下角且 CPR 与其一致。过渡不计入稳定读数，紧接着必须完整核对 80×24。重复变化、已到达 80 列后再缩回、错误回复及普通场景中的变化均失败。
+
+同一旧包的[96 DPI](https://github.com/JavaZeroo/termforge/actions/runs/52093785655/job/161078504359)与[144 DPI](https://github.com/JavaZeroo/termforge/actions/runs/52093785655/job/161078504433)各按两种受控时序运行六轮。每次都观察到预设的过渡和后续稳定读数，每组最终均有 51 个进程、活动和外层强制终止均为零。Windows 11 本机单屏 96 DPI 用另编译的 MinGW-w64 观察器按自然时序跑 12 轮，首轮先读到稳定的 78 列，所有轮次均在切回前后读到 80 列。[同包身份、各观察器哈希和原失败](data/r35-grid-transition.json)只描述上述实验，未把受控时序带入产品。
 
 ## Qt 对应源码与替换
 
