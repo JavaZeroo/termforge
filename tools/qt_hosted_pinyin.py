@@ -76,12 +76,16 @@ def _input_provider(image, root):
 def _physical_candidate(host, window_class, rect, screen, *, root_hit):
     left, top, right, bottom = screen
     x, y, end_x, end_y = rect
-    return (root_hit and host == "TextInputHost.exe" and window_class == "Windows.UI.Core.CoreWindow" and
+    return (root_hit and ((host == "TextInputHost.exe" and window_class == "Windows.UI.Core.CoreWindow") or
+                          (host == "target" and window_class == WIN32_PINYIN)) and
             left <= x < end_x <= right and top <= y < end_y <= bottom and
             end_y - y < (bottom - top) // 2)
 
 
-def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
+WIN32_PINYIN = "Microsoft.IME.UIManager.CandidateWindow.Host"
+
+
+def candidate_rectangles(user, *, target_pid, input_windows=None, surface_audit=None):
     """Keep actual physical root hits separate from visible or cloaked input surfaces."""
     require_hosted()
     screen = _monitors(user)
@@ -107,6 +111,8 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
         pid = w.DWORD()
         if not get_pid(hwnd, c.byref(pid)):
             return None
+        if pid.value == target_pid:
+            return "target"
         handle = open_process(0x1000, False, pid.value)
         if not handle:
             return None
@@ -117,10 +123,8 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
                 return None
             path = Path(buffer.value)
             if path.name.lower() in ("textinputhost.exe", "chsime.exe", "ctfmon.exe"):
-                return _input_provider(path.resolve(), system) or "input-other"
-            if path.name.lower() in ("inputapp.exe", "applicationframehost.exe", "shellexperiencehost.exe", "explorer.exe", "qt_native_ime_tabs_test.exe", "win32app.exe"):
-                return path.name.lower()
-            return "unknown"
+                return _input_provider(path.resolve(), system)
+            return None
         finally:
             _checked(close(handle))
 
@@ -148,7 +152,6 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
                            w.HWND, w.DWORD, c.c_void_p, w.DWORD)
 
     results = []
-    audit = []
     for hwnd, sample in points.items():
         host = provider(hwnd)
         if not host:
@@ -157,6 +160,8 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
         rect = w.RECT()
         if not name(hwnd, buffer, len(buffer)) or not get_rect(hwnd, c.byref(rect)):
             continue
+        if host == "target" and buffer.value != WIN32_PINYIN:
+            continue
         bounds = [rect.left, rect.top, rect.right, rect.bottom]
         root = root_window(hwnd, 2) == hwnd
         point_hit = False
@@ -164,10 +169,6 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
             child, point = sample
             point_hit = (hit(point) == child and (child == hwnd or root_window(child, 2) == hwnd) and
                          rect.left <= point.x < rect.right and rect.top <= point.y < rect.bottom)
-        if root and visible(hwnd) and bounds[0] < right and bounds[2] > left and bounds[1] < bottom and bounds[3] > top:
-            known = buffer.value.startswith(("Qt","Windows.","IME","Cic","Microsoft.","ApplicationFrame","Shell_", "MSCTF"))
-            audit.append((host,buffer.value[:80] if known else "unclassified",bounds,point_hit))
-        if host not in ("ChsIME.exe", "ctfmon.exe", "TextInputHost.exe"):continue
         item = {"host": host, "class": buffer.value, "rect": bounds}
         if surface_audit is not None:
             cloaked = w.DWORD()
@@ -178,7 +179,6 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
             input_windows.append(item)
         if _physical_candidate(host, buffer.value, bounds, screen[0], root_hit=root and point_hit):
             results.append(bounds)
-    print("surface comparison",json.dumps(sorted(audit)[:12]),flush=True)
     return sorted(results)
 
 
@@ -256,7 +256,7 @@ class Observer:
         obs, target = state["profile"], state["focused"]
         current = state["targets"][target] if target >= 0 else {}
         surfaces = []
-        state["candidate_rects"] = candidate_rectangles(self.user, surface_audit=surfaces)
+        state["candidate_rects"] = candidate_rectangles(self.user, target_pid=self.process.pid, surface_audit=surfaces)
         source = state["targets"][0]
         clicks = [(e["kind"], e.get("plain")) for e in state["events"]
                   if e.get("target") == 0 and e["kind"] in ("press", "double", "release", "copy-key")]

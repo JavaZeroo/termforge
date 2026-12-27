@@ -88,9 +88,13 @@ def exercise(display, pid):
         check(language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
               "product Pinyin focus lost at " + name)
         display.until(lambda: bool(ink(xy)) == composing, "product preedit ink differs at " + name)
+        time.sleep(0.5)
+        x, y, _, height = cell_box(sample, *xy, dpi=display.dpi)
+        anchor = w.POINT(x, y + height)
+        _checked(_win32(user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))(window, c.byref(anchor)))
         windows, surfaces = [], []
-        event = {"phase": name, "xy": xy, "ink_px": ink(xy),
-                 "text_input_rects": candidate_rectangles(user, input_windows=windows, surface_audit=surfaces),
+        event = {"phase": name, "xy": xy, "ink_px": ink(xy), "anchor_px": [anchor.x, anchor.y],
+                 "text_input_rects": candidate_rectangles(user, target_pid=pid, input_windows=windows, surface_audit=surfaces),
                  "input_provider_windows": windows, "input_surfaces": surfaces}
         check(bool(event["ink_px"]) == composing, "unstable Pinyin ink at " + name)
         result["events"].append(event)
