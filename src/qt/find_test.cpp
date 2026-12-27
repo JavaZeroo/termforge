@@ -6,12 +6,15 @@
 #include "../../experiments/core/text_document.hpp"
 #include <QApplication>
 #include <QCheckBox>
+#include <QContextMenuEvent>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QInputMethodEvent>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QMenu>
 #include <QTest>
+#include <QTimer>
 #include <algorithm>
 #include <functional>
 #include <iostream>
@@ -25,6 +28,31 @@ using termforge::qt::test::selection_child;
 namespace {
 void require(bool condition, const std::string& message) {
     if (!condition) throw std::runtime_error(message);
+}
+void click_terminal_menu(TerminalWidget& terminal, const QString& text) {
+    bool clicked = false;
+    QTimer watch;
+    QObject::connect(&watch, &QTimer::timeout, &terminal, [&] {
+        auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+        if (!menu || !menu->isVisible()) return;
+        watch.stop();
+        if (menu->parentWidget() == &terminal) {
+            for (auto* item : menu->actions()) {
+                if (item->text() != text || !item->isEnabled()) continue;
+                const auto point = menu->actionGeometry(item).center();
+                if (menu->actionAt(point) != item) break;
+                clicked = true;
+                QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, point);
+                return;
+            }
+        }
+        menu->close();
+    });
+    watch.start(20);
+    const auto point = terminal.rect().center();
+    QContextMenuEvent event(QContextMenuEvent::Mouse, point, terminal.mapToGlobal(point));
+    QApplication::sendEvent(&terminal, &event);
+    require(clicked, "missing or disabled terminal menu item: " + text.toStdString());
 }
 std::string read_input(const QString& path) {
     QFile file(path);
@@ -300,10 +328,25 @@ int main(int argc, char** argv) {
                 "query text leaked into the first child input");
         require(read_input(second_input).empty(), "query text leaked into the second child input");
         second_window.activateWindow(); second_terminal.setFocus(); QTest::qWait(30);
+        click_terminal_menu(second_terminal, QStringLiteral("&Find...\tCtrl+Shift+F"));
+        auto* menu_field = second_window.findChild<QLineEdit*>(QStringLiteral("findQuery"));
+        require(menu_field && menu_field->hasFocus() && second_terminal.find_visible_for_test(),
+                "terminal menu did not open and focus Find");
+        await_grid(second, lifecycle, 80, 22);
+        QTest::keyClicks(menu_field, QStringLiteral("SEL_TAIL"));
+        await_find_done(second_terminal, second, lifecycle, "menu Find did not finish");
+        require(second_terminal.find_match_count_for_test() == 1, "menu Find missed its unique literal");
+        QTest::keyClick(menu_field, Qt::Key_Escape);
+        await_grid(second, lifecycle, 80, 24);
+        require(!second_terminal.find_visible_for_test() && second_terminal.hasFocus() &&
+                second_terminal.copy_selection().text == "SEL_TAIL" && read_input(second_input).empty(),
+                "menu Find lost focus, leaked input or discarded the match");
         QTest::keyClick(&second_terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
         auto* second_query = second_window.findChild<QLineEdit*>(QStringLiteral("findQuery"));
         require(second_query && second_query->hasFocus(), "second session Find did not focus its query");
         await_grid(second, lifecycle, 80, 22);
+        require(second_query->selectedText() == QStringLiteral("SEL_TAIL"),
+                "keyboard Find did not reuse the query from the menu");
         QTest::keyClicks(second_query, QStringLiteral("SEL_HEAD"));
         await_find_done(second_terminal, second, lifecycle, "second-session Find did not finish");
         require(second_terminal.find_match_count_for_test() > 0, "second session has no independent hit");
@@ -393,7 +436,7 @@ int main(int argc, char** argv) {
                      "\"multi_match_order\":true,\"wrap\":true,\"exact_highlight\":true,"
                      "\"history_reveal\":true,\"resize_source_migration\":true,"
                      "\"eviction_no_resurrection\":true,\"epoch_invalidation\":true,"
-                     "\"two_session_isolation\":true,\"query_zero_leak\":true,"
+                     "\"menu_find\":true,\"two_session_isolation\":true,\"query_zero_leak\":true,"
                      "\"escape_input_once\":true,\"empty_query\":true,\"case_toggle\":true,"
                      "\"limit_bytes\":true,\"return_f3\":true,\"real_4096_limit\":true,"
                      "\"real_1024_cap\":true,\"partial_scan_no_wrap\":true,\"offscreen_only\":true}\n";

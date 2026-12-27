@@ -337,11 +337,12 @@ static void keyboard_context_menu(TerminalWidget& terminal, bool physical) {
         }
         if (!menu || !menu->isVisible() || escape_sent) return;
         const auto actions = menu->actions();
-        expected = menu->parentWidget() == &terminal && actions.size() == 5 &&
+        expected = menu->parentWidget() == &terminal && actions.size() == 7 &&
             actions[0]->text() == "Copy" && !actions[0]->isEnabled() &&
             actions[1]->text() == "Paste" && actions[1]->isEnabled() &&
-            actions[2]->isSeparator() && actions[3]->text() == "Zoom In" && actions[3]->isEnabled() &&
-            actions[4]->text() == "Zoom Out" && actions[4]->isEnabled();
+            actions[2]->isSeparator() && actions[3]->text() == "&Find...\tCtrl+Shift+F" && actions[3]->isEnabled() &&
+            actions[4]->isSeparator() && actions[5]->text() == "Zoom In" && actions[5]->isEnabled() &&
+            actions[6]->text() == "Zoom Out" && actions[6]->isEnabled();
         try {
             escape_sent = true;
             if (physical) termforge::qt::hosted_test::send_scan(terminal, Qt::NoModifier, 0x01, menu);
