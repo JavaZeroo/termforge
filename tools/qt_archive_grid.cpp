@@ -169,7 +169,19 @@ void observe(const char* tab) {
             check(r.Left == 0 && r.Top == 0 && r.Right + 1 == info.dwSize.X && r.Bottom + 1 == info.dwSize.Y);
             const auto& pos = info.dwCursorPosition;
             check(reply == "\x1b[" + std::to_string(pos.Y + 1) + ";" + std::to_string(pos.X + 1) + "R");
-            const auto kind = action == 'd' || action == 'f' ? "find" : "ime";
+            const bool finding = action == 'd' || action == 'f';
+            if (finding) {
+                // These four U+0020 cells have no following text. Reflow
+                // copies their attributes independently of the text span.
+                CHAR_INFO cells[4]{};
+                SMALL_RECT rect{5, 4, 8, 4};
+                check(ReadConsoleOutputW(output, cells, {4, 1}, {}, &rect) &&
+                      rect.Left == 5 && rect.Right == 8 && rect.Top == 4 && rect.Bottom == 4);
+                for (const auto& cell : cells) {
+                    check(cell.Char.UnicodeChar == L' ' && (cell.Attributes & 0xf0) == BACKGROUND_GREEN);
+                }
+            }
+            const auto kind = finding ? "find" : "ime";
             std::fprintf(file, "%d %s %d %d %d %d\n", step, kind, info.dwSize.X, info.dwSize.Y, pos.X, pos.Y);
         } else if (action == 'b') {
             check(id == "1" && alternate);

@@ -275,17 +275,40 @@ diff --git a/src/buffer/out/textBuffer.cpp b/src/buffer/out/textBuffer.cpp
 +                const auto width = std::min(oldBuffer.GetSize().Width(), newWidth);
 +                mapping->spans.push_back({ oldY, 0, width, newY, 0, width });
 +            }
-@@ -3116,0 +3133,4 @@
-+            if (mapping && state.sourceColumnEnd > oldX && state.columnEnd > newX)
+@@ -3116,0 +3133,20 @@
++            if (mapping)
 +            {
-+                mapping->spans.push_back({ oldY, oldX, state.sourceColumnEnd, newY, newX, state.columnEnd });
++                // CopyTextFrom marks an empty source range consumed by
++                // returning the full row width. No glyph was copied.
++                auto oldEnd = oldRowLimit == 0 ? oldX : state.sourceColumnEnd;
++                auto newEnd = oldRowLimit == 0 ? newX : state.columnEnd;
++                // MeasureRight omits trailing spaces, but the attribute copy
++                // below keeps them. Include only the one-to-one suffix of a
++                // completed hard row. A wrapped successor can reuse the rest.
++                if (oldEnd == oldRowLimit && !oldRow.WasWrapForced() && oldEnd - oldX == newEnd - newX)
++                {
++                    const auto tail = std::min(oldBuffer.GetSize().Width() - oldEnd, newWidth - newEnd);
++                    oldEnd += tail;
++                    newEnd += tail;
++                }
++                if (oldEnd > oldX && newEnd > newX)
++                {
++                    mapping->spans.push_back({ oldY, oldX, oldEnd, newY, newX, newEnd });
++                }
 +            }
-@@ -3188,0 +3209,5 @@
+@@ -3186,0 +3223,12 @@
++        // Below the last text and cursor, only attributes are transferred.
++        // Never recover a character from a row that wasn't copied.
++        if (mapping && oldRow.GetLineRendition() == LineRendition::SingleWidth && oldRow.MeasureRight() == 0)
++        {
++            const auto width = std::min(oldBuffer.GetSize().Width(), newWidth);
++            mapping->spans.push_back({ oldY, 0, width, newY, 0, width });
++        }
++    }
++
 +    if (mapping)
 +    {
 +        mapping->firstRetainedRow = std::max<til::CoordType>(0, newY - newHeight);
-+    }
-+
 diff --git a/src/buffer/out/textBuffer.hpp b/src/buffer/out/textBuffer.hpp
 --- a/src/buffer/out/textBuffer.hpp
 +++ b/src/buffer/out/textBuffer.hpp

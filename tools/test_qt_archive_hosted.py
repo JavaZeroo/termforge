@@ -89,17 +89,35 @@ class HostedInteractionTest(unittest.TestCase):
     def test_find_receiver_checks_both_dimensions_focus_and_selection(self):
         sample = {"marker_px": (55, 99), "cell_px": (9, 22), "child_grid_and_cpr": (80, 24)}
         display = Mock(steps={2: 8})
-        display.until.side_effect = lambda predicate, _: predicate()
+        def until(predicate, message):
+            if not (value := predicate()):
+                raise RuntimeError(message)
+            return value
+
+        display.until.side_effect = until
         native = Mock()
         native.sequence.side_effect = [17, 18]
         display.request.side_effect = ["8 find 80 22 11 6", "8 find 80 24 11 6", "8 find 80 24 11 6"]
-        with patch.object(hosted, "_client"), patch.object(hosted, "find_highlight", return_value=True):
+        with patch.object(hosted, "_client", return_value=(1, 1, b"")), \
+                patch.object(hosted, "marker", return_value=(55, 121, 9, 22)) as marker, \
+                patch.object(hosted, "find_highlight", return_value=True):
             result = hosted.exercise_find(display, native, sample)
+            self.assertEqual(marker.call_count, 2)
         self.assertEqual(result["grids"], [(80, 22), (80, 24)])
         self.assertEqual(result["cell_px"], (82, 165, 9, 22))
         native.owned_clipboard.assert_called_once_with(18)
         display.request.assert_called_with(2, "f")
         native.chord.assert_called_with(0x11, 0x10, ord("V"))
+        display.request.side_effect = ["8 find 80 22 11 6"]
+        with patch.object(hosted, "_client", return_value=(1, 1, b"")), \
+                patch.object(hosted, "marker", return_value=None), \
+                patch.object(hosted, "find_highlight", return_value=True), \
+                self.assertRaisesRegex(RuntimeError, "lost the marker"):
+            hosted.exercise_find(display, native, sample)
+        for bad in ("8 find 78 22 11 6", "8 find 80 21 11 6"):
+            display.request.side_effect = [bad]
+            with self.assertRaisesRegex(RuntimeError, "unexpected Find grid"):
+                hosted.exercise_find(display, native, sample)
         for bad in ("8 find 80 22 12 6", "9 find 80 22 11 6", "8 grid 80 22 11 6"):
             display.request.side_effect = [bad]
             with self.assertRaisesRegex(RuntimeError, "Find changed"):

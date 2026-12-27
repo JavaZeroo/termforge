@@ -171,19 +171,23 @@ def exercise_find(display, native, sample):
         fields = display.request(2, action).split()
         if (len(fields) != 6 or fields[:2] != [str(display.steps[2]), "find"] or fields[4:] != ["11", "6"]):
             raise RuntimeError("Find changed the child cursor, input or CPR")
-        return int(fields[2]), int(fields[3])
+        observed = int(fields[2]), int(fields[3])
+        if observed not in ((columns, rows), opened):
+            raise RuntimeError(f"unexpected Find grid {observed}, expected {(columns, rows)} or {opened}")
+        return observed
 
     def highlighted(bgr):
-        return find_highlight(_client(display.user, display.window), cell, bgr)
+        frame = _client(display.user, display.window)
+        return marker(*frame, 2) == (x, y + ch, cw, ch) and find_highlight(frame, cell, bgr)
 
-    native.chord(control, shift, ord("F"))
     opened = columns, rows - 2
+    native.chord(control, shift, ord("F"))
     display.until(lambda: grid() == opened, "Find did not shrink the primary application grid")
     native.chord(ord("E"))
-    display.until(lambda: highlighted(bytes((90, 190, 221))), "Find did not highlight the base letter")
+    display.until(lambda: highlighted(bytes((90, 190, 221))), "Find lost the marker or base letter highlight")
     native.chord(0x1B)
     display.until(lambda: grid() == (columns, rows), "Escape did not restore the application grid")
-    display.until(lambda: highlighted(bytes((218, 155, 89))), "Find did not keep the selected cell")
+    display.until(lambda: highlighted(bytes((218, 155, 89))), "Find lost the marker or selected cell")
     previous = native.sequence()
     native.chord(control, shift, ord("C"))
 
