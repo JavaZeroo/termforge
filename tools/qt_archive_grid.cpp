@@ -129,11 +129,25 @@ void observe(const char* tab) {
         if (action == 'g') {
             CONSOLE_SCREEN_BUFFER_INFO info{};
             check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
+#ifdef OBSERVE_IN_FLIGHT_GRID
+            if (info.dwSize.X==78 && id=="1" && step==1) Sleep(180);
+#endif
             write(output, L"\x1b[500;500H");
             const auto reply = cpr();
             const auto& r = info.srWindow;
             CONSOLE_SCREEN_BUFFER_INFO placed{};
-            check(GetConsoleScreenBufferInfo(output, &placed) &&
+            const auto after = GetConsoleScreenBufferInfo(output, &placed);
+            if (!after || placed.dwSize.X != info.dwSize.X || placed.dwSize.Y != info.dwSize.Y ||
+                placed.dwCursorPosition.X != r.Right || placed.dwCursorPosition.Y != r.Bottom) {
+                std::fprintf(file, "mismatch step=%d before=%dx%d window=%d,%d,%d,%d after=%ld,%dx%d window=%d,%d,%d,%d cursor=%d,%d cpr=",
+                             step, info.dwSize.X, info.dwSize.Y, r.Left,r.Top,r.Right,r.Bottom, (long)after,
+                             placed.dwSize.X, placed.dwSize.Y, placed.srWindow.Left, placed.srWindow.Top,
+                             placed.srWindow.Right, placed.srWindow.Bottom, placed.dwCursorPosition.X, placed.dwCursorPosition.Y);
+                for (unsigned char byte : reply) std::fprintf(file,"%02x",static_cast<unsigned>(byte));
+                std::fputc('\n',file);
+                std::fflush(file);
+            }
+            check(after &&
                   placed.dwSize.X == info.dwSize.X && placed.dwSize.Y == info.dwSize.Y &&
                   placed.dwCursorPosition.X == r.Right && placed.dwCursorPosition.Y == r.Bottom);
             std::fprintf(file, "%d grid %d %d %d %d %d %d ", step, info.dwSize.X, info.dwSize.Y,

@@ -220,6 +220,7 @@ class ArchiveDisplay:
 
     def grid(self, tab):
         response = self.request(tab, "g")
+        print(f"observed {tab} result {response}", flush=True)
         index, kind, columns, rows, left, top, right, bottom, reply = response.split()
         size = int(columns), int(rows)
         if (int(index) != self.steps[tab] or kind != "grid" or min(size) < 12 or
