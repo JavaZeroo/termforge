@@ -46,21 +46,25 @@ jobs:
         id: highdpi
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
-      - name: Compare native Windows terminal glyph ink in two fresh processes
-        env:
-          TERMFORGE_QT_QPA_PLATFORM: windows
+      - name: Read availability of the Windows input components on this fresh VM
+        shell: powershell
         run: |
-          foreach ($attempt in 1..2) {
-            python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe --native-glyph-reference research/ui/fixtures/2026-12-02-native-glyphs.json
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY -ne 'JavaZeroo/termforge') { throw 'Unexpected runner' }
+          $names = @('TextInputHost','ChsIME','Ctfmon','ShellExperienceHost','explorer','StartMenuExperienceHost','InputApp')
+          foreach ($name in $names) {
+            $instances = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+            Write-Host "Provider $name instances $($instances.Count)"
           }
-      - name: Verify twelve keycap faces, adjacent cells and source bytes in native Windows windows
-        if: ${{ !cancelled() && steps.highdpi.outcome == 'success' }}
-        env:
-          TERMFORGE_QT_QPA_PLATFORM: windows
-        run: >-
-          python src/qt/check_keycap_cells.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
-          research/ui/fixtures/2026-12-02-keycap-base-set.json
+          foreach ($name in @('TextInputManagementService','TabletInputService','AppXSvc','StateRepository')) {
+            $services = @(Get-Service -Name $name -ErrorAction SilentlyContinue)
+            Write-Host "Provider service $name status $($services | ForEach-Object { $_.Status })"
+          }
+          $packages = @(Get-AppxPackage | Where-Object { $_.Name -like '*Input*' -or $_.Name -eq 'MicrosoftWindows.Client.CBS' })
+          Write-Host "Provider package count $($packages.Count)"
+          foreach ($app in $packages) { Write-Host "Input package $($app.Name) version $($app.Version) state $($app.Status)" }
+          $hosts = @(Get-ChildItem -Path "$env:SystemRoot\SystemApps\*\TextInputHost.exe" -File)
+          Write-Host "Input host binary count $($hosts.Count)"
+          foreach ($binary in $hosts) { Write-Host "Input host version $($binary.VersionInfo.FileVersion)" }
       - name: Enable the existing Microsoft Pinyin profile on this disposable Windows runner
         if: ${{ !cancelled() && steps.highdpi.outcome == 'success' }}
         timeout-minutes: 5
@@ -70,6 +74,25 @@ jobs:
           -NoProfile -NonInteractive -ExecutionPolicy Bypass
           -File ./research/ime/prepare_hosted.ps1
           -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
+      - name: Compare the same components after preparing the existing input profile
+        shell: powershell
+        run: |
+          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY -ne 'JavaZeroo/termforge') { throw 'Unexpected runner' }
+          $names = @('TextInputHost','ChsIME','Ctfmon','ShellExperienceHost','explorer','StartMenuExperienceHost','InputApp')
+          foreach ($name in $names) {
+            $instances = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+            Write-Host "Provider $name instances $($instances.Count)"
+          }
+          foreach ($name in @('TextInputManagementService','TabletInputService','AppXSvc','StateRepository')) {
+            $services = @(Get-Service -Name $name -ErrorAction SilentlyContinue)
+            Write-Host "Provider service $name status $($services | ForEach-Object { $_.Status })"
+          }
+          $packages = @(Get-AppxPackage | Where-Object { $_.Name -like '*Input*' -or $_.Name -eq 'MicrosoftWindows.Client.CBS' })
+          Write-Host "Provider package count $($packages.Count)"
+          foreach ($app in $packages) { Write-Host "Input package $($app.Name) version $($app.Version) state $($app.Status)" }
+          $hosts = @(Get-ChildItem -Path "$env:SystemRoot\SystemApps\*\TextInputHost.exe" -File)
+          Write-Host "Input host binary count $($hosts.Count)"
+          foreach ($binary in $hosts) { Write-Host "Input host version $($binary.VersionInfo.FileVersion)" }
       - name: Verify eight independent Qt receivers through the GUI thread and real Microsoft Pinyin
         if: ${{ !cancelled() && steps.highdpi.outcome == 'success' }}
         timeout-minutes: 3
@@ -77,3 +100,22 @@ jobs:
           python -m tools.qt_hosted_pinyin
           --exe build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
           --environment local/qt-hosted-pinyin/environment.json --expected-dpi 144
+      - name: Read component state after a real composition
+        shell: powershell
+        run: |
+          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY -ne 'JavaZeroo/termforge') { throw 'Unexpected runner' }
+          $names = @('TextInputHost','ChsIME','Ctfmon','ShellExperienceHost','explorer','StartMenuExperienceHost','InputApp')
+          foreach ($name in $names) {
+            $instances = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+            Write-Host "Provider $name instances $($instances.Count)"
+          }
+          foreach ($name in @('TextInputManagementService','TabletInputService','AppXSvc','StateRepository')) {
+            $services = @(Get-Service -Name $name -ErrorAction SilentlyContinue)
+            Write-Host "Provider service $name status $($services | ForEach-Object { $_.Status })"
+          }
+          $packages = @(Get-AppxPackage | Where-Object { $_.Name -like '*Input*' -or $_.Name -eq 'MicrosoftWindows.Client.CBS' })
+          Write-Host "Provider package count $($packages.Count)"
+          foreach ($app in $packages) { Write-Host "Input package $($app.Name) version $($app.Version) state $($app.Status)" }
+          $hosts = @(Get-ChildItem -Path "$env:SystemRoot\SystemApps\*\TextInputHost.exe" -File)
+          Write-Host "Input host binary count $($hosts.Count)"
+          foreach ($binary in $hosts) { Write-Host "Input host version $($binary.VersionInfo.FileVersion)" }

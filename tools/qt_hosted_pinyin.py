@@ -117,8 +117,10 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
                 return None
             path = Path(buffer.value)
             if path.name.lower() in ("textinputhost.exe", "chsime.exe", "ctfmon.exe"):
-                return _input_provider(path.resolve(), system)
-            return None
+                return _input_provider(path.resolve(), system) or "input-other"
+            if path.name.lower() in ("inputapp.exe", "applicationframehost.exe", "shellexperiencehost.exe", "explorer.exe", "qt_native_ime_tabs_test.exe", "win32app.exe"):
+                return path.name.lower()
+            return "unknown"
         finally:
             _checked(close(handle))
 
@@ -146,6 +148,7 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
                            w.HWND, w.DWORD, c.c_void_p, w.DWORD)
 
     results = []
+    audit = []
     for hwnd, sample in points.items():
         host = provider(hwnd)
         if not host:
@@ -161,6 +164,10 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
             child, point = sample
             point_hit = (hit(point) == child and (child == hwnd or root_window(child, 2) == hwnd) and
                          rect.left <= point.x < rect.right and rect.top <= point.y < rect.bottom)
+        if root and visible(hwnd) and bounds[0] < right and bounds[2] > left and bounds[1] < bottom and bounds[3] > top:
+            known = buffer.value.startswith(("Qt","Windows.","IME","Cic","Microsoft.","ApplicationFrame","Shell_", "MSCTF"))
+            audit.append((host,buffer.value[:80] if known else "unclassified",bounds,point_hit))
+        if host not in ("ChsIME.exe", "ctfmon.exe", "TextInputHost.exe"):continue
         item = {"host": host, "class": buffer.value, "rect": bounds}
         if surface_audit is not None:
             cloaked = w.DWORD()
@@ -171,6 +178,7 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
             input_windows.append(item)
         if _physical_candidate(host, buffer.value, bounds, screen[0], root_hit=root and point_hit):
             results.append(bounds)
+    print("surface comparison",json.dumps(sorted(audit)[:12]),flush=True)
     return sorted(results)
 
 
