@@ -1,0 +1,71 @@
+"""Synthetic controls only. Tests never call the host input or clipboard APIs."""
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+from tools import qt_archive_hosted as hosted
+
+
+class HostedInteractionTest(unittest.TestCase):
+    def test_local_and_self_hosted_desktops_are_rejected(self):
+        with patch.object(os, "environ", {}):
+            with self.assertRaises(RuntimeError):
+                hosted.HostedDesktop(None, None)
+            os.environ.update(GITHUB_ACTIONS="true", GITHUB_REPOSITORY="JavaZeroo/termforge",
+                              RUNNER_ENVIRONMENT="self-hosted")
+            with self.assertRaises(RuntimeError):
+                hosted.require_hosted()
+            os.environ.update(GITHUB_REPOSITORY="other/termforge", RUNNER_ENVIRONMENT="github-hosted")
+            with self.assertRaises(RuntimeError):
+                hosted.require_hosted()
+
+    def test_foreground_must_still_belong_to_the_expected_process(self):
+        native = hosted.Foreground.__new__(hosted.Foreground)
+        native.pid, native.window = 39, 3
+        native.send = Mock()
+        native.owner = Mock(return_value=41)
+        with patch.object(hosted, "require_hosted"):
+            with self.assertRaisesRegex(RuntimeError, "owner"):
+                native.chord(0x11, 0x4C)
+            native.check_owner = Mock()
+            native.foreground = Mock(return_value=4)
+            with self.assertRaisesRegex(RuntimeError, "outside"):
+                native.chord(0x11, 0x4C)
+        native.send.assert_not_called()
+
+    def test_extended_home_and_end_release_flags(self):
+        for vk in (0x23, 0x24):
+            self.assertEqual(hosted.keyboard(vk).data.key.flags, 1)
+            self.assertEqual(hosted.keyboard(vk, True).data.key.flags, 3)
+        self.assertEqual(hosted.keyboard(0x11, True).data.key.flags, 2)
+
+    def test_virtual_desktop_coordinates(self):
+        for width in (1024, 1920, 2560):
+            for i in (0, 1, 17, width // 2, width - 1):
+                self.assertEqual(hosted.normalized(i - 200, -200, width) * width // 65536, i)
+        for pixel in (-1, 100):
+            with self.assertRaises(ValueError):
+                hosted.normalized(pixel, 0, 100)
+
+    def test_cpr_without_matching_native_coordinates_is_not_success(self):
+        reply = "1b5b373b313252"
+        self.assertEqual(hosted.check_cursor(f"4 cursor 11 6 {reply}", 4, 12, 7)["native_xy"], [11, 6])
+        for bad in ("4 cursor 12 6 " + reply, "3 cursor 11 6 " + reply, "4 cursor 11 6 1b5b313b3152"):
+            with self.assertRaises(RuntimeError):
+                hosted.check_cursor(bad, 4, 12, 7)
+
+    def test_paste_failure_prevents_followup_keys_and_success(self):
+        display = Mock()
+        display.result = {"client_samples": [{"tab": 2, "marker_px": [45, 88], "cell_px": [9, 22]}]}
+        display.steps = {1: 4, 2: 7}
+        display.request.side_effect = ["7 cursor 11 6 1b5b373b313252", "7 cursor 0 0 1b5b313b3152",
+                                       "4 bracketed", "4 incorrect"]
+        display.until.side_effect = [True, True, (45, 110, 9, 22), True, True, True]
+        with patch.object(hosted, "Foreground") as factory:
+            with self.assertRaisesRegex(RuntimeError, "pasted"):
+                hosted.exercise_hosted(display, 1)
+        factory.return_value.chord.assert_called_with(0x11, 0x10, ord("V"))
+
+
+if __name__ == "__main__":
+    unittest.main()

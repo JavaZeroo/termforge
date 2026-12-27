@@ -1,0 +1,172 @@
+"""Foreground input checks for the relocated EXE on a disposable GitHub Windows runner."""
+import ctypes as c
+from ctypes import wintypes as w
+import os
+
+from tools.qt_archive_display import _checked, _client, _focus, _win32, marker
+
+
+def require_hosted():
+    if (os.name != "nt" or os.environ.get("GITHUB_ACTIONS") != "true" or
+            os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or
+            os.environ.get("GITHUB_REPOSITORY", "").casefold() != "javazeroo/termforge"):
+        raise RuntimeError("foreground archive checks require this project's disposable Windows runner")
+
+
+class HostedDesktop:
+    """Borrow the hosted worker's desktop. It must never be closed or switched."""
+    full_name = None
+
+    def __init__(self, user, kernel):
+        require_hosted()
+        tid = _win32(kernel, "GetCurrentThreadId", w.DWORD)()
+        self.handle = _checked(_win32(user, "GetThreadDesktop", w.HANDLE, w.DWORD)(tid))
+
+    def close(self, result):
+        result["borrowed_hosted_desktop"] = True
+        return True
+
+
+class _Mouse(c.Structure):
+    _fields_ = [("x", w.LONG), ("y", w.LONG), ("data", w.DWORD), ("flags", w.DWORD),
+                ("time", w.DWORD), ("extra", c.c_size_t)]
+
+
+class _Key(c.Structure):
+    _fields_ = [("vk", w.WORD), ("scan", w.WORD), ("flags", w.DWORD),
+                ("time", w.DWORD), ("extra", c.c_size_t)]
+
+
+class _Payload(c.Union):
+    _fields_ = [("mouse", _Mouse), ("key", _Key)]
+
+
+class _Input(c.Structure):
+    _fields_ = [("type", w.DWORD), ("data", _Payload)]
+
+
+def keyboard(vk, release=False):
+    flags = (1 if vk in (0x23, 0x24) else 0) | (2 if release else 0)
+    return _Input(1, _Payload(key=_Key(vk, 0, flags)))
+
+
+def normalized(pixel, first, extent):
+    if not 0 <= pixel - first < extent or extent > 65536:
+        raise ValueError("point outside the hosted desktop")
+    return int((pixel - first + 0.5) * 65536 / extent)
+
+
+def check_cursor(response, step, column, row):
+    expected = f"\x1b[{row};{column}R".encode().hex()
+    if response != f"{step} cursor {column - 1} {row - 1} {expected}":
+        raise RuntimeError(f"native position or CPR mismatch at step {step}")
+    return {"native_xy": [column - 1, row - 1], "reply_hex": expected}
+
+
+class Foreground:
+    def __init__(self, display, pid):
+        require_hosted()
+        self.user, self.window, self.pid = display.user, display.window, pid
+        self.foreground = _win32(self.user, "GetForegroundWindow", w.HWND)
+        self.owner = _win32(self.user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
+        self.send = _win32(self.user, "SendInput", w.UINT, w.UINT, c.POINTER(_Input), c.c_int)
+        self.sequence = _win32(self.user, "GetClipboardSequenceNumber", w.DWORD)
+        self.check_owner()
+        _win32(self.user, "SetForegroundWindow", w.BOOL, w.HWND)(self.window)
+        display.until(lambda: self.foreground() == self.window and all(_focus(self.user, self.window).values()),
+                      "relocated product did not acquire foreground focus")
+
+    def check_owner(self):
+        actual = w.DWORD()
+        _checked(self.owner(self.window, c.byref(actual)))
+        if actual.value != self.pid:
+            raise RuntimeError("product window changed owner")
+
+    def submit(self, entries):
+        require_hosted()
+        self.check_owner()
+        if self.foreground() != self.window or not all(_focus(self.user, self.window).values()):
+            raise RuntimeError("refusing to send input outside the product window")
+        count = len(entries)
+        sent = self.send(count, (_Input * count)(*entries), c.sizeof(_Input))
+        if sent != count:
+            # Release only keys/buttons whose press could have reached the desktop.
+            for entry in reversed(entries[:sent]):
+                if entry.type == 1 and not entry.data.key.flags & 2:
+                    self.send(1, c.byref(keyboard(entry.data.key.vk, True)), c.sizeof(_Input))
+                elif entry.type == 0 and entry.data.mouse.flags & 2:
+                    self.send(1, c.byref(_Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))), c.sizeof(_Input))
+            raise RuntimeError(f"partial Windows input {sent}/{count}")
+
+    def chord(self, *keys):
+        self.submit([keyboard(k) for k in keys] + [keyboard(k, True) for k in reversed(keys)])
+
+    def drag(self, start, end):
+        to_screen = _win32(self.user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
+        at = _win32(self.user, "WindowFromPoint", w.HWND, w.POINT)
+        root = _win32(self.user, "GetAncestor", w.HWND, w.HWND, w.UINT)
+        metric = _win32(self.user, "GetSystemMetrics", c.c_int, c.c_int)
+        left, top, width, height = (metric(n) for n in (76, 77, 78, 79))
+
+        def move(position):
+            point = w.POINT(*position)
+            _checked(to_screen(self.window, c.byref(point)))
+            if root(at(point), 2) != self.window:
+                raise RuntimeError("hosted pointer target is covered or outside the product")
+            x, y = normalized(point.x, left, width), normalized(point.y, top, height)
+            return _Input(0, _Payload(mouse=_Mouse(x, y, 0, 0xE001)))  # Absolute, virtual desk, no coalescing.
+
+        self.submit([move(start), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 2))),
+                     move(end), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))])
+
+
+def exercise_hosted(display, pid):
+    """Copy a history selection in tab 2, then verify a bracketed paste in tab 1."""
+    control, shift = 0x11, 0x10
+    native = Foreground(display, pid)
+    sample = display.result["client_samples"][-1]
+    if sample["tab"] != 2:
+        raise RuntimeError("expected the second tab after reactivation")
+
+    def locate(tab=2):
+        return marker(*_client(display.user, display.window), tab)
+
+    def cursor(action, column, row):
+        return check_cursor(display.request(2, action), display.steps[2], column, row)
+
+    def expect(action, reply):
+        if display.request(1, action) != f"{display.steps[1]} {reply}":
+            raise RuntimeError(f"tab 1 did not report {reply}")
+
+    before = cursor("m", 12, 7)
+    x, y = sample["marker_px"]
+    cw, ch = sample["cell_px"]
+    display.until(lambda: locate() == (x, y + ch, cw, ch), "tab 2 did not paint its main page")
+    native.chord(control, ord("L"))
+    display.until(lambda: locate() is None, "Ctrl+L did not remove the main page marker")
+    after = cursor("c", 1, 1)
+    native.chord(control, shift, 0x24)  # Home
+    hx, hy, hw, hh = display.until(locate, "history did not retain the cleared page")
+    if (hx, hw, hh) != (x, cw, ch):
+        raise RuntimeError("history marker cell layout changed")
+    text_y = round(hy + 2.5 * ch)
+    native.drag((round(x + 0.2 * cw), text_y), (round(x + 6 * cw), text_y))
+    previous = native.sequence()
+    native.chord(control, shift, ord("C"))
+    display.until(lambda: native.sequence() not in (0, previous), "history copy did not change the clipboard")
+    native.chord(control, shift, 0x23)  # End
+    display.until(lambda: locate() is None, "tab 2 did not return to the live page")
+    native.drag((18, 12), (18, 12))
+    display.until(lambda: locate(1), "tab 1 did not regain its painted grid")
+    expect("b", "bracketed")
+    native.chord(control, shift, ord("V"))
+    expect("v", "pasted")
+    native.chord(0xBE)  # First ordinary key following the paste, US period.
+    expect("k", "resumed")
+    native.drag((98, 12), (98, 12))
+    display.until(lambda: locate(1) is None, "tab 2 did not regain its live page")
+    restored = cursor("c", 1, 1)
+    return {"before_clear": before, "after_clear": after, "after_switch": restored,
+            "history_marker_px": [hx, hy], "source_tab": 2, "destination_tab": 1,
+            "selection_utf8_hex": "A中e\u0301|Z".encode().hex(),
+            "bracketed_paste": True, "next_key": ".", "input": "SendInput"}

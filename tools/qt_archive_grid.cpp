@@ -42,6 +42,16 @@ void observe(const char* tab) {
               ReadConsoleW(input, &key, 1, &count, nullptr) && count == 1 && key < 128);
         return static_cast<char>(key);
     };
+    const auto cpr = [&] {
+        write(output, L"\x1b[6n");
+        std::string reply;
+        do {
+            check(reply.size() < 24);
+            reply += get();
+        } while (reply.back() != 'R');
+        return reply;
+    };
+    bool alternate = true;
     write(output, L"\x1b[?1049h\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h");
     write(output, id == "1" ? L"\x1b[4;6H\x1b[41m    " : L"\x1b[4;6H\x1b[42m    ");
     write(output, L"\x1b[0m\x1b[6;6HA\u4e2de\u0301|Z");
@@ -58,7 +68,8 @@ void observe(const char* tab) {
         const auto action = std::fgetc(cmd);
         std::fclose(cmd);
         if (action == 'x') {
-            write(output, L"\x1b[?1006l\x1b[?1000l\x1b[?1049l");
+            write(output, L"\x1b[?1006l\x1b[?1000l");
+            if (alternate) write(output, L"\x1b[?1049l");
             check(SetConsoleMode(output, old_output) && SetConsoleMode(input, old_input));
             std::fputs("done\n", file);
             check(std::fclose(file) == 0);
@@ -67,17 +78,51 @@ void observe(const char* tab) {
         if (action == 'g') {
             CONSOLE_SCREEN_BUFFER_INFO info{};
             check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
-            write(output, L"\x1b[500;500H\x1b[6n");
-            std::string reply;
-            do {
-                check(reply.size() < 24);
-                reply += get();
-            } while (reply.back() != 'R');
+            write(output, L"\x1b[500;500H");
+            const auto reply = cpr();
             const auto& r = info.srWindow;
             std::fprintf(file, "%d grid %d %d %d %d %d %d ", step, info.dwSize.X, info.dwSize.Y,
                         r.Left, r.Top, r.Right, r.Bottom);
             for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));
             std::fputc('\n', file);
+        } else if (action == 'm' || action == 'c') {
+            // Return the second console to its main page with a unique marker
+            // one row below the alternate-page control. Query without moving
+            // the cursor, both before and after the user's Clear Screen.
+            check(id == "2" && alternate == (action == 'm'));
+            if (alternate) {
+                write(output, L"\x1b[?1006l\x1b[?1000l\x1b[?1049l\x1b[2J\x1b[H");
+                alternate = false;
+                write(output, L"\x1b[5;6H\x1b[42m    \x1b[0m\x1b[7;6HA\u4e2de\u0301|Z");
+            }
+            const auto reply = cpr();
+            CONSOLE_SCREEN_BUFFER_INFO info{};
+            check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
+            std::fprintf(file, "%d cursor %d %d ", step, info.dwCursorPosition.X, info.dwCursorPosition.Y);
+            for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));
+            std::fputc('\n', file);
+        } else if (action == 'b') {
+            check(id == "1" && alternate);
+            write(output, L"\x1b[?2004h\x1b[8;1H");
+            check(cpr() == "\x1b[8;1R");
+            std::fprintf(file, "%d bracketed\n", step);
+        } else if (action == 'v') {
+            // Retain only a strict match against the synthetic selection. An
+            // unexpected clipboard value must never appear in a log or file.
+            check(id == "1" && alternate);
+            constexpr std::wstring_view expected = L"\x1b[200~A\u4e2de\u0301|Z\x1b[201~";
+            for (const wchar_t unit : expected) {
+                wchar_t key{};
+                DWORD count{};
+                check(GetTickCount64() < deadline &&
+                      ReadConsoleW(input, &key, 1, &count, nullptr) && count == 1 && key == unit);
+            }
+            write(output, L"\x1b[?2004l");
+            check(cpr() == "\x1b[8;1R");
+            std::fprintf(file, "%d pasted\n", step);
+        } else if (action == 'k') {
+            check(id == "1" && get() == '.' && cpr() == "\x1b[8;1R");
+            std::fprintf(file, "%d resumed\n", step);
         } else if (action == 'i') {
             std::string reply;
             do {

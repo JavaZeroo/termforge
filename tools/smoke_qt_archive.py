@@ -1,4 +1,4 @@
-"""Relocate the reviewed product through ZIP, then exercise the unmodified entry on a private desktop."""
+"""Relocate the product through ZIP, exercising the unmodified entry on a private desktop by default."""
 import argparse
 import base64
 import ctypes as c
@@ -90,7 +90,7 @@ def entry_window(user, desktop, pid, title_text="TermForge — local shells"):
     return windows[0] if len(windows) == 1 else None
 
 
-def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer):
+def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer, hosted_pid=None):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -179,7 +179,7 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
             return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 91, "first_exit": 91}
         if display:
             display.start(2)
-            display.exercise()
+            display.exercise(hosted_pid=hosted_pid)
         enter("IF DEFINED TFPRIMARY EXIT 91")
         enter("EXIT 23")
         expect_exit(second, 23)
@@ -307,7 +307,12 @@ def verify_failure_text(kernel, desktop, home, system, window, pid, expected, ob
 
 
 def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None,
-           qt_candidates=None):
+           qt_candidates=None, hosted=False):
+    if hosted:
+        from tools.qt_archive_hosted import HostedDesktop, require_hosted
+        require_hosted()
+        if not grid_observer or failure or close_window or qt_candidates:
+            raise ValueError("hosted input requires the intact product and both grid observers")
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user = c.WinDLL("user32", use_last_error=True)
     root = Path(os.environ["SystemRoot"])
@@ -331,7 +336,7 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
                 product / "platforms/qwindows.dll"}
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
     with ExitStack() as stack:
-        desktop = OwnedTestDesktop()
+        desktop = HostedDesktop(user, kernel) if hosted else OwnedTestDesktop()
         cleanup = {}
         product_observation = None
         if failure:
@@ -401,10 +406,11 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
             if grid_observer:
                 # GetGUIThreadInfo must run on the same desktop as the window.
                 # The fresh worker exits before the owned desktop is reclaimed.
-                job.check(win32(user, "SetThreadDesktop", w.BOOL, w.HANDLE)(desktop.handle))
+                if not hosted:
+                    job.check(win32(user, "SetThreadDesktop", w.BOOL, w.HANDLE)(desktop.handle))
                 job.check(win32(user, "SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4))
             return exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window,
-                                 home=home, grid_observer=grid_observer)
+                                 home=home, grid_observer=grid_observer, hosted_pid=info.pid if hosted else None)
         if grid_observer:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(max_workers=1) as worker:
@@ -428,11 +434,18 @@ def main():
     parser.add_argument("staging", type=Path)
     parser.add_argument("--observer", type=Path, help="Use the separately built native UI Automation test client")
     parser.add_argument("--grid-observer", type=Path, help="Check painted cell hits, CPR and real cmd child grids")
+    parser.add_argument("--hosted-interaction", action="store_true",
+                        help="Also check foreground clear, history, drag and paste on a disposable GitHub VM")
     parser.add_argument("--save-archive", type=Path, help="Keep the verified local ZIP at a new path outside staging")
     args = parser.parse_args()
     stage = args.staging.resolve()
     observer_program = args.observer.resolve(strict=True) if args.observer else None
     grid_observer = args.grid_observer.resolve(strict=True) if args.grid_observer else None
+    if args.hosted_interaction:
+        from tools.qt_archive_hosted import require_hosted
+        require_hosted()
+        if not grid_observer:
+            parser.error("--hosted-interaction requires --grid-observer")
     if grid_observer and (not grid_observer.is_file() or grid_observer.is_relative_to(stage)):
         parser.error("the grid observer must be a separate test executable")
     if observer_program and (not observer_program.is_file() or observer_program.is_relative_to(stage)):
@@ -456,6 +469,11 @@ def main():
             display_home = work / "grid home"
             display_home.mkdir()
             display = launch(product, display_home, grid_observer=grid_observer)
+        hosted = None
+        if args.hosted_interaction:
+            hosted_home = work / "hosted interaction"
+            hosted_home.mkdir()
+            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True)
         cancel_home = work / "cancel home"
         cancel_home.mkdir()
         closed = launch(product, cancel_home, close_window=True)
@@ -484,7 +502,7 @@ def main():
                 raise RuntimeError("retained archive differs from tested file")
         print(json.dumps({"archive_sha256": sha256_path(archive), "manifest_sha256": sha256_path(product / MANIFEST_PATH),
                           "files": verified["staging"]["files"], **natural, "user_closed_window": closed,
-                          "startup_failures": failures, "display_run": display}))
+                          "startup_failures": failures, "display_run": display, "hosted_interaction": hosted}))
 
 
 if __name__ == "__main__":
