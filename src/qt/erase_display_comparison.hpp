@@ -112,7 +112,10 @@ int compare_erase(const std::filesystem::path& exe, const std::filesystem::path&
                         "expected one accented row");
                 auto text = rows.at(0).toArray().at(1).toString();
                 while (text.endsWith(' ')) text.chop(1);
-                rows = QJsonArray{QJsonArray{0, text}};
+                // A single braced QJsonArray may select the copy constructor
+                // on MSVC. Append a row explicitly to preserve the outer list.
+                rows = QJsonArray();
+                rows.append(QJsonArray{0, text});
             }
             const auto native = read_binary(workspace / ("cursor-" + id));
             const auto model_cursor = std::to_string(screen.row + 1) + ";" + std::to_string(screen.column + 1);

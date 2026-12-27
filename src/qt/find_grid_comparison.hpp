@@ -81,8 +81,9 @@ void check_find_attributes(const std::filesystem::path& exe, const std::filesyst
         const auto& screen = model.screen();
         require(terminal.painted_page() && !terminal.painted_row_offset() && !screen.scrollback_lines(),
                 "Find created a spurious history row or hid the native grid");
-        check_native_page(screen, *terminal.painted_page(), read_binary(workspace / ("cells-" + id)),
-                          QJsonArray{QJsonArray{2, "   Prefix"}});
+        QJsonArray expected;
+        expected.append(QJsonArray{2, "   Prefix"});
+        check_native_page(screen, *terminal.painted_page(), read_binary(workspace / ("cells-" + id)), expected);
         for (int r = 0; r < rows; ++r) {
             const auto& line = screen.visible_lines().at(r);
             for (int c = 0; c < columns; ++c) {
