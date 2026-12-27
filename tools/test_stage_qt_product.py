@@ -5,18 +5,22 @@ from contextlib import redirect_stdout
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 if __package__:
-    from . import stage_qt_product
+    from . import qt_candidate_transfer as candidate, stage_qt_product
     from .qt_candidate_transfer import transfer
     from .prepare_qt_build import tree_identity
 else:
+    import qt_candidate_transfer as candidate
     import stage_qt_product
     from qt_candidate_transfer import transfer
     from prepare_qt_build import tree_identity
@@ -537,6 +541,79 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(verified["manifest_sha256"], result["manifest_sha256"])
         with self.assertRaisesRegex(stage_qt_product.StagingError, "output_exists"):
             transfer(subset, restored, commit, **kwargs)
+
+    def test_restore_runtime_from_pinned_archives_without_installing_an_sdk(self):
+        result, out, _ = self.fixture.stage()
+        subset, restored = out.parent / "subset", out.parent / "restored"
+        commit, digest = result["source"]["commit"], result["manifest_sha256"]
+        transfer(out, subset, commit)
+        manifest = self.fixture.root / "third_party/qt/manifest.json"
+        qt = json.loads(manifest.read_bytes())
+        qt["official_binary_archive"].update(archive="fixture.7z", url="https://invalid.test/qt", bytes=10)
+        manifest.write_text(json.dumps(qt), encoding="utf-8")
+        cache = out.parent / "cache"
+        corruption = None
+
+        def extract(arguments, *, cwd):
+            self.assertEqual(arguments[:5], ["cmake", "-E", "tar", "xf", str(cache / "fixture.7z")])
+            files = self.fixture.contract["qt_deployed"]
+            members = ({"bin/" + name for name in files["libraries"]} |
+                       {"plugins/" + name for name in files["plugins"]})
+            self.assertCountEqual(arguments[5:], members)
+            for member in members:
+                (cwd / member).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(self.fixture.deps / "qt" / member, cwd / member)
+            if corruption == "extra":
+                (cwd / "installer.exe").write_bytes(b"extra")
+            elif corruption == "changed":
+                (cwd / "bin/Qt6Core.dll").write_bytes(b"tampered")
+
+        def crt(cache_dir, staging, offline):
+            self.assertEqual(cache_dir, cache.resolve())
+            self.assertTrue(offline)
+            shutil.copytree(self.fixture.deps / "crt", staging / "crt")
+
+        def restore(identity=digest):
+            return candidate.restore_from_archives(subset, restored, commit, identity, cache, True)
+
+        with (patch.object(candidate.prepare, "ROOT", self.fixture.root),
+              patch.object(candidate.prepare, "acquire", return_value=cache / "fixture.7z") as acquire,
+              patch.object(candidate.prepare, "run_tool", side_effect=extract),
+              patch.object(candidate.prepare, "prepare_runtime", side_effect=crt)):
+            with self.assertRaisesRegex(stage_qt_product.StagingError, "transfer_manifest_identity"):
+                restore("0" * 64)
+            acquire.assert_not_called()
+            for corruption, error in (("extra", "transfer_runtime_members"), ("changed", "transfer_file_identity")):
+                with self.subTest(corruption=corruption):
+                    with self.assertRaisesRegex(stage_qt_product.StagingError, error):
+                        restore()
+                    self.assertFalse(restored.exists())
+            corruption = None
+            actual = restore()
+            acquire.assert_called_with(cache.resolve(), "fixture.7z", "https://invalid.test/qt", 10, "a" * 64, True)
+        self.assertEqual(actual["staging"], result["staging"])
+        self.assertEqual(actual["manifest_sha256"], digest)
+
+    def test_archive_is_identical_after_restore_and_rejects_a_different_digest(self):
+        result, out, _ = self.fixture.stage()
+        subset, restored = out.parent / "subset", out.parent / "restored"
+        commit = result["source"]["commit"]
+        transfer(out, subset, commit)
+        transfer(subset, restored, commit, runtime=self.fixture.bin, manifest_sha256=result["manifest_sha256"])
+        for name in stage_qt_product.relative_files(restored):
+            os.utime(restored / name, (946684800, 946684800))
+        original = out.parent / "build.zip"
+        digest = candidate.write_archive(out, original)
+        self.assertEqual(candidate.write_archive(restored, out.parent / "restored.zip", digest), digest)
+        with zipfile.ZipFile(original) as package:
+            self.assertEqual(package.namelist(), stage_qt_product.relative_files(out))
+            self.assertTrue(all(entry.compress_type == zipfile.ZIP_STORED for entry in package.infolist()))
+        (restored / "Qt6Core.dll").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "archive SHA-256"):
+            candidate.write_archive(restored, out.parent / "altered.zip", digest)
+        with self.assertRaises(FileExistsError):
+            candidate.write_archive(restored, original)
+        self.assertEqual(stage_qt_product.sha256_path(original), digest)
 
     def test_verify_detects_content_change(self):
         _, out, _ = self.fixture.stage()

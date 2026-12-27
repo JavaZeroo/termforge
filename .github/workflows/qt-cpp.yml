@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       windows_verification:
-        description: Keep the project and fixed ConPTY binaries for one day for isolated Windows 11 verification
+        description: Keep project and fixed ConPTY binaries for one day and verify the same ZIP on a fresh Windows runner
         type: boolean
         default: false
       qt_source_replacement:
@@ -32,6 +32,11 @@ permissions:
 jobs:
   qt-cpp-windows:
     runs-on: windows-2025
+    outputs:
+      archive_sha256: ${{ steps.archive.outputs.sha256 }}
+      manifest_sha256: ${{ steps.archive.outputs.manifest }}
+      grid_sha256: ${{ steps.archive.outputs.grid }}
+      observer_sha256: ${{ steps.archive.outputs.observer }}
     # The optional complete qtbase build is separate from the product tests.
     timeout-minutes: ${{ inputs.qt_source_replacement && 120 || 30 }}
     env:
@@ -156,6 +161,8 @@ jobs:
           python tools/msvc_runtime.py manifest --directory build/qt-cpp/qt-native-tabs-bin/Release --executable qt_native_ime_tabs_test.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/msvc_runtime.py manifest --directory build/qt-cpp/qt-mouse-bin/Release --executable qt_mouse_reporting_test.exe
+      - name: Build the two archive observers separately from the product
+        run: cmake --build build/qt-cpp --config Release --target qt_archive_observer qt_archive_grid
       - name: Reconstruct and verify the original staged bytes without transmitting the Qt or CRT runtimes
         if: inputs.windows_verification
         run: |
@@ -176,6 +183,8 @@ jobs:
           if-no-files-found: error
           path: |
             local/windows-verification
+            build/qt-cpp/bin/Release/qt_archive_observer.exe
+            build/qt-cpp/bin/Release/qt_archive_grid.exe
             build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
             build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
             build/qt-cpp/qt-native-tabs-bin/Release/shell_eight_session_client.exe
@@ -268,11 +277,25 @@ jobs:
           python src/qt/run_smoke.py build/qt-cpp/qt-mouse-bin/Release/qt_mouse_reporting_test.exe
           research/ui/fixtures/2026-12-02-mouse-reporting.json
       - name: Launch the extracted product and check two real cmd grids, cell hits and reactivation
+        id: archive
         timeout-minutes: 4
         run: |
-          cmake --build build/qt-cpp --config Release --target qt_archive_observer qt_archive_grid
+          python -m tools.smoke_qt_archive local/qt-product-staging `
+            --observer build/qt-cpp/bin/Release/qt_archive_observer.exe `
+            --grid-observer build/qt-cpp/bin/Release/qt_archive_grid.exe `
+            --hosted-interaction --vim-fixture local/r28-vim/fixture --save-archive local/qt-verified.zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m tools.smoke_qt_archive local/qt-product-staging --observer build/qt-cpp/bin/Release/qt_archive_observer.exe --grid-observer build/qt-cpp/bin/Release/qt_archive_grid.exe --hosted-interaction --vim-fixture local/r28-vim/fixture
+          $summary = Get-Content local/qt-product-staging.json -Raw | ConvertFrom-Json
+          "manifest=$($summary.manifest_sha256)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $files = @{
+            sha256 = "local/qt-verified.zip"
+            grid = "build/qt-cpp/bin/Release/qt_archive_grid.exe"
+            observer = "build/qt-cpp/bin/Release/qt_archive_observer.exe"
+          }
+          foreach ($item in $files.GetEnumerator()) {
+            $digest = (Get-FileHash -LiteralPath $item.Value -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$($item.Key)=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
       - name: Run Qt offscreen smoke in its owned Job
         run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_cpp_(shell|resize)|qt_win32_resize_compat|qt_native_resize_map|qt_bcd_local_reference|qt_unicode_input|qt_control_letters|qt_shell_chords|qt_modified_keys|qt_edit_keys|qt_function_keys|qt_alt_(alphanumeric|oem)|qt_unicode_render|qt_eight_session|qt_terminal_modes(_retained|_resize_repro)?|qt_hidden_retention|qt_history_navigation|qt_selection_migration|qt_find|qt_scrollbar_size|qt_autoscroll|qt_query_reply|qt_device_status|qt_primary_device_attributes|qt_clear_screen|qt_literal_attributes(_split)?|qt_secondary_device_attributes|qt_unicode_cells|qt_unicode_long_marks|qt_unicode_emoji|qt_text_presentation|qt_variation_selectors|qt_emoji_sequences|qt_unicode_range_sweep|qt_word_clicks|qt_wide_character_edits|qt_retained_emoji|qt_retained_marks|qt_default_colors|qt_focus_queries|qt_mouse_reporting|qt_mouse_octets|qt_paste|qt_more|qt_vim_fixed_grid|qt_vim_capability_probe)$' --no-tests=error --verbose
       - name: Compare real Windows foreground changes and fixed ConPTY input
@@ -468,3 +491,54 @@ jobs:
       # Keep this configuration independent from the default/system-backend and
       # Alacritty reference jobs. The opt-in Windows test subset is incomplete
       # by design. No SDK, complete runtime folder or release package is published.
+
+  verify-relocated-archive:
+    # A separate VM with no build outputs. The hosted image still includes
+    # development tools, so this cannot stand in for a clean Windows 11 run.
+    needs: qt-cpp-windows
+    if: ${{ !cancelled() && inputs.windows_verification && needs.qt-cpp-windows.outputs.archive_sha256 != '' }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Retrieve only the project subset and probes from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY
+          --name qt-cpp-windows-verification --dir local/verification
+      - name: Restore pinned runtime files without installing an SDK or running a CRT installer
+        env:
+          EXPECTED_MANIFEST: ${{ needs.qt-cpp-windows.outputs.manifest_sha256 }}
+        run: >-
+          python -m tools.qt_candidate_transfer restore
+          --source local/verification/local/windows-verification --archives local/qt-downloads
+          --commit $env:GITHUB_SHA --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
+      - name: Prepare the same standalone Vim fixture
+        run: ./tools/prepare_vim_test.ps1
+      - name: Require identical archive and observer hashes and exercise the relocated entry
+        timeout-minutes: 4
+        env:
+          EXPECTED_ARCHIVE: ${{ needs.qt-cpp-windows.outputs.archive_sha256 }}
+          EXPECTED_GRID: ${{ needs.qt-cpp-windows.outputs.grid_sha256 }}
+          EXPECTED_OBSERVER: ${{ needs.qt-cpp-windows.outputs.observer_sha256 }}
+        run: |
+          $bin = "local/verification/build/qt-cpp/bin/Release"
+          $grid = "$bin/qt_archive_grid.exe"
+          $observer = "$bin/qt_archive_observer.exe"
+          if ((Get-FileHash -LiteralPath $grid -Algorithm SHA256).Hash -ne $env:EXPECTED_GRID -or
+              (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne $env:EXPECTED_OBSERVER) {
+            throw "Archive observer identity differs from the original job"
+          }
+          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 $env:EXPECTED_ARCHIVE `
+            --observer $observer --grid-observer $grid --hosted-interaction --vim-fixture local/r28-vim/fixture

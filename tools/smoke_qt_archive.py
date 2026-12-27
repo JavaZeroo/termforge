@@ -17,6 +17,7 @@ from experiments.conpty.run import OwnedJob
 from experiments.shell.run import OwnedTestDesktop
 from research.ui.launch import StartupInfo, ProcessInfo
 from tools.stage_qt_product import ENTRY, MANIFEST_PATH, sha256_path, verify_staging
+from tools.qt_candidate_transfer import write_archive
 
 
 def win32(dll, name, result, *args):
@@ -225,6 +226,8 @@ def start_on_desktop(stack, kernel, desktop, executable, args, home, env, *, hid
         if before["active"]:
             job.terminate()
             after = job.drain()
+            if wait(info.process, 3000) != 0:
+                raise RuntimeError("archive smoke process did not finish termination")
         if observation is not None:
             observation["job_after_cleanup"] = after
             code = w.DWORD()
@@ -335,6 +338,10 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
     conpty = product / "conpty-backend/conpty.dll"
     required = {conpty, product / "Qt6Core.dll", product / "Qt6Gui.dll", product / "Qt6Widgets.dll",
                 product / "platforms/qwindows.dll"}
+    # Check actual app-local imports, including the pieces imported by QtGui.
+    # An installed Visual C++ runtime on the machine must not satisfy these.
+    required.update(product / dll for dll in (
+        "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll"))
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
     with ExitStack() as stack:
         desktop = HostedDesktop(user, kernel) if hosted else OwnedTestDesktop()
@@ -399,7 +406,7 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
             loaded = loaded_files(kernel, info.process)
             candidates = {product / path for path in qt_candidates}
             absent = missing_files(candidates, loaded)
-            if (required - {conpty}) & absent:
+            if required & absent:
                 raise RuntimeError("required Qt module missing at replacement observation")
             observed_qt = {"qt_loaded_at_start": sorted(p.relative_to(product).as_posix() for p in candidates - absent),
                            "qt_unobserved_at_start": sorted(p.relative_to(product).as_posix() for p in absent)}
@@ -441,6 +448,7 @@ def main():
     parser.add_argument("--vim-fixture", type=Path,
                         help="Exercise the pinned Vim and More in a real cmd tab at 96 DPI")
     parser.add_argument("--save-archive", type=Path, help="Keep the verified local ZIP at a new path outside staging")
+    parser.add_argument("--expected-archive-sha256", help="Require a byte-for-byte match before any test launch")
     args = parser.parse_args()
     stage = args.staging.resolve()
     observer_program = args.observer.resolve(strict=True) if args.observer else None
@@ -463,7 +471,8 @@ def main():
     original = verify_staging(stage)
     with tempfile.TemporaryDirectory(prefix="TermForge archive ") as tmp:
         work = Path(tmp)
-        archive = Path(shutil.make_archive(str(work / "product"), "zip", stage))
+        archive = work / "product.zip"
+        digest = write_archive(stage, archive, args.expected_archive_sha256)
         product, home = work / "extracted product", work / "private home"
         home.mkdir()
         shutil.unpack_archive(archive, product)
@@ -507,7 +516,7 @@ def main():
                 shutil.copyfileobj(source, target)
             if sha256_path(args.save_archive) != sha256_path(archive):
                 raise RuntimeError("retained archive differs from tested file")
-        print(json.dumps({"archive_sha256": sha256_path(archive), "manifest_sha256": sha256_path(product / MANIFEST_PATH),
+        print(json.dumps({"archive_sha256": digest, "manifest_sha256": sha256_path(product / MANIFEST_PATH),
                           "files": verified["staging"]["files"], **natural, "user_closed_window": closed,
                           "startup_failures": failures, "display_run": display, "hosted_interaction": hosted}))
 
