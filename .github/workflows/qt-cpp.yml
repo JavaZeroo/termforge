@@ -35,7 +35,7 @@ jobs:
           python -m tools.qt_candidate_transfer restore
           --source local/verification/local/windows-verification --archives local/qt-downloads
           --commit f9a02c92bbd0d9e86ffba2854215d124b6115568 --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
-      - name: Build the independent native observation-order control
+      - name: Build the native precondition observer and stage the matching Vim
         run: |
           cmake -S . -B local/display-tools -A x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -44,6 +44,7 @@ jobs:
           $hash = (Get-FileHash -LiteralPath local/display-tools/bin/Release/qt_archive_grid.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "New calibration observer $hash"
           "CALIBRATION_GRID=$hash" >> $env:GITHUB_ENV
+          ./tools/prepare_vim_test.ps1
       - name: Select 150 percent in Windows display settings on the disposable runner
         if: matrix.dpi == 144
         env:
@@ -54,7 +55,7 @@ jobs:
         if: always()
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
-      - name: Place reactivation before or after the corner query against the same ZIP
+      - name: Require both old hidden sizes and exact post-activation checks
         timeout-minutes: 4
         run: |
           $bin = "local/verification/build/qt-cpp/bin/Release"
@@ -62,8 +63,21 @@ jobs:
           $observer = "$bin/qt_archive_observer.exe"
           if ((Get-FileHash -LiteralPath $grid -Algorithm SHA256).Hash -ne $env:CALIBRATION_GRID -or
               (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne "5724edda1368f2abbced45bdb6123d28ac518bd6d2729b52c41e7fe6f11e49d4") {throw "Archive observer identity differs"}
-          foreach ($order in 'y','z') {
-            $env:TF_R2_ORDER = $order
-            python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 9c71e6c6936597f16d0cb61971b03c839e7ee33171937d8fe2edac524f6465d4 --observer $observer --grid-observer $grid --expected-dpi ${{ matrix.dpi }}
-            if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          }
+          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 9c71e6c6936597f16d0cb61971b03c839e7ee33171937d8fe2edac524f6465d4 --observer $observer --grid-observer $grid --hosted-interaction --session-cycles --expected-dpi ${{ matrix.dpi }} --vim-fixture local/r28-vim/fixture --save-archive local/relocated.zip
+      - name: Prepare the existing Pinyin provider after all private desktops were released
+        timeout-minutes: 5
+        run: >-
+          & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe"
+          -NoProfile -NonInteractive -ExecutionPolicy Bypass
+          -File ./research/ime/prepare_hosted.ps1
+          -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
+      - name: Check Pinyin on the foreground desktop using the same verified archive
+        timeout-minutes: 3
+        env:
+          EXPECTED_ARCHIVE: 9c71e6c6936597f16d0cb61971b03c839e7ee33171937d8fe2edac524f6465d4
+
+        run: >-
+          python -m tools.qt_archive_pinyin --archive local/relocated.zip
+          --grid-observer local/display-tools/bin/Release/qt_archive_grid.exe
+          --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256  $env:CALIBRATION_GRID --expected-dpi ${{ matrix.dpi }}
+          --environment local/qt-hosted-pinyin/environment.json

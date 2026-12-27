@@ -260,16 +260,27 @@ class ArchiveDisplay:
         tmp = name.with_suffix(".tmp")
         tmp.write_bytes(action.encode("ascii"))
         tmp.rename(name)
-        if action in ('y','z'):
-            self.until(lambda: (self.home / 'switch-now').exists(), 'hidden tab activation barrier did not arrive')
-            self.click(*tab_point(self.dpi, 1))
         return self.until(lambda: self._line(tab, step), f"no reply in tab {tab}, step {step} ({action})")
 
     def grid(self, tab):
         response = self.request(tab, "g")
         return grid_response(response, self.steps[tab], tab)
 
-    def sample(self, tab, phase, expected=None, *, samples=None, grid_ready=None):
+    def resize_grid(self, tab, phase, previous, expected):
+        """Check the native size before issuing CUP. A pending size never satisfies the test."""
+        response = self.request(tab, f"G {expected[0]} {expected[1]}")
+        step = self.steps[tab]
+        width, height = previous
+        if previous != expected and response == f"{step} pending {width} {height} 0 0 {width-1} {height-1}":
+            self.result.setdefault("pending_native_grids", []).append(
+                {"tab": tab, "phase": phase, "step": step, "previous": previous, "expected": expected})
+            return None
+        observed = grid_response(response, step, tab)
+        if observed != expected:
+            raise RuntimeError(f"expected stable grid {expected} after {phase}, got {observed}")
+        return observed
+
+    def sample(self, tab, phase, expected=None, *, samples=None, grid_ready=None, previous=None):
         def region():
             width, height, pixels = _client(self.user, self.window)
             found = marker(width, height, pixels, tab)
@@ -279,6 +290,8 @@ class ArchiveDisplay:
 
         client, (x, y, cw, ch) = self.until(region, f"no painted marker in {phase}, tab {tab}")
         def synchronized():
+            if previous is not None:
+                return self.resize_grid(tab, phase, previous, expected)
             observed = self.grid(tab)
             if grid_ready is not None and not grid_ready(observed):
                 return None
@@ -321,30 +334,26 @@ class ArchiveDisplay:
                       c.c_int, w.UINT)
         smaller = initial[0] - 8, initial[1] - 3
         _checked(move(self.window, None, 0, 0, width - round(8 * cw), height - 3 * ch, 0x16))
-        self.sample(2, "smaller", smaller)
+        self.sample(2, "smaller", smaller, previous=initial)
         self.result["hidden_first"] = self.grid(1)
-        import os
-        command = os.environ["TF_R2_ORDER"]
-        assert command in ("y","z") and self.result["hidden_first"] == (80,24)
-        fields = self.request(1, command).split()
-        print("TF_REACTIVATION",self.dpi,command,' '.join(fields),flush=True)
-        assert fields[:-1] == (str(self.steps[1])+" grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20").split()
-        assert fields[-1] == (b"\x1b[24;80R" if command=="y" else b"\x1b[21;72R").hex()
-        self.sample(1, "first-reactivated", smaller)
+        assert self.resize_grid(1, "probe-hidden-first", initial, smaller) is None
+        self.click(*tab_point(self.dpi, 1))
+        self.sample(1, "first-reactivated", smaller, previous=self.result["hidden_first"])
         _checked(move(self.window, None, 0, 0, width, height, 0x16))
-        self.sample(1, "restored", initial)
+        self.sample(1, "restored", initial, previous=smaller)
         self.result["hidden_second"] = self.grid(2)
+        assert self.resize_grid(2, "probe-hidden-second", smaller, initial) is None
         if any(self.result[key] not in (initial, smaller) for key in ("hidden_first", "hidden_second")):
             raise RuntimeError("hidden tab reported an unrelated grid")
         self.click(*tab_point(self.dpi, 2))
-        self.sample(2, "second-reactivated", initial)
+        self.sample(2, "second-reactivated", initial, previous=self.result["hidden_second"])
         applications = None
         if vim_fixture:
             from tools.qt_archive_tui import Applications
             applications = Applications(self, vim_fixture, hosted_pid)
         if hosted_pid is not None:
             from tools.qt_archive_hosted import exercise_hosted
-            self.result["hosted_input"] = exercise_hosted(self, hosted_pid, pinyin=pinyin)
+            self.result["hosted_input"] = exercise_hosted(self, hosted_pid)
             if pinyin:
                 from tools.qt_archive_pinyin import exercise
                 self.result["ime"] = exercise(self, hosted_pid)
@@ -353,6 +362,8 @@ class ArchiveDisplay:
         for tab in (1, 2):
             if self.request(tab, "x") != "done":
                 raise RuntimeError(f"tab {tab} did not restore the original console modes")
+        if pinyin:
+            self.result["ime"]["observer_commands"] = [self.steps[tab] for tab in (1, 2)]
         if applications:
             self.click(*tab_point(self.dpi, 1))
             self.result["applications"] = applications.run()
