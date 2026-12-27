@@ -313,34 +313,53 @@ static void send_reference_key(TerminalWidget& terminal, const QJsonObject& samp
     }
 }
 
-static void hosted_context_menu(TerminalWidget& terminal) {
-    // The Windows QPA leaves unbound Shift+F10 to DefWindowProc. Observe
-    // the actual popup in the nested event loop, not a synthetic key event.
+static void keyboard_context_menu(TerminalWidget& terminal, bool physical) {
+    // Observe the actual popup inside its nested event loop. A second,
+    // native system-menu loop could otherwise hide a lost first command.
     QTimer watch;
-    int openings = 0;
-    bool expected = false, dismissed = false;
+    QElapsedTimer deadline;
+    deadline.start();
+    bool expected = false, escape_sent = false, unexpected_modal = false;
+    std::exception_ptr error;
+    const auto native_menu = [] {
+        GUITHREADINFO info{};
+        info.cbSize = sizeof(info);
+        return !GetGUIThreadInfo(GetCurrentThreadId(), &info) ||
+               (info.flags & (GUI_INMENUMODE | GUI_SYSTEMMENUMODE | GUI_POPUPMENUMODE));
+    };
     QObject::connect(&watch, &QTimer::timeout, &terminal, [&] {
         auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
-        if (!menu) return;
-        ++openings;
-        if (openings != 1) {
-            menu->close();
+        if ((physical && native_menu()) || deadline.elapsed() >= 3000) {
+            unexpected_modal = true;
+            if (menu) menu->close();
+            if (physical) PostMessageW(reinterpret_cast<HWND>(terminal.winId()), WM_CANCELMODE, 0, 0);
             return;
         }
+        if (!menu || !menu->isVisible() || escape_sent) return;
         const auto actions = menu->actions();
-        expected = menu->parentWidget() == &terminal && menu->isVisible() && actions.size() == 4 &&
+        expected = menu->parentWidget() == &terminal && actions.size() == 4 &&
             actions[0]->text() == "Copy" && !actions[0]->isEnabled() &&
             actions[1]->text() == "Paste" && actions[1]->isEnabled() &&
             actions[2]->isSeparator() && actions[3]->text() == "Zoom In";
-        QTest::keyClick(menu, Qt::Key_Escape);
-        dismissed = !menu->isVisible();
+        try {
+            escape_sent = true;
+            if (physical) termforge::qt::hosted_test::send_scan(terminal, Qt::NoModifier, 0x01, menu);
+            else QTest::keyClick(menu, Qt::Key_Escape);
+        } catch (...) {
+            error = std::current_exception();
+            menu->close();
+        }
     });
-    watch.start(15);
-    termforge::qt::hosted_test::send_scan(terminal, Qt::ShiftModifier, 0x44);
-    await([&] { return openings && !QApplication::activePopupWidget() && terminal.hasFocus(); },
-          "native Shift+F10 failed to open and return from the terminal menu");
+    watch.start(50);
+    if (physical) termforge::qt::hosted_test::send_scan(terminal, Qt::ShiftModifier, 0x44);
+    else QTest::keyClick(&terminal, Qt::Key_F10, Qt::ShiftModifier);
+    await([&] { return error || unexpected_modal ||
+                    (escape_sent && !QApplication::activePopupWidget() && terminal.hasFocus()); },
+          "Shift+F10 failed to open and return from the terminal menu");
     watch.stop();
-    require(openings == 1 && expected && dismissed, "unexpected keyboard menu or failed Qt Escape");
+    if (error) std::rethrow_exception(error);
+    require(!unexpected_modal && (!physical || !native_menu()), "unexpected Windows menu or stalled Escape");
+    require(expected && escape_sent, "unexpected keyboard menu or failed Escape");
 }
 
 static QJsonObject shell_chords(const QString& receiver, const QString& directory, const QJsonObject& record,
@@ -372,7 +391,7 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     await([&] { return has_text(model.screen(), "TF_KEY_READY"); }, "shell chord fixture not ready");
     for (int i = 0; i < keys.size(); ++i) {
         const auto key = keys.at(i).toString();
-        if (physical && id == "empty" && i == 3) hosted_context_menu(terminal);
+        if (id == "empty" && i == 3) keyboard_context_menu(terminal, physical);
         if (delayed_scrollbar && i == 1) {
             const auto& screen = model.screen();
             const auto initial = screen.width();
@@ -470,7 +489,7 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     require(QByteArray::fromStdString(cursor_writes.substr(trace_start)) == expected + '\x04' && child == expected,
             "Shell prefix or Find leaked to the child or swallowed the following key");
     return {{"case", name}, {"physical_windows_keys", physical}, {"received_hex", QString::fromLatin1(child.toHex())},
-            {"native_shift_f10_and_qt_escape", physical && id == "empty"},
+            {"shift_f10_and_escape", id == "empty"},
             {"exit_code", 0}, {"job_active", 0}};
 }
 

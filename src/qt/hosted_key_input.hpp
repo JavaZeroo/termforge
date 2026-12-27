@@ -39,15 +39,23 @@ public:
     }
 };
 
-inline void send_scan(QWidget& terminal, Qt::KeyboardModifiers modifiers, int scan) {
+inline void send_scan(QWidget& terminal, Qt::KeyboardModifiers modifiers, int scan, QWidget* popup = nullptr) {
     const auto require = [](bool ok, const char* message) {
         if (!ok) throw std::runtime_error(message);
     };
     require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
             QGuiApplication::platformName() == "windows", "native input requires a hosted Windows desktop");
     const auto hwnd = reinterpret_cast<HWND>(terminal.winId());
-    require(GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(),
-            "physical key target lost Windows or Qt focus");
+    if (popup) {
+        require(scan == 1 && !modifiers && popup == QApplication::activePopupWidget() &&
+                popup->isVisible() && popup->parentWidget() == &terminal, "unexpected Escape target");
+        const auto popup_hwnd = reinterpret_cast<HWND>(popup->winId());
+        const auto owned = [&](HWND handle) { return handle == hwnd || handle == popup_hwnd; };
+        require(owned(GetForegroundWindow()) && owned(GetFocus()), "popup lost Windows focus");
+    } else {
+        require(GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(),
+                "physical key target lost Windows or Qt focus");
+    }
     struct Modifier { Qt::KeyboardModifier mask; int vk; WORD scan; };
     constexpr Modifier left[]{{Qt::ControlModifier, VK_CONTROL, 0x1d},
                               {Qt::ShiftModifier, VK_SHIFT, 0x2a}, {Qt::AltModifier, VK_MENU, 0x38}};

@@ -38,6 +38,7 @@
 #include <QPointer>
 #include <QMenu>
 #include <QContextMenuEvent>
+#include <QShortcut>
 #include <QMouseEvent>
 #include "emoji_selection.hpp"
 #include "word_selection.hpp"
@@ -459,6 +460,7 @@ class TerminalWidget final : public QWidget {
         setFont(larger);
     }
     void contextMenuEvent(QContextMenuEvent* event) override {
+        cancel_repeat_find();
         QMenu menu(this);
         QAction* copy = menu.addAction(QStringLiteral("Copy"));
         copy->setEnabled(selection_.range().has_value());
@@ -1318,6 +1320,22 @@ public:
         grid_ready_ = true;
         clipboard_ = std::make_unique<SystemClipboardWriter>(*this);
         clipboard_reader_ = std::make_unique<SystemClipboardReader>();
+        // Claim the chord before DefWindowProc sees F10. Otherwise releasing
+        // it can enter the system menu while our terminal menu is running,
+        // leaving the next key in a second modal loop after Escape.
+        auto* menu_key = new QShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F10), this);
+        menu_key->setContext(Qt::WidgetShortcut);
+        menu_key->setAutoRepeat(false);
+        connect(menu_key, &QShortcut::activated, this, [this] {
+            if (ctrl_t_prefix_) {
+                ctrl_t_prefix_ = false;
+                update();
+                return;
+            }
+            const auto caret = inputMethodQuery(Qt::ImCursorRectangle).toRect().center();
+            QContextMenuEvent menu(QContextMenuEvent::Keyboard, caret, mapToGlobal(caret), Qt::ShiftModifier);
+            QApplication::sendEvent(this, &menu);
+        });
         history_scrollbar_ = new QScrollBar(Qt::Vertical, this);
         history_scrollbar_->setObjectName(QStringLiteral("historyScrollbar"));
         scrollbar_extent_ = style()->pixelMetric(QStyle::PM_ScrollBarExtent);
