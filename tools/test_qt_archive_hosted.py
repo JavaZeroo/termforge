@@ -11,6 +11,8 @@ class HostedInteractionTest(unittest.TestCase):
         with patch.object(os, "environ", {}):
             with self.assertRaises(RuntimeError):
                 hosted.HostedDesktop(None, None)
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                hosted.Foreground.verify_visible(None, None, "blocked", [])
             os.environ.update(GITHUB_ACTIONS="true", GITHUB_REPOSITORY="JavaZeroo/termforge",
                               RUNNER_ENVIRONMENT="self-hosted")
             with self.assertRaises(RuntimeError):
@@ -18,6 +20,52 @@ class HostedInteractionTest(unittest.TestCase):
             os.environ.update(GITHUB_REPOSITORY="other/termforge", RUNNER_ENVIRONMENT="github-hosted")
             with self.assertRaises(RuntimeError):
                 hosted.require_hosted()
+
+    def test_only_distinct_points_in_the_owned_client_can_be_compared(self):
+        frame = 4, 2, (b"\x59\xb9\x91\xff" + b"\x1c\x1c\x1c\xff") * 4
+        region = (0, 0, 4, 2)
+        expected = [(0, 0, 0x59B991), (0, 1, 0x59B991), (2, 1, 0x59B991)]
+        for color in (None, b"\x59\xb9\x91"):
+            self.assertEqual(hosted.visible_points(frame, [(region, color)]), expected)
+        for box, color in [(region, b"abc"), ((0, 0, 2, 2), None)]:
+            self.assertIsNone(hosted.visible_points(frame, [(box, color)]))
+        for box in [(-1, 0, 2, 2), (0, 0, 5, 2), (0, 1, 4, 2), (0, 0, 0, 2)]:
+            with self.assertRaises(ValueError):
+                hosted.visible_points(frame, [(box, None)])
+        for cases in [[], [(region, None)] * 9]:
+            with self.assertRaises(ValueError):
+                hosted.visible_points(frame, cases)
+
+    def test_visible_points_reject_a_covering_window_or_different_color(self):
+        native = hosted.Foreground.__new__(hosted.Foreground)
+        native.pid, native.window, native.user = 39, 3, Mock()
+        native.check_owner, native.foreground = Mock(), Mock(return_value=3)
+        display = Mock(result={})
+        def once(read, why):
+            if not (result := read()):
+                raise RuntimeError(why)
+            return result
+
+        display.until.side_effect = once
+        functions = {name: Mock(return_value=1) for name in
+                     ("ClientToScreen", "WindowFromPhysicalPoint", "GetAncestor", "GetDC", "ReleaseDC", "GetPixel")}
+        functions["GetPixel"].return_value = 0x59B991
+        with patch.object(hosted, "require_hosted"), patch.object(hosted.c, "WinDLL", create=True), \
+                patch.object(hosted, "_win32", side_effect=lambda lib, name, *args: functions[name]), \
+                patch.object(hosted, "_focus", return_value={"a": True, "b": True}), \
+                patch.object(hosted, "_client", return_value=(3, 1, b"\x59\xb9\x91\xff" * 3)):
+            def test_sample():
+                native.verify_visible(display, "range", [((0, 0, 3, 1), None)])
+            with self.assertRaisesRegex(RuntimeError, "visible pixels"):
+                test_sample()
+            functions["GetPixel"].assert_not_called()
+            functions["GetAncestor"].return_value = 3
+            test_sample()
+            functions["GetPixel"].return_value = 0x91B959
+            with self.assertRaisesRegex(RuntimeError, "visible pixels"):
+                test_sample()
+            self.assertEqual(display.result["visible_samples"], [{"phase": "range", "matched": 3}])
+            self.assertEqual(functions["ReleaseDC"].call_count, 3)
 
     def test_foreground_must_still_belong_to_the_expected_process(self):
         native = hosted.Foreground.__new__(hosted.Foreground)

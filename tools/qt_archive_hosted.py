@@ -66,6 +66,30 @@ def check_cursor(response, step, column, row):
     return {"native_xy": [column - 1, row - 1], "reply_hex": expected}
 
 
+def visible_points(frame, regions):
+    """Pick three distinct client points per synthetic region. Keep no images."""
+    width, height, pixels = frame
+    if len(pixels) != 4 * width * height or not 1 <= len(regions) <= 8:
+        raise ValueError("invalid pixel observation")
+    points = []
+    for (x, y, w, h), bgr in regions:
+        if not (0 < w <= 128 and 0 < h <= 64 and 0 <= x <= width - w and 0 <= y <= height - h):
+            raise ValueError("product sample outside the client")
+        matching = []
+        for j in range(y, y + h):
+            for i in range(x, x + w):
+                start = 4 * (j * width + i)
+                color = pixels[start:start + 3]
+                # Unspecified color selects foreground ink. PrintWindow gives
+                # BGR, whereas GetPixel returns the numeric 0x00bbggrr value.
+                if color == bgr or (bgr is None and color[1] > 100):
+                    matching.append((i, j, int.from_bytes(color, "big")))
+        if len(matching) < 3:
+            return None
+        points.extend((matching[0], matching[len(matching) // 2], matching[-1]))
+    return points
+
+
 class Foreground:
     def __init__(self, display, pid):
         require_hosted()
@@ -84,6 +108,50 @@ class Foreground:
         _checked(self.owner(self.window, c.byref(actual)))
         if actual.value != self.pid:
             raise RuntimeError("product window changed owner")
+
+    def verify_visible(self, display, phase, regions):
+        """Compare client ink to individual owned desktop points on a disposable runner."""
+        require_hosted()
+        user = self.user
+        point_at = _win32(user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
+        at = _win32(user, "WindowFromPhysicalPoint", w.HWND, w.POINT)
+        root = _win32(user, "GetAncestor", w.HWND, w.HWND, w.UINT)
+        get_dc = _win32(user, "GetDC", w.HDC, w.HWND)
+        release = _win32(user, "ReleaseDC", c.c_int, w.HWND, w.HDC)
+        get_pixel = _win32(c.WinDLL("gdi32"), "GetPixel", w.DWORD, w.HDC, c.c_int, c.c_int)
+
+        def compare():
+            self.check_owner()
+            if self.foreground() != self.window or not all(_focus(user, self.window).values()):
+                raise RuntimeError("foreground focus lost at " + phase)
+            points = visible_points(_client(user, self.window), regions)
+            if not points:
+                return None
+            dc = _checked(get_dc(None))
+            try:
+                for x, y, expected in points:
+                    point = w.POINT(x, y)
+                    _checked(point_at(self.window, c.byref(point)))
+                    if root(at(point), 2) != self.window:
+                        return None
+                    if get_pixel(dc, point.x, point.y) != expected:
+                        return None
+            finally:
+                _checked(release(None, dc))
+            self.check_owner()
+            return len(points) if self.foreground() == self.window else None
+
+        matched = display.until(compare, "visible pixels did not match owned client at " + phase)
+        display.result.setdefault("visible_samples", []).append({"phase": phase, "matched": matched})
+
+    def verify_zoom(self, display, sample):
+        columns, rows = sample["child_grid_and_cpr"]
+        regions = [(cell_box(sample, 5, 3, dpi=display.dpi, span=4), bytes((89, 185, 145)))]
+        for col, span in [(5, 1), (6, 2), (8, 1), (9, 1), (10, 1)]:
+            regions.append((cell_box(sample, col, 5, dpi=display.dpi, span=span), None))
+        caret = cell_box(sample, columns - 1, rows - 1, dpi=display.dpi)
+        regions.append((caret, bytes((242, 248, 248))))
+        self.verify_visible(display, "zoom-" + sample["phase"], regions)
 
     def owned_clipboard(self, expected=None):
         """Keep a runner's unrelated clipboard out of the synthetic input stream."""
@@ -185,9 +253,11 @@ def exercise_find(display, native, sample):
     display.until(lambda: grid() == opened, "Find did not shrink the primary application grid")
     native.chord(ord("E"))
     display.until(lambda: highlighted(bytes((90, 190, 221))), "Find lost the marker or base letter highlight")
+    native.verify_visible(display, "find-highlight", [(cell, bytes((90, 190, 221)))])
     native.chord(0x1B)
     display.until(lambda: grid() == (columns, rows), "Escape did not restore the application grid")
     display.until(lambda: highlighted(bytes((218, 155, 89))), "Find lost the marker or selected cell")
+    native.verify_visible(display, "find-selection", [(cell, bytes((218, 155, 89)))])
     previous = native.sequence()
     native.chord(control, shift, ord("C"))
 
@@ -231,6 +301,7 @@ def exercise_zoom(display, native, base):
             raise RuntimeError(f"zoom {phase} changed the window, missed the grid or affected the hidden tab")
         if not direction and samples[-1]["marker_px"] != base["marker_px"]:
             raise RuntimeError(f"zoom {phase} did not restore the original marker")
+        native.verify_zoom(display, samples[-1])
     return {"input": "SendInput", "active": samples, "hidden": hidden}
 
 
@@ -265,6 +336,7 @@ def exercise_hosted(display, pid):
     hx, hy, hw, hh = display.until(locate, "history did not retain the cleared page")
     if (hx, hw, hh) != (x, cw, ch):
         raise RuntimeError("history marker cell layout changed")
+    native.verify_visible(display, "history", [((hx, hy + 2 * hh, round(6 * hw), hh), None)])
     text_y = round(hy + 2.5 * ch)
     native.drag((round(x + 0.2 * cw), text_y), (round(x + 6 * cw), text_y))
     previous = native.sequence()
