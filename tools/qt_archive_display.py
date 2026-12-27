@@ -147,6 +147,8 @@ class ArchiveDisplay:
         self.steps = {1: 0, 2: 0}
         self.monitors = _monitors(user)
         self.dpi = _checked(_win32(user, "GetDpiForWindow", w.UINT, w.HWND)(window))
+        print("screen", self.dpi, self.monitors, flush=True)
+        if self.dpi != 144 or self.monitors != [[0, 0, 1920, 1080]]: raise RuntimeError("no actual 144 DPI")
         self.result = {"monitors": self.monitors, "dpi": self.dpi, "client_samples": [],
                        "physical_input": False, "presented_done": None, "ime": None,
                        "observer_sha256": sha256(helper.read_bytes()).hexdigest()}
@@ -163,9 +165,6 @@ class ArchiveDisplay:
 
     def start(self, tab):
         self.enter(f"TFGRID.EXE {tab}")
-        self.wait_ready(tab)
-
-    def wait_ready(self, tab):
         if self.until(lambda: self._line(tab, 0), f"tab {tab} did not start the console observer") != "ready":
             raise RuntimeError(f"console observer failed in tab {tab}")
 
@@ -186,6 +185,7 @@ class ArchiveDisplay:
                 [int(s) for s in (left, top, right, bottom)] != [0, 0, size[0] - 1, size[1] - 1] or
                 bytes.fromhex(reply) != f"\x1b[{rows};{columns}R".encode()):
             raise RuntimeError(f"buffer, viewport or bottom-right CPR differed in tab {tab}: {response}")
+        if self.steps[tab] < 12: print("actual",tab,size,flush=True)
         return size
 
     def sample(self, tab, phase, expected=None, *, samples=None, grid_ready=None):
@@ -203,6 +203,7 @@ class ArchiveDisplay:
                 return None
             return observed if expected is None or observed == expected else None
 
+        print("stage",phase,client,(x,y,cw,ch),expected,flush=True)
         size = self.until(synchronized, f"grid did not reach {expected} after {phase}")
 
         def text_and_cursor():
@@ -212,6 +213,7 @@ class ArchiveDisplay:
                 return painted_cells(width, height, pixels, origin, size, self.dpi)
             return None
 
+        print("expect ink", size, flush=True)
         paint = self.until(text_and_cursor, f"wrong cell ink or bottom-right cursor after {phase} in tab {tab}")
         before = _focus(self.user, self.window)
         self.click(round(x + 1.5 * cw), y + ch // 2)
@@ -242,14 +244,14 @@ class ArchiveDisplay:
         _checked(move(self.window, None, 0, 0, width - round(8 * cw), height - 3 * ch, 0x16))
         self.sample(2, "smaller", smaller)
         self.result["hidden_first"] = self.grid(1)
-        self.click(18, 12)
+        self.click(27, 18)
         self.sample(1, "first-reactivated", smaller)
         _checked(move(self.window, None, 0, 0, width, height, 0x16))
         self.sample(1, "restored", initial)
         self.result["hidden_second"] = self.grid(2)
         if any(self.result[key] not in (initial, smaller) for key in ("hidden_first", "hidden_second")):
             raise RuntimeError("hidden tab reported an unrelated grid")
-        self.click(98, 12)
+        self.click(147, 18)
         self.sample(2, "second-reactivated", initial)
         applications = None
         if vim_fixture:
@@ -267,9 +269,9 @@ class ArchiveDisplay:
             if self.request(tab, "x") != "done":
                 raise RuntimeError(f"tab {tab} did not restore the original console modes")
         if applications:
-            self.click(18, 12)
+            self.click(27, 18)
             self.result["applications"] = applications.run()
-            self.click(98, 12)
+            self.click(147, 18)
             if _monitors(self.user) != self.monitors or self.user.GetDpiForWindow(self.window) != self.dpi:
                 raise RuntimeError("monitor topology or window DPI changed during the application checks")
         return self.result

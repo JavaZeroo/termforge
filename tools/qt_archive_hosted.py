@@ -273,7 +273,7 @@ def exercise_hosted(display, pid):
     copied = native.owned_clipboard()
     native.chord(control, shift, 0x23)  # End
     display.until(lambda: locate() is None, "tab 2 did not return to the live page")
-    native.drag((18, 12), (18, 12))
+    native.drag((27, 18), (27, 18))
     display.until(lambda: locate(1), "tab 1 did not regain its painted grid")
     expect("b", "bracketed")
     native.owned_clipboard(copied)
@@ -281,7 +281,7 @@ def exercise_hosted(display, pid):
     expect("v", "pasted")
     native.chord(0xBE)  # First ordinary key following the paste, US period.
     expect("k", "resumed")
-    native.drag((98, 12), (98, 12))
+    native.drag((147, 18), (147, 18))
     display.until(lambda: locate(1) is None, "tab 2 did not regain its live page")
     restored = cursor("c", 1, 1)
     display.hosted_clipboard_sequence = native.owned_clipboard(copied)

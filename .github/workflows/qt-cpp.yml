@@ -3,15 +3,34 @@ name: Qt C++ fixed ConPTY build and smoke
 on: workflow_dispatch
 permissions:
   contents: read
+  actions: read
 
 jobs:
   isolated-display:
     runs-on: windows-2025
-    timeout-minutes: 4
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Retrieve only the project subset and probes from the fixed verification run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh run download 52087812577 --repo $env:GITHUB_REPOSITORY
+          --name qt-cpp-windows-verification --dir local/verification
+      - name: Restore pinned runtime files without installing an SDK or running a CRT installer
+        env:
+          EXPECTED_MANIFEST: 924a3d6b8ca196b9f2423cd7a66e154d4008cfc5b82542c3f83b93401cba8d30
+        run: >-
+          python -m tools.qt_candidate_transfer restore
+          --source local/verification/local/windows-verification --archives local/qt-downloads
+          --commit 05845d8e2f37d63bdfa6bf80f09ee8024e89474c --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
       - name: Select 150 percent in Windows display settings on the disposable runner
         shell: powershell
         run: .\tools\inspect_hosted_display.ps1
@@ -19,3 +38,12 @@ jobs:
         if: always()
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
+      - name: Verify the observed product, keyboard, mouse and client on one monitor
+        timeout-minutes: 4
+        run: |
+          $bin = "local/verification/build/qt-cpp/bin/Release"
+          $grid = "$bin/qt_archive_grid.exe"
+          $observer = "$bin/qt_archive_observer.exe"
+          if ((Get-FileHash -LiteralPath $grid -Algorithm SHA256).Hash -ne "e45b90540c60346629101afb99a79b5ac4a2e5fe57eb307dcdae3dc2f8a7f076" -or
+              (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne "2ffd9bf394707026bfaacd7ed1f137349af8a90fbef5faff582701da58595c0b") {throw "Archive observer identity differs"}
+          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --hosted-interaction --save-archive local/relocated.zip
