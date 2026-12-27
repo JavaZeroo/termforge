@@ -88,6 +88,6 @@ ctest --test-dir build -C Release -R '^windterm_resize_(height|height_measured|c
 
 ## 远端终端的剪贴板快捷键
 
-`r1_launch.py --scenario key-context --hosted-ci` 只在一次性 GitHub hosted Windows 上运行，沿用固定发行包、工具、独立 Job、空配置和单一回环 Telnet 会话。焦点须留在终端。先写入三个单行样本，分别发 Ctrl+V、Shift+Insert 和 Ctrl+Shift+V。再对同一条含汉字和组合重音的合成行调用 `selectLine()`，把剪贴板重置为对照值，分别发 Ctrl+Insert、Shift+Delete 和 Ctrl+Shift+C。每轮读回剪贴板并向独立 peer 发送 `|` 分隔符。这里发的是 Qt 5 键盘事件，未覆盖物理键盘布局。
+`r1-reference.yml` 将已冻结的启动器和共用脚本复制到 `local/r2_drivers`，仅在该目录将 `r30_key_context.js` 作为 `action-context` 驱动。摘要要求模板指纹与新驱动完全匹配。这组观测 只在一次性 GitHub hosted Windows 上运行，沿用固定发行包、工具、独立 Job、空配置和单一回环 Telnet 会话。焦点须留在终端。先写入三个单行样本，分别发 Ctrl+V、Shift+Insert 和 Ctrl+Shift+V。再对同一条含汉字和组合重音的合成行调用 `selectLine()`，把剪贴板重置为对照值，分别发 Ctrl+Insert、Shift+Delete 和 Ctrl+Shift+C。每轮读回剪贴板并向独立 peer 发送 `|` 分隔符。这里发的是 Qt 5 键盘事件，未覆盖物理键盘布局。
 
 `r30_key_context.py <运行目录1> <运行目录2> --out <摘要>` 核对两个新会话的来源、进程、探针、输入、顺序、完整性、对照和回收。仅导出相同的合成文本和限定字节。原始观测留在 runner。本机可用 `python -m unittest research.ui.test_r30_key_context` 核对拒绝路径，无需接触系统剪贴板。

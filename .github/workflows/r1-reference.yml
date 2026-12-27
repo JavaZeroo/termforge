@@ -47,8 +47,15 @@ jobs:
       - name: Check clipboard shortcuts on a focused remote terminal
         shell: pwsh
         run: |
+          # Other evidence pins the exact R1 launcher. Stage the new driver
+          # beside an unmodified copy, in its own disposable directory.
+          New-Item -ItemType Directory -Path local/r2_drivers | Out-Null
+          foreach ($file in 'r1_launch.py','r1_vt_fixture.py','qt_r1_text.js','r1_menu_wrap.js') {
+            Copy-Item -LiteralPath "research/ui/$file" -Destination local/r2_drivers
+          }
+          Copy-Item -LiteralPath research/ui/r30_key_context.js -Destination local/r2_drivers/r1_action_context.js
           foreach ($runIndex in 1, 2) {
-            python research/ui/r1_launch.py --source local/windterm-official/WindTerm_2.7.0 --out "local/ui-reference/shortcuts-$runIndex" --rea research/ui/r1-tools/node_modules/.bin/rea.cmd --scenario key-context --hosted-ci --seconds 32
+            python local/r2_drivers/r1_launch.py --source local/windterm-official/WindTerm_2.7.0 --out "local/ui-reference/shortcuts-$runIndex" --rea research/ui/r1-tools/node_modules/.bin/rea.cmd --scenario action-context --hosted-ci --seconds 32
             if ($LASTEXITCODE) { throw 'Shortcut observation failed' }
           }
           python research/ui/r30_key_context.py local/ui-reference/shortcuts-1 local/ui-reference/shortcuts-2 --out local/r1-public/terminal-shortcuts.json

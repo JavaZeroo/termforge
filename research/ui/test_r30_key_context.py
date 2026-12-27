@@ -19,7 +19,7 @@ class KeyContextTest(unittest.TestCase):
 
     def test_early_hosted_guard(self):
         with self.assertRaisesRegex(ValueError, "hosted"):
-            run(Path("missing"), Path("missing"), Path("missing"), 10, scenario="key-context")
+            run(Path("missing"), Path("missing"), Path("missing"), 10, scenario="action-context")
 
     def test_only_witnessed_rows(self):
         rows = shortcut_rows(self.messages, self.wire)

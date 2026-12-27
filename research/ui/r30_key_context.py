@@ -17,6 +17,15 @@ SEEDS = ("TF-V", "TF-INSERT", "TF-SHIFT", "TF-BEFORE", "TF-BEFORE", "TF-BEFORE")
 LINE = "TF-UNICODE:中文 e\u0301"
 
 
+def key_template_hash():
+    def source(name):
+        return Path(__file__).with_name(name).read_text(encoding="utf-8")
+
+    shared = source("qt_r1_text.js").split("// Scenario driver", 1)[0]
+    menu = source("r1_menu_wrap.js").split("send({kind:'probe_ready'", 1)[0]
+    return hashlib.sha256((shared + menu + source("r30_key_context.js")).encode("utf-8")).hexdigest()
+
+
 def shortcut_rows(messages, received_hex):
     require(not any(m.get("type") == "error" or "error" in m.get("payload", {}) for m in messages),
             "Shortcut probe reported a failure")
@@ -48,7 +57,9 @@ def read_run(directory):
 
     identity, peer, evidence = read("run.json"), read("peer.json"), read("evidence.json")
     require(identity.get("sha256") == EXPECTED_EXE and identity.get("files_sha256") == EXPECTED_FILES and
-            identity.get("profile") == "synthetic-local-only" and identity.get("scenario") == "key-context" and
+            identity.get("profile") == "synthetic-local-only" and identity.get("scenario") == "action-context" and
+            identity.get("template_sha256") == key_template_hash() and
+            identity.get("fixture_sha256") == hashlib.sha256(Path(__file__).with_name("r1_vt_fixture.py").read_bytes()).hexdigest() and
             identity.get("clipboard") == "hosted-disposable-vm", "Unexpected target or environment")
     require(read("cleanup.json").get("active") == 0 and peer["closed"] and peer["connected"] and
             "error" not in peer and read("profile-check.json") == {"only_synthetic_session": True, "session_count": 1},
