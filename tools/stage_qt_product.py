@@ -22,7 +22,8 @@ import tempfile
 from urllib.parse import unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = "termforge-qt-product-manifest-v2"
+SCHEMA = "termforge-qt-product-manifest-v3"
+DOCUMENTED_SCHEMAS = (SCHEMA, "termforge-qt-product-manifest-v2")
 OPERATION_SCHEMA = "termforge-qt-product-operation-v1"
 CONTRACT_PATH = "packaging/qt-product/manifest.json"
 PREPARATION_SCHEMA = "termforge-qt-build-preparation-v1"
@@ -35,6 +36,8 @@ QT_LICENSE_DIR = "licenses/qt"
 MANIFEST_PATH = "product-manifest.json"
 FEATURES_SOURCE = "docs/FEATURES.md"
 FEATURES_PATH = "FEATURES.md"
+GUIDE_SOURCE = "packaging/qt-product/README.zh-CN.md"
+GUIDE_PATH = "README.zh-CN.md"
 PROJECT_BLOB = "https://github.com/JavaZeroo/termforge/blob/"
 MAX_DETAIL = 8
 
@@ -264,6 +267,8 @@ def load_contract(root: Path) -> dict:
         raise StagingError("staging_contract_entry")
     if contract.get("capabilities_document") != {"source": FEATURES_SOURCE, "bundled_path": FEATURES_PATH}:
         raise StagingError("staging_contract_capabilities")
+    if contract.get("user_guide") != {"source": GUIDE_SOURCE, "bundled_path": GUIDE_PATH}:
+        raise StagingError("staging_contract_guide")
     for key in ("qt_deployed", "os_provided", "license_evidence", "claims"):
         if key not in contract:
             raise StagingError("staging_contract_schema")
@@ -457,6 +462,7 @@ def expected_files(root: Path, dependencies: Path, contract: dict, bin_dir: Path
     add(NOTICES_PATH, root / CONTRACT_PATH, "termforge", "documentation", False)
     add(QT_NOTICES_PATH, root / CONTRACT_PATH, "qt", "documentation", False)
     add(FEATURES_PATH, root / FEATURES_SOURCE, "termforge", "documentation", False)
+    add(GUIDE_PATH, root / GUIDE_SOURCE, "termforge", "documentation", False)
     return expected
 
 
@@ -594,6 +600,17 @@ def notices_text(contract: dict, source: dict, summary: dict, observed_os: list[
     return "\n".join(lines).encode("utf-8")
 
 
+def guide_snapshot(root: Path, commit: str) -> bytes:
+    try:
+        original = git_bytes(root, "cat-file", "blob", f"{commit}:{GUIDE_SOURCE}").decode("utf-8")
+    except (StagingError, UnicodeDecodeError) as error:
+        raise StagingError("guide_source") from error
+    if ENTRY not in original or f"]({FEATURES_PATH})" not in original:
+        raise StagingError("guide_entry")
+    canonical = f"{PROJECT_BLOB}{commit}/{GUIDE_SOURCE}"
+    return (f"> [构建源码 {commit}]({canonical})。本指南与程序来自同一提交。\n\n" + original).encode("utf-8")
+
+
 def capability_header(commit: str) -> bytes:
     canonical = f"{PROJECT_BLOB}{commit}/{FEATURES_SOURCE}"
     return ("> **Windows x64 工程候选** · 自主 C++ 核心、Qt Widgets、随包固定微软 ConPTY。"
@@ -658,6 +675,7 @@ def product_manifest(root: Path, contract: dict, source: dict, build: dict, summ
         },
         "source": source,
         "capabilities_document": contract["capabilities_document"],
+        "user_guide": contract["user_guide"],
         "build": build,
         "dependencies": {
             "preparation_schema": PREPARATION_SCHEMA,
@@ -760,16 +778,20 @@ def product_manifest(root: Path, contract: dict, source: dict, build: dict, summ
 def verify_staging(staging: Path) -> dict:
     manifest_path = staging / MANIFEST_PATH
     manifest = read_json(manifest_path)
-    if (manifest.get("schema") not in (SCHEMA, "termforge-qt-product-manifest-v1") or
+    if (manifest.get("schema") not in (*DOCUMENTED_SCHEMAS, "termforge-qt-product-manifest-v1") or
             manifest.get("status") != "engineering_candidate"):
         raise StagingError("manifest_schema")
     files = manifest.get("files")
     if not isinstance(files, dict) or not files:
         raise StagingError("manifest_files")
-    if manifest["schema"] == SCHEMA:
+    if manifest["schema"] in DOCUMENTED_SCHEMAS:
         doc = manifest.get("capabilities_document")
         if doc != {"source": FEATURES_SOURCE, "bundled_path": FEATURES_PATH} or FEATURES_PATH not in files:
             raise StagingError("manifest_capabilities")
+    if manifest["schema"] == SCHEMA:
+        guide = manifest.get("user_guide")
+        if guide != {"source": GUIDE_SOURCE, "bundled_path": GUIDE_PATH} or GUIDE_PATH not in files:
+            raise StagingError("manifest_guide")
     actual = set(relative_files(staging))
     declared = set(files) | {MANIFEST_PATH}
     if actual != declared:
@@ -782,11 +804,13 @@ def verify_staging(staging: Path) -> dict:
         data = (staging / path).read_bytes()
         if len(data) != identity.get("bytes") or sha256_bytes(data) != identity.get("sha256"):
             raise StagingError(f"file_identity:{path}")
-        if path == FEATURES_PATH and manifest["schema"] == SCHEMA:
+        if ((path == FEATURES_PATH and manifest["schema"] in DOCUMENTED_SCHEMAS) or
+                (path == GUIDE_PATH and manifest["schema"] == SCHEMA)):
+            source = FEATURES_SOURCE if path == FEATURES_PATH else GUIDE_SOURCE
             commit = manifest.get("source", {}).get("commit")
             if (not isinstance(commit, str) or not re.fullmatch("[0-9a-f]{40}", commit) or
-                    f"]({PROJECT_BLOB}{commit}/{FEATURES_SOURCE})".encode() not in data.partition(b"\n\n")[0]):
-                raise StagingError("capabilities_source_mismatch")
+                    f"]({PROJECT_BLOB}{commit}/{source})".encode() not in data.partition(b"\n\n")[0]):
+                raise StagingError("capabilities_source_mismatch" if path == FEATURES_PATH else "guide_source_mismatch")
     entry = manifest.get("identity", {}).get("entry_executable")
     if entry not in files:
         raise StagingError("entry_set")
@@ -835,6 +859,7 @@ def stage(source_root: Path, bin_dir: Path, dependencies: Path, dependency_summa
     out.parent.mkdir(parents=True, exist_ok=True)
     generated = {
         FEATURES_PATH: capability_snapshot(source_root, source["commit"]),
+        GUIDE_PATH: guide_snapshot(source_root, source["commit"]),
         NOTICES_PATH: notices_text(contract, source, summary, observed_os, inventory),
         QT_NOTICES_PATH: qt_component_notices(inventory),
     }

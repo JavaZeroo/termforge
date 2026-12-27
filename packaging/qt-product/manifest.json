@@ -6,6 +6,10 @@
     "source": "docs/FEATURES.md",
     "bundled_path": "FEATURES.md"
   },
+  "user_guide": {
+    "source": "packaging/qt-product/README.zh-CN.md",
+    "bundled_path": "README.zh-CN.md"
+  },
   "platform": "windows-x64",
   "configuration": "Release",
   "staging_entry": "python -m tools.stage_qt_product stage",

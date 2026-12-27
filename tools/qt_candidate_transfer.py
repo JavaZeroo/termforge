@@ -17,7 +17,8 @@ def carried_file(name: str) -> bool:
     # Explicit list for CI. A future runtime dependency must never end up in
     # the uploaded subset just because it was added to the staging manifest.
     return name in {
-        product.ENTRY, "LICENSE", product.FEATURES_PATH, product.NOTICES_PATH, product.QT_NOTICES_PATH,
+        product.ENTRY, "LICENSE", product.FEATURES_PATH, product.GUIDE_PATH,
+        product.NOTICES_PATH, product.QT_NOTICES_PATH,
         "conpty-backend/conpty.dll", "conpty-backend/OpenConsole.exe",
         "conpty-backend/LICENSE", "conpty-backend/NOTICE.md", "conpty-backend/manifest.json",
         "assets/fonts/OFL.txt", "assets/fonts/RobotoMono-Regular.ttf", "assets/fonts/README.md",
@@ -40,7 +41,7 @@ def transfer(source: Path, output: Path, commit: str, *, runtime: Path | None = 
         raise product.StagingError("transfer_manifest_identity")
     manifest = json.loads(raw)
     identity = manifest["source"]
-    if (manifest["schema"] != product.SCHEMA or not re.fullmatch("[0-9a-f]{40}", commit) or
+    if (manifest["schema"] not in product.DOCUMENTED_SCHEMAS or not re.fullmatch("[0-9a-f]{40}", commit) or
             identity["commit"] != commit or identity["dirty"] or identity["development_override"] or
             manifest["identity"]["entry_executable"] != product.ENTRY):
         raise product.StagingError("transfer_source_identity")

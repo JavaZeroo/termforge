@@ -75,6 +75,8 @@ class Fixture:
                           "third_party/msvc_runtime", "packaging/qt-product"):
             (self.root / directory).mkdir(parents=True, exist_ok=True)
         (self.root / "packaging/qt-product/manifest.json").write_bytes(CONTRACT)
+        (self.root / stage_qt_product.GUIDE_SOURCE).write_bytes(
+            (REAL_ROOT / stage_qt_product.GUIDE_SOURCE).read_bytes())
         (self.root / "LICENSE").write_text("MIT fixture\n", encoding="utf-8")
         (self.root / "docs/FEATURES.md").write_text(
             "# 能力\n\n[许可](../LICENSE) [本节](#能力) [上游](https://example.org/info)\n",
@@ -446,6 +448,46 @@ class StagingTests(unittest.TestCase):
         git(self.fixture.root, "commit", "-qam", "broken reference fixture")
         self.assert_failure("capabilities_link:absent.md")
 
+    def test_offline_guide_follows_the_source_commit_and_detects_substitution(self):
+        commit = git(self.fixture.root, "rev-parse", "HEAD")
+        source = self.fixture.root / stage_qt_product.GUIDE_SOURCE
+        source.write_text("uncommitted instructions", encoding="utf-8")
+        _, out, _ = self.fixture.stage(allow_dirty=True)
+        name = stage_qt_product.GUIDE_PATH
+        path = out / name
+        guide = path.read_bytes()
+        self.assertIn(commit.encode(), guide.partition(b"\n\n")[0])
+        self.assertNotIn(b"uncommitted instructions", guide)
+        self.assertIn(b"termforge_qt_shell.exe", guide)
+        self.assertIn(b"](FEATURES.md)", guide)
+        manifest_path = out / stage_qt_product.MANIFEST_PATH
+        manifest = json.loads(manifest_path.read_bytes())
+        other = guide.replace(commit.encode(), b"0" * 40)
+        path.write_bytes(other)
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "file_identity:README"):
+            stage_qt_product.verify_staging(out)
+        manifest["files"][name]["sha256"] = digest(other)
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "guide_source_mismatch"):
+            stage_qt_product.verify_staging(out)
+        path.unlink()
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "missing_product_file:README"):
+            stage_qt_product.verify_staging(out)
+        del manifest["files"][name]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(stage_qt_product.StagingError, "manifest_guide"):
+            stage_qt_product.verify_staging(out)
+        del manifest["user_guide"]
+        manifest["schema"] = "termforge-qt-product-manifest-v2"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        self.assertEqual(stage_qt_product.verify_staging(out)["status"], "passed")
+
+    def test_guide_must_name_the_actual_entry_and_link_to_the_bundled_differences(self):
+        (self.fixture.root / stage_qt_product.GUIDE_SOURCE).write_text(
+            "legacy.exe [online](https://example.org)", encoding="utf-8")
+        git(self.fixture.root, "commit", "-qam", "stale guide fixture")
+        self.assert_failure("guide_entry")
+
     def test_candidate_transfer_requires_the_exact_commit_runtime_and_original_manifest(self):
         result, out, _ = self.fixture.stage()
         subset = out.parent / "subset"
@@ -454,6 +496,8 @@ class StagingTests(unittest.TestCase):
         transfer(out, subset, commit)
         self.assertTrue((subset / "termforge_qt_shell.exe").is_file())
         self.assertTrue((subset / "conpty-backend/OpenConsole.exe").is_file())
+        self.assertEqual((subset / stage_qt_product.GUIDE_PATH).read_bytes(),
+                         (out / stage_qt_product.GUIDE_PATH).read_bytes())
         self.assertEqual([p.name for p in subset.rglob("*.dll")], ["conpty.dll"])
         self.assertFalse((subset / "LICENSE-MICROSOFT-VC-REDIST.docx").exists())
         kwargs = dict(runtime=self.fixture.bin, manifest_sha256=result["manifest_sha256"])
