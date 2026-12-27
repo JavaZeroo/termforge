@@ -85,6 +85,26 @@ class PinyinChecks(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "disposable"):
                 ime.prepared_profile(None)
 
+    def test_windows_are_attributed_only_to_system_input_providers(self):
+        root = Path("Windows")
+        host = root / "SystemApps/Example/TextInputHost.exe"
+        self.assertEqual(ime._input_provider(host, root), "TextInputHost.exe")
+        self.assertEqual(ime._input_provider(root / "System32/InputMethod/CHS/ChsIME.exe", root), "ChsIME.exe")
+        self.assertEqual(ime._input_provider(root / "System32/ctfmon.exe", root), "ctfmon.exe")
+        for other in ["Windows/Temp/TextInputHost.exe", "Windows/SystemAppsOther/TextInputHost.exe",
+                      "Windows/System32/ChsIME.exe", "Test/ctfmon.exe", "Windows/SystemApps/Test.exe"]:
+            self.assertIsNone(ime._input_provider(Path(other), root))
+
+    def test_unhit_surfaces_and_other_hosts_never_establish_a_candidate_rectangle(self):
+        screen = (-100, -50, 924, 718)
+        host, kind, bounds = "TextInputHost.exe", "Windows.UI.Core.CoreWindow", [-40, -20, 405, 70]
+        self.assertTrue(ime._physical_candidate(host, kind, bounds, screen, root_hit=True))
+        self.assertFalse(ime._physical_candidate(host, kind, bounds, screen, root_hit=False))
+        for candidate in [("ctfmon.exe", kind, bounds), ("ChsIME.exe", kind, bounds),
+                          (host, "InputSite", bounds), (host, kind, screen), (host, kind, [1, 1, 1, 1]),
+                          (host, kind, [0, 0, 925, 20]), (host, kind, [0, 0, 400, 384])]:
+            self.assertFalse(ime._physical_candidate(*candidate, screen, root_hit=True))
+
     def test_packaged_preedit_uses_the_measured_grid_and_excludes_the_caret(self):
         sample = {"marker_px": [51, 74], "cell_px": [9, 22]}
         frame = 200, 300, bytearray(200 * 300 * 4)

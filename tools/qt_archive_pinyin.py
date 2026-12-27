@@ -90,10 +90,10 @@ def exercise(display, pid):
         check(language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
               "product Pinyin focus lost at " + name)
         display.until(lambda: bool(ink(xy)) == composing, "product preedit ink differs at " + name)
-        windows = []
+        windows, surfaces = [], []
         event = {"phase": name, "xy": xy, "ink_px": ink(xy),
-                 "text_input_rects": candidate_rectangles(user, input_windows=windows),
-                 "input_provider_windows": windows}
+                 "text_input_rects": candidate_rectangles(user, input_windows=windows, surface_audit=surfaces),
+                 "input_provider_windows": windows, "input_surfaces": surfaces}
         check(bool(event["ink_px"]) == composing, "unstable Pinyin ink at " + name)
         result["events"].append(event)
         print("product Pinyin", json.dumps(event), flush=True)

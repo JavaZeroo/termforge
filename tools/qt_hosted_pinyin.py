@@ -53,65 +53,115 @@ def check_grid(row):
     return expected
 
 
-def candidate_rectangles(user, *, input_windows=None):
-    """Sample only physically hit input windows. Never read titles or window contents."""
+def _input_provider(image, root):
+    """Only the system input providers may contribute diagnostic rectangles."""
+    if image.name.lower() == "textinputhost.exe" and image.is_relative_to(root / "SystemApps"):
+        return "TextInputHost.exe"
+    if image == root / "System32/InputMethod/CHS/ChsIME.exe":
+        return "ChsIME.exe"
+    if image == root / "System32/ctfmon.exe":
+        return "ctfmon.exe"
+    return None
+
+
+def _physical_candidate(host, window_class, rect, screen, *, root_hit):
+    left, top, right, bottom = screen
+    x, y, end_x, end_y = rect
+    return (root_hit and host == "TextInputHost.exe" and window_class == "Windows.UI.Core.CoreWindow" and
+            left <= x < end_x <= right and top <= y < end_y <= bottom and
+            end_y - y < (bottom - top) // 2)
+
+
+def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
+    """Keep actual physical root hits separate from visible or cloaked input surfaces."""
     require_hosted()
-    kernel = c.WinDLL("kernel32", use_last_error=True)
-    hit = _win32(user, "WindowFromPhysicalPoint", w.HWND, w.POINT)
-    root_window = _win32(user, "GetAncestor", w.HWND, w.HWND, w.UINT)
-    name = _win32(user, "GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
-    query = _win32(kernel, "QueryFullProcessImageNameW", w.BOOL, w.HANDLE, w.DWORD,
-                   w.LPWSTR, c.POINTER(w.DWORD))
     screen = _monitors(user)
     if len(screen) != 1:
         return []
     left, top, right, bottom = screen[0]
     if not (0 < right - left <= 2048 and 0 < bottom - top <= 1536):
         return []
-    system = (Path(os.environ["SystemRoot"]) / "SystemApps").resolve()
-    pinyin_path = (Path(os.environ["SystemRoot"]) / "System32/InputMethod/CHS/ChsIME.exe").resolve()
-    seen, results = set(), []
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    hit = _win32(user, "WindowFromPhysicalPoint", w.HWND, w.POINT)
+    root_window = _win32(user, "GetAncestor", w.HWND, w.HWND, w.UINT)
+    name = _win32(user, "GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
+    get_pid = _win32(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
+    get_rect = _win32(user, "GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+    visible = _win32(user, "IsWindowVisible", w.BOOL, w.HWND)
+    open_process = _win32(kernel, "OpenProcess", w.HANDLE, w.DWORD, w.BOOL, w.DWORD)
+    close = _win32(kernel, "CloseHandle", w.BOOL, w.HANDLE)
+    query = _win32(kernel, "QueryFullProcessImageNameW", w.BOOL, w.HANDLE, w.DWORD,
+                   w.LPWSTR, c.POINTER(w.DWORD))
+    system = Path(os.environ["SystemRoot"]).resolve()
+
+    def provider(hwnd):
+        pid = w.DWORD()
+        if not get_pid(hwnd, c.byref(pid)):
+            return None
+        handle = open_process(0x1000, False, pid.value)
+        if not handle:
+            return None
+        try:
+            buffer = c.create_unicode_buffer(512)
+            size = w.DWORD(len(buffer))
+            if not query(handle, 0, buffer, c.byref(size)):
+                return None
+            path = Path(buffer.value)
+            if path.name.lower() in ("textinputhost.exe", "chsime.exe", "ctfmon.exe"):
+                return _input_provider(path.resolve(), system)
+            return None
+        finally:
+            _checked(close(handle))
+
+    # A transparent surface can be enumerated even if no sampled point hits it.
+    # A child input site can also be owned by a different provider than its root.
+    points = {}
     for y in range(top + 8, bottom, 16):
         for x in range(left + 12, right, 24):
             point = w.POINT(x, y)
-            # Newer hosts can put an input site below the CoreWindow.
             child = hit(point)
             hwnd = root_window(child, 2) if child else None
-            if not hwnd or hwnd in seen:
-                continue
-            seen.add(hwnd)
-            buffer = c.create_unicode_buffer(512)
-            if not name(hwnd, buffer, len(buffer)):
-                continue
-            window_class = buffer.value
-            pid = w.DWORD()
-            if not _win32(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))(hwnd, c.byref(pid)):
-                continue
-            handle = _win32(kernel, "OpenProcess", w.HANDLE, w.DWORD, w.BOOL, w.DWORD)(0x1000, False, pid.value)
-            if not handle:
-                continue
-            try:
-                size = w.DWORD(len(buffer))
-                if not query(handle, 0, buffer, c.byref(size)):
-                    continue
-                path = Path(buffer.value)
-                text_host = path.name.lower() == "textinputhost.exe" and path.resolve().is_relative_to(system)
-                if not text_host and not (path.name.lower() == "chsime.exe" and path.resolve() == pinyin_path):
-                    continue
-            finally:
-                _checked(_win32(kernel, "CloseHandle", w.BOOL, w.HANDLE)(handle))
-            rect = w.RECT()
-            if (hit(point) == child and _win32(user, "GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))(
-                    hwnd, c.byref(rect)) and rect.left <= x < rect.right and rect.top <= y < rect.bottom):
-                bounds = [rect.left, rect.top, rect.right, rect.bottom]
-                # Keep other input-provider windows separate from the specific
-                # CoreWindow criterion used by the Windows 11 measurements.
-                if input_windows is not None:
-                    input_windows.append({"host": path.name, "class": window_class, "rect": bounds})
-                if (text_host and window_class == "Windows.UI.Core.CoreWindow" and
-                        left <= rect.left and rect.right <= right and top <= rect.top and rect.bottom <= bottom and
-                        rect.bottom - rect.top < (bottom - top) // 2):
-                    results.append(bounds)
+            if hwnd:
+                points.setdefault(hwnd, (child, point))
+                points.setdefault(child, (child, point))
+    if surface_audit is not None:
+        callback = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+
+        @callback
+        def collect(hwnd, unused):
+            points.setdefault(hwnd, None)
+            return True
+
+        _checked(_win32(user, "EnumWindows", w.BOOL, callback, w.LPARAM)(collect, 0))
+        attribute = _win32(c.WinDLL("dwmapi"), "DwmGetWindowAttribute", c.c_long,
+                           w.HWND, w.DWORD, c.c_void_p, w.DWORD)
+
+    results = []
+    for hwnd, sample in points.items():
+        host = provider(hwnd)
+        if not host:
+            continue
+        buffer = c.create_unicode_buffer(128)
+        rect = w.RECT()
+        if not name(hwnd, buffer, len(buffer)) or not get_rect(hwnd, c.byref(rect)):
+            continue
+        bounds = [rect.left, rect.top, rect.right, rect.bottom]
+        root = root_window(hwnd, 2) == hwnd
+        point_hit = False
+        if sample:
+            child, point = sample
+            point_hit = (hit(point) == child and (child == hwnd or root_window(child, 2) == hwnd) and
+                         rect.left <= point.x < rect.right and rect.top <= point.y < rect.bottom)
+        item = {"host": host, "class": buffer.value, "rect": bounds}
+        if surface_audit is not None:
+            cloaked = w.DWORD()
+            known = root and attribute(hwnd, 14, c.byref(cloaked), c.sizeof(cloaked)) == 0  # DWMWA_CLOAKED
+            surface_audit.append({**item, "root": root, "point_hit": point_hit, "visible": bool(visible(hwnd)),
+                                  "cloaked": bool(cloaked.value) if known else None})
+        if root and point_hit and input_windows is not None and host != "ctfmon.exe":
+            input_windows.append(item)
+        if _physical_candidate(host, buffer.value, bounds, screen[0], root_hit=root and point_hit):
+            results.append(bounds)
     return sorted(results)
 
 
@@ -172,7 +222,8 @@ class Observer:
         state = self.read(stem)
         obs, target = state["profile"], state["focused"]
         current = state["targets"][target] if target >= 0 else {}
-        state["candidate_rects"] = candidate_rectangles(self.user)
+        surfaces = []
+        state["candidate_rects"] = candidate_rectangles(self.user, surface_audit=surfaces)
         source = state["targets"][0]
         clicks = [(e["kind"], e.get("plain")) for e in state["events"]
                   if e.get("target") == 0 and e["kind"] in ("press", "double", "release", "copy-key")]
@@ -185,6 +236,7 @@ class Observer:
                           "source_emoji": source["selected_emoji"], "source_copied": source["copied"],
                           "top_focus": int(obs["focus_hwnd"], 16) == self.window,
                           "ime_anchor": current.get("ime_anchor"), "text_input_rects": state["candidate_rects"],
+                          "input_surfaces": surfaces,
                           "grid": current.get("grid"), "pending": current.get("resize_pending"),
                           "marker": current.get("last_output_marker", False),
                           "preedit_bytes": len(preedit(state, target)) // 2,
