@@ -97,13 +97,13 @@ class PinyinChecks(unittest.TestCase):
     def test_candidate_probe_is_unavailable_on_local_desktops(self):
         with patch.dict(ime.os.environ, {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "disposable"):
-                ime.candidate_rectangles(None)
+                ime.candidate_rectangles(None, target_pid=1)
             with self.assertRaisesRegex(RuntimeError, "disposable"):
                 packaged.exercise(None, None)
             with self.assertRaisesRegex(RuntimeError, "disposable"):
                 ime.prepared_profile(None)
 
-    def test_windows_are_attributed_only_to_system_input_providers(self):
+    def test_external_input_providers_require_windows_paths(self):
         root = Path("Windows")
         host = root / "SystemApps/Example/TextInputHost.exe"
         self.assertEqual(ime._input_provider(host, root), "TextInputHost.exe")
@@ -116,12 +116,40 @@ class PinyinChecks(unittest.TestCase):
     def test_unhit_surfaces_and_other_hosts_never_establish_a_candidate_rectangle(self):
         screen = (-100, -50, 924, 718)
         host, kind, bounds = "TextInputHost.exe", "Windows.UI.Core.CoreWindow", [-40, -20, 405, 70]
-        self.assertTrue(ime._physical_candidate(host, kind, bounds, screen, root_hit=True))
-        self.assertFalse(ime._physical_candidate(host, kind, bounds, screen, root_hit=False))
+        visible_hit = dict(root_hit=True, visible=True, cloaked=False)
+        for owner, cls in [(host, kind), ("target", "Microsoft.IME.UIManager.CandidateWindow.Host")]:
+            self.assertTrue(ime._physical_candidate(owner, cls, bounds, screen, **visible_hit))
+            for change in [dict(root_hit=False), dict(visible=False), dict(cloaked=True), dict(cloaked=None)]:
+                self.assertFalse(ime._physical_candidate(owner, cls, bounds, screen, **(visible_hit | change)))
         for candidate in [("ctfmon.exe", kind, bounds), ("ChsIME.exe", kind, bounds),
+                          ("target", kind, bounds), ("target", "Qt6103QWindowIcon", bounds),
+                          ("target", ime.WIN32_PINYIN + ".child", bounds), (host, ime.WIN32_PINYIN, bounds),
+                          ("other", ime.WIN32_PINYIN, bounds),
                           (host, "InputSite", bounds), (host, kind, screen), (host, kind, [1, 1, 1, 1]),
                           (host, kind, [0, 0, 925, 20]), (host, kind, [0, 0, 400, 384])]:
-            self.assertFalse(ime._physical_candidate(*candidate, screen, root_hit=True))
+            self.assertFalse(ime._physical_candidate(*candidate, screen, **visible_hit))
+
+    def test_candidate_position_is_independent_of_preedit_and_follows_fresh_compositions(self):
+        events = []
+        for phase, shown in [("initial", 0), ("composing", 1), ("moved", 1), ("resized", 1),
+                             ("committed", 0), ("before-cancel", 1), ("cancelled", 0), ("before-switch", 1)]:
+            start = len(events) <= 1
+            rect = [238, 314, 863, 385] if len(events) < 4 else [310, 402, 974, 446]
+            events.append(dict(phase=phase, anchor_px=[241, 311] if start else [313, 399],
+                               text_input_rects=[rect] if shown else []))
+        packaged.check_candidate_sequence(events)
+        for i in range(len(events)):
+            bad = deepcopy(events)
+            bad[i]["text_input_rects"] = [[0, 0, 100, 50]] if not bad[i]["text_input_rects"] else []
+            with self.assertRaisesRegex(RuntimeError, "visibility"):
+                packaged.check_candidate_sequence(bad)
+        with self.assertRaisesRegex(RuntimeError, "incomplete"):
+            packaged.check_candidate_sequence(events[:-1])
+        for i in [5, 7]:
+            bad = deepcopy(events)
+            bad[i]["text_input_rects"] = events[1]["text_input_rects"]
+            with self.assertRaisesRegex(RuntimeError, "measured grid"):
+                packaged.check_candidate_sequence(bad)
 
     def test_packaged_preedit_uses_the_measured_grid_and_excludes_the_caret(self):
         sample = {"marker_px": [51, 74], "cell_px": [9, 22]}

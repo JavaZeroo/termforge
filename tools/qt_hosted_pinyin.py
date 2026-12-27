@@ -19,6 +19,7 @@ PROFILE = "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}"
 EMOJI = "🙂".encode().hex()
 LATIN = "ni'hao".encode().hex()
 COMMIT = "你好".encode().hex()
+WIN32_PINYIN = "Microsoft.IME.UIManager.CandidateWindow.Host"
 
 
 def check(condition, message):
@@ -63,7 +64,7 @@ def check_composing_zoom(state, before):
 
 
 def _input_provider(image, root):
-    """Only the system input providers may contribute diagnostic rectangles."""
+    """An out-of-process surface must belong to a known Windows input provider."""
     if image.name.lower() == "textinputhost.exe" and image.is_relative_to(root / "SystemApps"):
         return "TextInputHost.exe"
     if image == root / "System32/InputMethod/CHS/ChsIME.exe":
@@ -73,17 +74,22 @@ def _input_provider(image, root):
     return None
 
 
-def _physical_candidate(host, window_class, rect, screen, *, root_hit):
+def _physical_candidate(host, window_class, rect, screen, *, root_hit, visible, cloaked):
     left, top, right, bottom = screen
     x, y, end_x, end_y = rect
-    return (root_hit and host == "TextInputHost.exe" and window_class == "Windows.UI.Core.CoreWindow" and
+    # The classic CHS UI can be hosted by the focused client itself. Never
+    # classify another process by this class name, or a general Qt surface.
+    recognized = ((host == "TextInputHost.exe" and window_class == "Windows.UI.Core.CoreWindow") or
+                  (host == "target" and window_class == WIN32_PINYIN))
+    return (recognized and root_hit and visible and cloaked is False and
             left <= x < end_x <= right and top <= y < end_y <= bottom and
             end_y - y < (bottom - top) // 2)
 
 
-def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
+def candidate_rectangles(user, *, target_pid, input_windows=None, surface_audit=None):
     """Keep actual physical root hits separate from visible or cloaked input surfaces."""
     require_hosted()
+    check(type(target_pid) is int and target_pid > 0, "invalid foreground target")
     screen = _monitors(user)
     if len(screen) != 1:
         return []
@@ -107,6 +113,8 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
         pid = w.DWORD()
         if not get_pid(hwnd, c.byref(pid)):
             return None
+        if pid.value == target_pid:
+            return "target"
         handle = open_process(0x1000, False, pid.value)
         if not handle:
             return None
@@ -142,8 +150,8 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
             return True
 
         _checked(_win32(user, "EnumWindows", w.BOOL, callback, w.LPARAM)(collect, 0))
-        attribute = _win32(c.WinDLL("dwmapi"), "DwmGetWindowAttribute", c.c_long,
-                           w.HWND, w.DWORD, c.c_void_p, w.DWORD)
+    attribute = _win32(c.WinDLL("dwmapi"), "DwmGetWindowAttribute", c.c_long,
+                       w.HWND, w.DWORD, c.c_void_p, w.DWORD)
 
     results = []
     for hwnd, sample in points.items():
@@ -154,6 +162,8 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
         rect = w.RECT()
         if not name(hwnd, buffer, len(buffer)) or not get_rect(hwnd, c.byref(rect)):
             continue
+        if host == "target" and buffer.value != WIN32_PINYIN:
+            continue
         bounds = [rect.left, rect.top, rect.right, rect.bottom]
         root = root_window(hwnd, 2) == hwnd
         point_hit = False
@@ -162,14 +172,17 @@ def candidate_rectangles(user, *, input_windows=None, surface_audit=None):
             point_hit = (hit(point) == child and (child == hwnd or root_window(child, 2) == hwnd) and
                          rect.left <= point.x < rect.right and rect.top <= point.y < rect.bottom)
         item = {"host": host, "class": buffer.value, "rect": bounds}
+        is_visible = bool(visible(hwnd))
+        value = w.DWORD()
+        known = root and attribute(hwnd, 14, c.byref(value), c.sizeof(value)) == 0  # DWMWA_CLOAKED
+        cloaked = bool(value.value) if known else None
         if surface_audit is not None:
-            cloaked = w.DWORD()
-            known = root and attribute(hwnd, 14, c.byref(cloaked), c.sizeof(cloaked)) == 0  # DWMWA_CLOAKED
-            surface_audit.append({**item, "root": root, "point_hit": point_hit, "visible": bool(visible(hwnd)),
-                                  "cloaked": bool(cloaked.value) if known else None})
+            surface_audit.append({**item, "root": root, "point_hit": point_hit, "visible": is_visible,
+                                  "cloaked": cloaked})
         if root and point_hit and input_windows is not None and host != "ctfmon.exe":
             input_windows.append(item)
-        if _physical_candidate(host, buffer.value, bounds, screen[0], root_hit=root and point_hit):
+        if _physical_candidate(host, buffer.value, bounds, screen[0], root_hit=root and point_hit,
+                               visible=is_visible, cloaked=cloaked):
             results.append(bounds)
     return sorted(results)
 
@@ -248,7 +261,8 @@ class Observer:
         obs, target = state["profile"], state["focused"]
         current = state["targets"][target] if target >= 0 else {}
         surfaces = []
-        state["candidate_rects"] = candidate_rectangles(self.user, surface_audit=surfaces)
+        state["candidate_rects"] = candidate_rectangles(self.user, target_pid=self.process.pid,
+                                                       surface_audit=surfaces)
         source = state["targets"][0]
         clicks = [(e["kind"], e.get("plain")) for e in state["events"]
                   if e.get("target") == 0 and e["kind"] in ("press", "double", "release", "copy-key")]
@@ -286,6 +300,8 @@ class Observer:
             self.native.chord(key)
             time.sleep(0.09)
         state = self.focused(label + "-composing", index, delay=0.55)
+        check(not before["candidate_rects"] and len(state["candidate_rects"]) == 1,
+              "candidate did not appear for " + label)
         check(preedit(state, index) == LATIN and commits(before, index) == commits(state, index) and
               before["targets"][index]["received_hex"] == state["targets"][index]["received_hex"],
               "preedit missing or committed prematurely at " + label)
@@ -362,6 +378,8 @@ class Observer:
         native.chord(0x20)
         state = self.focused("B-commit", 1, delay=0.55)
         windows = [composing, output["candidate_rects"], resized, state["candidate_rects"]]
+        check([len(group) for group in windows] == [1, 1, 1, 0],
+              "unconfirmed B candidate during output, resize or commit")
         check(commits(state, 1) == [COMMIT] and state["targets"][1]["received_hex"] == EMOJI + COMMIT,
               "B did not receive exactly one selected phrase")
         click(state["targets"][0]["tab"])

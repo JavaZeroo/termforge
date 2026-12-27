@@ -51,6 +51,23 @@ def trace_state(events, commits, composition=None, xy=None):
               "Pinyin event caret did not match the console")
 
 
+def check_candidate_sequence(events):
+    # Only fresh compositions must follow the new cell. The earlier panel
+    # can stay put while output moves the preview and until the next commit.
+    phases = ("initial", "composing", "moved", "resized", "committed", "before-cancel", "cancelled", "before-switch")
+    check(tuple(e["phase"] for e in events) == phases, "incomplete candidate observations")
+    for event, expected in zip(events, (0, 1, 1, 1, 0, 1, 0, 1)):
+        check(len(event["text_input_rects"]) == expected, "candidate visibility differs at " + event["phase"])
+    first = events[1]
+    x, y = first["anchor_px"]
+    left, top = first["text_input_rects"][0][:2]
+    for event in (events[5], events[7]):
+        x2, y2 = event["anchor_px"]
+        left2, top2 = event["text_input_rects"][0][:2]
+        check(x2 > x and y2 > y and (left2 - left, top2 - top) == (x2 - x, y2 - y),
+              "fresh candidate did not follow the measured grid at " + event["phase"])
+
+
 def exercise(display, pid):
     require_hosted()
     user, window = display.user, display.window
@@ -88,10 +105,21 @@ def exercise(display, pid):
         check(language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
               "product Pinyin focus lost at " + name)
         display.until(lambda: bool(ink(xy)) == composing, "product preedit ink differs at " + name)
-        windows, surfaces = [], []
-        event = {"phase": name, "xy": xy, "ink_px": ink(xy),
-                 "text_input_rects": candidate_rectangles(user, input_windows=windows, surface_audit=surfaces),
-                 "input_provider_windows": windows, "input_surfaces": surfaces}
+        x, y, _, height = cell_box(sample, *xy, dpi=display.dpi)
+        anchor = w.POINT(x, y + height)
+        _checked(_win32(user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))(window, c.byref(anchor)))
+        # The native popup and the painted preview are separate surfaces.
+        # Frame completion on one is not an event fence for the other.
+        def panel():
+            windows, surfaces = [], []
+            rects = candidate_rectangles(user, target_pid=pid, input_windows=windows, surface_audit=surfaces)
+            if len(rects) == int(composing):
+                return {"text_input_rects": rects, "input_provider_windows": windows, "input_surfaces": surfaces}
+            return None
+
+        observed = display.until(panel, "product candidate visibility differs at " + name)
+        check(native.foreground() == window and all(_focus(user, window).values()), "Pinyin focus changed at " + name)
+        event = {"phase": name, "xy": xy, "ink_px": ink(xy), "anchor_px": [anchor.x, anchor.y], **observed}
         check(bool(event["ink_px"]) == composing, "unstable Pinyin ink at " + name)
         result["events"].append(event)
         print("product Pinyin", json.dumps(event), flush=True)
@@ -151,6 +179,7 @@ def exercise(display, pid):
     check(console(display, "q", moved) == start and ink(moved) == 0, "Pinyin survived the focus change")
     native.owned_clipboard(display.hosted_clipboard_sequence)
     trace_state(trace(), [COMMIT, LATIN])
+    check_candidate_sequence(result["events"])
     result.update(grids=[start, narrow, start], received_hex=[COMMIT, LATIN], cancelled=True,
                   first_tab_no_extra_input=True, language_restored=True)
     return result
