@@ -1,0 +1,561 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "keyboard_layout": "00000409",
+  "columns": 91,
+  "rows": 25,
+  "method": "Two fresh synthetic single-session non-input desktops per case. US left Ctrl, WM_KEYDOWN/UP to owned HWND. Peer sends source, then a CPR request after every released chord. Keys z, Ctrl+L, a, z. Before the third CPR the peer writes Y. lineText pairs omit empty strings. scrollTop and visibleLineCount are sampled separately.",
+  "cases": [
+    {
+      "id": "plain",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b323b3248416c7068611b5b343b354858",
+      "wire_hex": "7a1b5b343b36521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b343b3652",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 4,
+      "after_scroll": 4,
+      "after_visible": 5,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          1,
+          " Alpha"
+        ],
+        [
+          3,
+          "    X"
+        ]
+      ],
+      "after_write": [
+        4,
+        "Y"
+      ]
+    },
+    {
+      "id": "home",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b393b374842656c6f771b5b313b3148",
+      "wire_hex": "7a1b5b313b31521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b313b3152",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 9,
+      "after_scroll": 9,
+      "after_visible": 10,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          8,
+          "      Below"
+        ]
+      ],
+      "after_write": [
+        9,
+        "Y"
+      ]
+    },
+    {
+      "id": "earlier",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b31393b3548426f74746f6d1b5b323b334858",
+      "wire_hex": "7a1b5b323b34521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b323b3452",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 19,
+      "after_scroll": 19,
+      "after_visible": 20,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          1,
+          "  X"
+        ],
+        [
+          18,
+          "    Bottom"
+        ]
+      ],
+      "after_write": [
+        19,
+        "Y"
+      ]
+    },
+    {
+      "id": "blank",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b31323b313548",
+      "wire_hex": "7a1b5b31323b3135521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b31323b313552",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 12,
+      "after_scroll": 1,
+      "after_visible": 2,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ]
+      ],
+      "after_write": [
+        1,
+        "Y"
+      ]
+    },
+    {
+      "id": "spaces",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b323b3248416c7068611b5b393b3548202020",
+      "wire_hex": "7a1b5b393b38521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b393b3852",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 9,
+      "after_scroll": 9,
+      "after_visible": 10,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          1,
+          " Alpha"
+        ],
+        [
+          8,
+          "       "
+        ]
+      ],
+      "after_write": [
+        9,
+        "Y"
+      ]
+    },
+    {
+      "id": "styled",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b323b3248416c7068611b5b393b35481b5b34346d2020201b5b306d",
+      "wire_hex": "7a1b5b393b38521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b393b3852",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 9,
+      "after_scroll": 9,
+      "after_visible": 10,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          1,
+          " Alpha"
+        ],
+        [
+          8,
+          "       "
+        ]
+      ],
+      "after_write": [
+        9,
+        "Y"
+      ]
+    },
+    {
+      "id": "wrap",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b323b31485757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757575757",
+      "wire_hex": "7a1b5b333b35521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b333b3552",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 3,
+      "after_scroll": 3,
+      "after_visible": 4,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          1,
+          "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+        ]
+      ],
+      "after_write": [
+        2,
+        "Y"
+      ]
+    },
+    {
+      "id": "history",
+      "source_hex": "54465f4b4559535f4d4f44455f300d0a544630300d0a544630310d0a544630320d0a544630330d0a544630340d0a544630350d0a544630360d0a544630370d0a544630380d0a544630390d0a544631300d0a544631310d0a544631320d0a544631330d0a544631340d0a544631350d0a544631360d0a544631370d0a544631380d0a544631390d0a544632300d0a544632310d0a544632320d0a544632330d0a544632340d0a544632350d0a544632360d0a544632370d0a544632380d0a544632390d0a544633300d0a544633310d0a544633320d0a544633330d0a544633340d0a544633350d0a4c617374",
+      "wire_hex": "7a1b5b32343b35521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b32343b3552",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 14,
+      "before_visible": 38,
+      "after_scroll": 38,
+      "after_visible": 39,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          1,
+          "TF00"
+        ],
+        [
+          2,
+          "TF01"
+        ],
+        [
+          3,
+          "TF02"
+        ],
+        [
+          4,
+          "TF03"
+        ],
+        [
+          5,
+          "TF04"
+        ],
+        [
+          6,
+          "TF05"
+        ],
+        [
+          7,
+          "TF06"
+        ],
+        [
+          8,
+          "TF07"
+        ],
+        [
+          9,
+          "TF08"
+        ],
+        [
+          10,
+          "TF09"
+        ],
+        [
+          11,
+          "TF10"
+        ],
+        [
+          12,
+          "TF11"
+        ],
+        [
+          13,
+          "TF12"
+        ],
+        [
+          14,
+          "TF13"
+        ],
+        [
+          15,
+          "TF14"
+        ],
+        [
+          16,
+          "TF15"
+        ],
+        [
+          17,
+          "TF16"
+        ],
+        [
+          18,
+          "TF17"
+        ],
+        [
+          19,
+          "TF18"
+        ],
+        [
+          20,
+          "TF19"
+        ],
+        [
+          21,
+          "TF20"
+        ],
+        [
+          22,
+          "TF21"
+        ],
+        [
+          23,
+          "TF22"
+        ],
+        [
+          24,
+          "TF23"
+        ],
+        [
+          25,
+          "TF24"
+        ],
+        [
+          26,
+          "TF25"
+        ],
+        [
+          27,
+          "TF26"
+        ],
+        [
+          28,
+          "TF27"
+        ],
+        [
+          29,
+          "TF28"
+        ],
+        [
+          30,
+          "TF29"
+        ],
+        [
+          31,
+          "TF30"
+        ],
+        [
+          32,
+          "TF31"
+        ],
+        [
+          33,
+          "TF32"
+        ],
+        [
+          34,
+          "TF33"
+        ],
+        [
+          35,
+          "TF34"
+        ],
+        [
+          36,
+          "TF35"
+        ],
+        [
+          37,
+          "Last"
+        ]
+      ],
+      "after_write": [
+        38,
+        "Y"
+      ]
+    },
+    {
+      "id": "margin",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b323b3248416c7068611b5b333b3131721b5b363b394848657265",
+      "wire_hex": "7a1b5b363b3133521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b363b313352",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 6,
+      "after_scroll": 6,
+      "after_visible": 7,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          1,
+          " Alpha"
+        ],
+        [
+          5,
+          "        Here"
+        ]
+      ],
+      "after_write": [
+        6,
+        "Y"
+      ]
+    },
+    {
+      "id": "alt",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b323b3248416c7068611b5b3f31303439681b5b323b3648416c741b5b343b354858",
+      "wire_hex": "7a1b5b343b36521b5b343b3652611b5b343b37527a1b5b343b3752",
+      "cpr_hex": [
+        "1b5b343b3652",
+        "1b5b343b3652",
+        "1b5b343b3752"
+      ],
+      "before_scroll": 2,
+      "before_visible": 6,
+      "after_scroll": 2,
+      "after_visible": 6,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          1,
+          " Alpha"
+        ],
+        [
+          3,
+          "     Alt"
+        ],
+        [
+          5,
+          "    X"
+        ]
+      ],
+      "after_write": [
+        5,
+        "    XY"
+      ]
+    },
+    {
+      "id": "empty",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b324a1b5b48",
+      "wire_hex": "7a1b5b313b31521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b313b3152",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 1,
+      "before_visible": 2,
+      "after_scroll": 1,
+      "after_visible": 2,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ]
+      ],
+      "after_write": [
+        1,
+        "Y"
+      ]
+    },
+    {
+      "id": "bottom",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b32353b39314858",
+      "wire_hex": "7a1b5b32343b3931521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b32343b393152",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 24,
+      "after_scroll": 24,
+      "after_visible": 25,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          23,
+          "                                                                                          X"
+        ]
+      ],
+      "after_write": [
+        24,
+        "Y"
+      ]
+    },
+    {
+      "id": "origin",
+      "source_hex": "54465f4b4559535f4d4f44455f301b5b333b3131721b5b3f36681b5b323b3248416c706861",
+      "wire_hex": "7a1b5b343b37521b5b313b3152611b5b313b32527a1b5b313b3252",
+      "cpr_hex": [
+        "1b5b343b3752",
+        "1b5b313b3152",
+        "1b5b313b3252"
+      ],
+      "before_scroll": 0,
+      "before_visible": 4,
+      "after_scroll": 4,
+      "after_visible": 5,
+      "line_text": [
+        [
+          0,
+          "TF_KEYS_MODE_0"
+        ],
+        [
+          3,
+          " Alpha"
+        ]
+      ],
+      "after_write": [
+        4,
+        "Y"
+      ]
+    }
+  ],
+  "ctrl_t": {
+    "method": "Separate observations of z, Ctrl+T, a, b, z with the same CPR fencing and no Y. Minimum delay before dispatching a.",
+    "cases": [
+      {
+        "first_following_delay_ms": 220,
+        "source_hex": "54465f4b4559535f4d4f44455f301b5b323b3248416c7068611b5b343b354858",
+        "wire_hex": "7a1b5b343b36521b5b343b36521b5b343b3652621b5b343b36527a1b5b343b3652"
+      },
+      {
+        "first_following_delay_ms": 2400,
+        "source_hex": "54465f4b4559535f4d4f44455f301b5b323b3248416c7068611b5b343b354858",
+        "wire_hex": "7a1b5b343b36521b5b343b36521b5b343b3652621b5b343b36527a1b5b343b3652"
+      },
+      {
+        "first_following_delay_ms": 6200,
+        "source_hex": "54465f4b4559535f4d4f44455f301b5b323b3248416c7068611b5b343b354858",
+        "wire_hex": "7a1b5b343b36521b5b343b36521b5b343b3652621b5b343b36527a1b5b343b3652"
+      }
+    ]
+  },
+  "matching_sessions_per_case": 2
+}

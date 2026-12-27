@@ -26,9 +26,9 @@ inline size_t native_metadata_overlap(std::string_view bytes, std::string_view p
     return tail == prefix.substr(0, tail.size()) ? tail.size() : 0;
 }
 
-// Only application dispatch produces these records. ConPTY's startup
-// request uses the same public bytes as DA1 but carries no record.
-enum class NativeQuery { focus_enabled, focus_disabled, primary_attributes };
+// Application queries and the completion of a local clear are ordered with
+// visible output. ConPTY's startup request carries no application record.
+enum class NativeQuery { focus_enabled, focus_disabled, primary_attributes, clear_completed };
 
 class NativeQueryReports {
     std::string prefix_;
@@ -68,6 +68,7 @@ public:
             case '1': report(NativeQuery::focus_enabled); break;
             case '2': report(NativeQuery::focus_disabled); break;
             case 'A': report(NativeQuery::primary_attributes); break;
+            case 'L': report(NativeQuery::clear_completed); break;
             default: throw std::runtime_error("Unknown fixed ConPTY query record");
             }
             bytes.remove_prefix(3);

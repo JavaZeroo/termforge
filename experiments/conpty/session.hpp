@@ -164,6 +164,10 @@ public:
             offset += written;
         }
     }
+    void clear_screen() {
+        const HRESULT hr = backend_.clear_screen(console_);
+        if (FAILED(hr)) fail("ConptyClearPseudoConsole", static_cast<DWORD>(hr));
+    }
     void resize(short columns, short rows) {
         const HRESULT hr = backend_.resize(console_, {columns, rows});
         if (FAILED(hr)) fail("ResizePseudoConsole", static_cast<DWORD>(hr));

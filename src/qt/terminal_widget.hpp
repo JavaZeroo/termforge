@@ -730,6 +730,13 @@ class TerminalWidget final : public QWidget {
             navigate_find(event->modifiers().testFlag(Qt::ShiftModifier) ? SearchDirection::previous : SearchDirection::next);
             event->accept(); return;
         }
+        if (event->key() == Qt::Key_L && event->modifiers() == Qt::ControlModifier && preedit_.isEmpty()) {
+            if (model_.clear_screen()) {
+                if (!viewport_.following()) scroll_history_bottom();
+                event->accept();
+            } else event->ignore();
+            return;
+        }
         if (event->key() == Qt::Key_Equal && event->modifiers() == Qt::ControlModifier && preedit_.isEmpty()) {
             zoom_in();
             event->accept(); return;

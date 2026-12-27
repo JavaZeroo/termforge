@@ -240,8 +240,56 @@ static void boundaries() {
     bool rejected = false; try { bounded.screen.resize(0, 1); } catch (const std::invalid_argument&) { rejected = true; }
     check(rejected && before == metadata(bounded.screen), "invalid resize leaves metadata unchanged");
 }
+static void clear_to_history() {
+    Parser p(4, 6, 5);
+    p.feed("A\x1b[4;3H  \x1b[1;1H");
+    const auto first = p.screen.visible_lines()[0].id;
+    check(p.screen.can_clear_to_history(), "home with content was considered empty");
+    p.screen.clear_to_history();
+    check(p.screen.history_lines().size() == 4 && text(p.screen.history_lines()[0]) == "A" &&
+          text(p.screen.history_lines()[3]) == "    " && p.screen.history_lines()[0].id == first,
+          "local clear lost explicit spaces or content below the cursor");
+    check(!p.screen.can_clear_to_history() && text(p.screen.visible_lines()[0]).empty() &&
+          p.screen.visible_lines()[0].id > p.screen.history_lines()[3].id, "local clear reused old live rows");
+    const auto blank = metadata(p.screen);
+    p.screen.clear_to_history();
+    check(blank == metadata(p.screen), "repeated local clear added unused padding");
+    p.feed("12345678\x1b[4;5H");
+    const auto wrapped = p.screen.visible_lines()[0].id;
+    p.screen.clear_to_history();
+    check(p.screen.history_lines().size() == 5 && !p.screen.find_line(first) && p.screen.discarded == 1 &&
+          p.screen.history_lines()[3].id == wrapped && p.screen.history_lines()[3].ending == LineEnding::soft_wrap &&
+          p.screen.history_lines()[3].next_id == p.screen.history_lines()[4].id &&
+          text(p.screen.history_lines()[4]) == "78", "local clear broke wraps, trimming or cursor-only padding");
+    p.feed("\x1b[?1049hABC");
+    const auto alternate = metadata(p.screen);
+    p.screen.clear_to_history();
+    check(!p.screen.can_clear_to_history() && alternate == metadata(p.screen), "local clear erased an alternate page");
+    p.feed("\x1b[?1049l\x1b[2;3r\x1b[31m\x1b[?1h\x1b[3;6HX");
+    p.screen.clear_to_history();
+    p.feed("Y\x1b[6n");
+    check(p.take_replies() == std::vector<std::string>{"\x1b[1;2R"} && text(p.screen.visible_lines()[0]) == "Y" &&
+          p.screen.region_top() == 1 && p.screen.region_bottom() == 2 && p.application_cursor_keys() &&
+          !p.screen.visible_lines()[0][0].style.plain(), "clear lost modes, pen, or home position");
+    p.feed("\x1b[?6h\x1b[2;2HZ");
+    p.screen.clear_to_history();
+    p.feed("\x1b[6nY\x1b[6n");
+    check(p.take_replies() == std::vector<std::string>{"\x1b[1;1R", "\x1b[1;2R"} &&
+          text(p.screen.visible_lines()[0]) == "Y", "local clear above DECOM region sent a non-positive CPR");
+    for (const size_t limit : {0u, 1u, 2u}) {
+        Parser small(3, 4, limit);
+        small.feed("1\r\n2\r\n3333");
+        small.screen.clear_to_history();
+        check(small.screen.history_lines().size() == limit && small.screen.discarded == 3 - limit &&
+              (!limit || text(small.screen.history_lines().back()) == "3333") &&
+              !small.screen.wrap_pending && !small.screen.row && !small.screen.column,
+              "bounded local clear retained the wrong tail");
+    }
+}
+
 int main() {
     try {
+        clear_to_history();
         identity_and_versions(); endings_and_projection(); overwritten_wrap_gap();
         wrap_projection_across_chunks(); resized_wrap_projection(); viewport_content(); boundaries();
         std::cout << "history identity, versions, line endings, projection, anchors and bounds passed\n";

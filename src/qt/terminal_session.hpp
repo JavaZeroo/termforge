@@ -263,8 +263,12 @@ private:
                             // Flush earlier DSR/DA2 replies before this event, even when
                             // all requests arrived in a single read from the pipe.
                             send_parser_replies();
-                            if (!running()) return;
+                            if (!running() && query != tf_conpty::NativeQuery::clear_completed) return;
                             switch (query) {
+                            case tf_conpty::NativeQuery::clear_completed:
+                                parser_.screen.clear_to_history();
+                                input_->complete_clear();
+                                break;
                             case tf_conpty::NativeQuery::focus_enabled: send(std::string("\x1b[?1004;1$y")); break;
                             case tf_conpty::NativeQuery::focus_disabled: send(std::string("\x1b[?1004;2$y")); break;
                             case tf_conpty::NativeQuery::primary_attributes:
@@ -359,13 +363,22 @@ public:
         notify();
         return succeeded;
     }
-    bool send(const std::string& bytes) {
+    bool clear_screen() {
+        if (!running() || !input_) return false;
+        // Before the client connects the host cannot process a clear.
+        // The initial empty home position needs no transaction.
+        if (!parser_.screen.can_clear_to_history()) return true;
+        return enqueue_input(nullptr);
+    }
+    bool send(const std::string& bytes) { return enqueue_input(&bytes); }
+private:
+    bool enqueue_input(const std::string* bytes) {
         if (!running() || !input_) {
             remember_error(QStringLiteral("Terminal input is unavailable"));
             notify(); return false;
         }
         try {
-            if (input_->send(bytes)) return true;
+            if (bytes ? input_->send(*bytes) : input_->clear_screen()) return true;
             remember_error(QStringLiteral("Terminal input queue is full or unavailable"));
         } catch (const std::exception& error) {
             remember_error(QString::fromUtf8(error.what()));
@@ -373,6 +386,7 @@ public:
         }
         notify(); return false;
     }
+public:
     bool begin_paste(const std::shared_ptr<tf_shell::PasteTransfer>& transfer) {
         return running() && input_ && input_->begin_paste(transfer, true);
     }

@@ -472,6 +472,28 @@ diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.c
 +            }
 +        }
 +    }
+@@ -207,0 +285,21 @@
++    if (!keepCursorRow)
++    {
++        if (auto writer = gci.GetVtWriter(); writer.UsesOrderedQueries())
++        {
++            // A local clear does not erase an application alternate page.
++            // Complete under the console lock even if the active page changed
++            // between the key event and the arrival of the signal.
++            if (&screenInfo == &screenInfo.GetMainBuffer())
++            {
++                // ClearScrollback(0, ...) is a no-op even with zero retained
++                // rows. Drop the whole buffer also when the cursor is on top.
++                tb.ClearScrollback(1, 0);
++                tb.GetCursor().ResetDelayEOLWrap();
++                tb.GetCursor().SetPosition({ 0, 0 });
++            }
++            writer.WriteOrderedQuery('L');
++            writer.Submit();
++            return;
++        }
++    }
++
 diff --git a/src/host/PtySignalInputThread.hpp b/src/host/PtySignalInputThread.hpp
 --- a/src/host/PtySignalInputThread.hpp
 +++ b/src/host/PtySignalInputThread.hpp

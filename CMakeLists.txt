@@ -736,6 +736,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-focus.json")
     termforge_qt_smoke(qt_primary_device_attributes qt_query_reply_test 35 ARGS --primary-device-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-26-primary-device-attributes.json")
+    termforge_qt_smoke(qt_clear_screen qt_query_reply_test 35 ARGS --clear-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-clear-screen.json")
     termforge_qt_smoke(qt_literal_attributes qt_query_reply_test 35 ARGS --attribute-forms
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-device-attribute-forms.json")
     termforge_qt_smoke(qt_literal_attributes_split qt_query_reply_test 35 ARGS --attribute-forms

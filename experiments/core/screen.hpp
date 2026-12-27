@@ -1177,6 +1177,47 @@ public:
         invalidate_attachment();
     }
     size_t scrollback_lines() const { return history.size(); }
+    bool can_clear_to_history() const {
+        return active_buffer_ == ScreenBuffer::primary && (row || column || wrap_pending || used_rows(lines));
+    }
+    // A local Clear Screen keeps complete rows through the last written
+    // cell, including rows below the caret. Do not reset application modes
+    // or erase scrollback. An alternate page belongs to its application.
+    void clear_to_history() {
+        if (active_buffer_ != ScreenBuffer::primary) return;
+        const size_t count = used_rows(lines);
+        if (!count && !row && !column && !wrap_pending) return;
+        const size_t keep = (std::min)(count, history_limit);
+        const size_t excess = history.size() + keep > history_limit ? history.size() + keep - history_limit : 0;
+        if (count - keep + excess > (std::numeric_limits<size_t>::max)() - discarded ||
+            order_revision_ == (std::numeric_limits<uint64_t>::max)())
+            throw std::overflow_error("screen clear revision exhausted");
+        require_content_revision();
+        auto identity = next_id_;
+        std::vector<Line> blank;
+        blank.reserve(lines.size());
+        for (int r = 0; r < height(); ++r) blank.push_back(make_line(width(), Cell{}, identity));
+        // Reserve deque nodes before moving any live identity. All joins
+        // inside the retained prefix survive. The new page starts a fresh row.
+        const auto previous = history.size();
+        try {
+            for (size_t i = 0; i < keep; ++i) history.emplace_back();
+        } catch (...) {
+            while (history.size() > previous) history.pop_back();
+            throw;
+        }
+        for (size_t i = 0; i < keep; ++i)
+            std::swap(history[previous + i], lines[count - keep + i]);
+        for (size_t i = 0; i < excess; ++i) history.pop_front();
+        discarded += count - keep + excess;
+        lines.swap(blank);
+        next_id_ = identity;
+        row = column = 0;
+        wrap_pending = false;
+        invalidate_attachment();
+        advance_order(ordered_);
+        ++content_revision_;
+    }
     void erase_scrollback() {
         // ED3 drops scrollback only; the visible screen is untouched.
         if (!history.empty()) {

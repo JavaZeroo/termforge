@@ -244,19 +244,19 @@ std::string native_style_grid(HANDLE output) {
     return result;
 }
 
-enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes, gated_grid, attributes };
+enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes, gated_grid, attributes, local_clear };
 
-// Independent of the CPR channel (which comes from the Qt session). All
-// attribute samples, including literal ESC cells, are single-unit ASCII.
-std::string native_attribute_grid(HANDLE output) {
+// Independent of the CPR channel (which comes from the Qt session). The
+// attribute and clear-screen samples are all single-unit ASCII.
+std::string native_ascii_grid(HANDLE output) {
     std::string grid;
     for (SHORT row = 0; row < 25; ++row) {
         wchar_t line[91]{};
         DWORD read{};
         require(ReadConsoleOutputCharacterW(output, line, 91, {0, row}, &read) && read == 91,
-                "attribute row readback failed");
+                "ASCII row readback failed");
         for (const auto unit : line) {
-            require(unit <= 127, "non-ASCII unit in attribute row");
+            require(unit <= 127, "unexpected non-ASCII unit in console row");
             grid.push_back(static_cast<char>(unit));
         }
     }
@@ -283,6 +283,29 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                                           ENABLE_VIRTUAL_TERMINAL_PROCESSING |
                                           DISABLE_NEWLINE_AUTO_RETURN),
                 "query child VT output mode setup failed");
+        if (trace == CursorTrace::local_clear) {
+            const auto cpr = [&](const std::string& prefix) {
+                bool timed_out, complete;
+                const auto bytes = exchange(input, output, prefix + "\x1b[6n", timed_out, complete);
+                require(complete && !timed_out, "local clear cursor reply incomplete");
+                return bytes;
+            };
+            const auto before = cpr(read_binary("source"));
+            write_binary("ready", before);
+            wchar_t key{};
+            DWORD count{};
+            require(WaitForSingleObject(input, child_reply_timeout_ms) == WAIT_OBJECT_0 &&
+                    ReadConsoleW(input, &key, 1, &count, nullptr) && count == 1 && key == L'a',
+                    "clear leaked a key or lost the first following key");
+            // Inspect cells before issuing another query. A later CPR must
+            // not be able to mask an overtaking key or stale native content.
+            write_binary("cleared", native_ascii_grid(output));
+            const auto after = cpr("");
+            const auto written = cpr("Y");
+            write_binary("final", native_ascii_grid(output));
+            write_binary(result, before + "a" + after + written);
+            return 0;
+        }
         if (trace != CursorTrace::single_query) {
             std::ifstream phases("sources.hex");
             std::ofstream replies(result, std::ios::binary);
@@ -327,7 +350,7 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                 }
                 ++count;
             }
-            if (trace == CursorTrace::attributes) write_binary("native-grid", native_attribute_grid(output));
+            if (trace == CursorTrace::attributes) write_binary("native-grid", native_ascii_grid(output));
             if (wait_for_copy) {
                 write_binary("copy-ready", "");
                 const auto deadline = GetTickCount64() + product_finish_timeout_ms;
@@ -790,6 +813,7 @@ void check_native_shortcut_copy(termforge::qt::TerminalWidget& terminal, const Q
 }
 
 #include "attribute_comparison.hpp"
+#include "clear_screen_comparison.hpp"
 #include "retained_emoji_comparison.hpp"
 #include "isolated_mark_comparison.hpp"
 #include "wide_edit_comparison.hpp"
@@ -1329,6 +1353,9 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
     const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
+    const bool local_clear = argc == 3 && std::string_view(argv[1]) == "--clear-reference";
+    if (argc == 2 && std::string_view(argv[1]) == "--clear-child")
+        return query_child("replies", CursorTrace::local_clear);
     const bool attributes = argc == 3 && std::string_view(argv[1]) == "--attribute-forms";
     const bool primary = argc == 3 && std::string_view(argv[1]) == "--primary-device-reference";
     const bool focus_query = argc == 3 && std::string_view(argv[1]) == "--focus-query-reference";
@@ -1363,8 +1390,8 @@ int main(int argc, char** argv) {
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !attributes && !focus_query && !focus && !words && !unicode && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !local_clear && !attributes && !focus_query && !focus && !words && !unicode && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1400,6 +1427,7 @@ int main(int argc, char** argv) {
         if (dense_marks) return compare_dense_mark_reflow(exe, directory);
         if (isolated_marks) return compare_isolated_mark_display(exe, directory, hosted_isolated);
 
+        if (local_clear) return compare_clear_screen(exe, directory, argv[2]);
         if (attributes) return compare_attribute_forms(exe, directory, argv[2]);
         if (primary) return compare_primary_queries(exe, directory, argv[2]);
         if (focus_query) return compare_focus_queries(exe, directory, argv[2]);

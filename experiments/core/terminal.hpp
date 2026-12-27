@@ -138,8 +138,11 @@ class Parser {
             }
             // Origin mode makes the 1-based cursor row relative to the scroll region.
             if (params.size() == 1 && params[0] == 6) {
-                const int report_row =
-                    screen.origin_mode() ? screen.row - screen.region_top() + 1 : screen.row + 1;
+                // A local clear can put the caret at physical home above a
+                // retained origin region. Report that row without subtracting
+                // an origin that lies below it.
+                const int report_row = screen.origin_mode() && screen.row >= screen.region_top()
+                    ? screen.row - screen.region_top() + 1 : screen.row + 1;
                 pending_replies.push_back("\x1b[" + std::to_string(report_row) + ";" +
                                           std::to_string(screen.column + 1) + "R");
                 return;

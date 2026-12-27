@@ -52,7 +52,10 @@ class InputQueue {
     tf_conpty::Session& session_;
     mutable std::mutex mutex_;
     std::condition_variable ready_;
-    std::deque<std::string> chunks_;
+    // A disengaged entry is an out-of-band clear. Charge one queue slot
+    // against the input byte budget. No sequence of user bytes encodes it.
+    std::deque<std::optional<std::string>> chunks_;
+    bool awaiting_clear_ = false;
     size_t bytes_ = 0;
     size_t in_flight_bytes_ = 0;
     bool stopping_ = false, started_ = false, joined_ = false;
@@ -98,7 +101,21 @@ public:
                     const bool paste_first = before_paste_ == 0 && !tf_shell::paste_terminal(paste_->progress().state);
                     if (!chunks_.empty() && !paste_first) {
                         if (before_paste_ && *before_paste_) --*before_paste_;
-                        bytes = std::move(chunks_.front()); chunks_.pop_front(); bytes_ -= bytes.size();
+                        auto command = std::move(chunks_.front());
+                        chunks_.pop_front();
+                        if (!command) {
+                            --bytes_;
+                            awaiting_clear_ = true;
+                            lock.unlock();
+                            session_.clear_screen();
+                            // The signal pipe and input pipe are independent.
+                            // Do not let the next key overtake a pending clear.
+                            lock.lock();
+                            ready_.wait(lock, [&] { return stopping_ || !awaiting_clear_; });
+                            continue;
+                        }
+                        bytes = std::move(*command);
+                        bytes_ -= bytes.size();
                     } else {
                         writing_paste = paste_; bytes = writing_paste->take_chunk();
                         high_water = (std::max)(high_water, bytes.size());
@@ -131,6 +148,26 @@ public:
         started_ = true;
     }
     void set_trace_hook(TraceHook hook) { trace_hook_ = hook; }
+    bool clear_screen() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (error_) std::rethrow_exception(error_);
+        if (stopping_ || bytes_ >= capacity ||
+            (paste_ && !before_paste_ && !tf_shell::paste_terminal(paste_->progress().state))) {
+            ++rejected;
+            return false;
+        }
+        chunks_.emplace_back(std::nullopt);
+        ++bytes_;
+        high_water = (std::max)(high_water, bytes_);
+        ready_.notify_one();
+        return true;
+    }
+    void complete_clear() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!awaiting_clear_) throw std::runtime_error("Unexpected ConPTY clear acknowledgment");
+        awaiting_clear_ = false;
+        ready_.notify_one();
+    }
     bool send(const std::string& bytes) {
         bool accepted = false;
         {

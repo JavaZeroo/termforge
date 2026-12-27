@@ -20,6 +20,7 @@ private:
         decltype(&::CreatePseudoConsole) create = ::CreatePseudoConsole;
         HRESULT (WINAPI* create_with_queries)(COORD, HANDLE, HANDLE, DWORD, const uint8_t*, HPCON*) = nullptr;
         std::array<uint8_t, 16> query_identity{};
+        HRESULT (WINAPI* clear)(HPCON, BOOL) = nullptr;
         decltype(&::ResizePseudoConsole) resize = ::ResizePseudoConsole;
         HRESULT (WINAPI* resize_with_map)(HPCON, COORD, const uint8_t*) = nullptr;
         decltype(&::ClosePseudoConsole) close = ::ClosePseudoConsole;
@@ -98,6 +99,9 @@ private:
                 GetProcAddress(api->module, "ConptyCreatePseudoConsoleWithOrderedQueries"));
             if (!api->create_with_queries)
                 throw std::runtime_error("Fixed ConPTY is missing ConptyCreatePseudoConsoleWithOrderedQueries");
+            api->clear = reinterpret_cast<decltype(api->clear)>(GetProcAddress(api->module, "ConptyClearPseudoConsole"));
+            if (!api->clear)
+                throw std::runtime_error("Fixed ConPTY is missing ConptyClearPseudoConsole");
             api->query_identity = *query_identity;
         } else {
             api->create = reinterpret_cast<decltype(api->create)>(GetProcAddress(api->module, "ConptyCreatePseudoConsole"));
@@ -159,6 +163,9 @@ public:
         if (api_->create_with_queries)
             return api_->create_with_queries(size, input, output, flags | creation_flags_, api_->query_identity.data(), console);
         return api_->create(size, input, output, flags | creation_flags_, console);
+    }
+    HRESULT clear_screen(HPCON console) const {
+        return api_->clear ? api_->clear(console, FALSE) : E_NOTIMPL;
     }
     HRESULT resize(HPCON console, COORD size) const { return api_->resize(console, size); }
     HRESULT resize_with_map(HPCON console, COORD size, const std::array<uint8_t, 16>& token) const {

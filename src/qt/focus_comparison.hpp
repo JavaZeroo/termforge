@@ -154,7 +154,8 @@ void check_query_record_boundaries() {
     const std::string prefix = "\x1b]633;TermForgeQuery;1;a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5;";
     const std::string foreign = "\x1b]633;TermForgeQuery;1;00000000000000000000000000000000;2\x1b\\";
     const std::string tail = "text\x1b]633;TermForge";
-    const std::string bytes = "a" + prefix + "1\x1b\\b" + foreign + prefix + "A\x1b\\" + prefix + "2\x1b\\" + tail;
+    const std::string bytes = "a" + prefix + "1\x1b\\b" + foreign + prefix + "A\x1b\\" +
+                              prefix + "L\x1b\\" + prefix + "2\x1b\\" + tail;
     for (size_t chunk_size = 1; chunk_size <= bytes.size(); ++chunk_size) {
         tf_conpty::NativeQueryReports decoder(identity);
         std::string observed;
@@ -162,15 +163,16 @@ void check_query_record_boundaries() {
         for (size_t i = 0; i < bytes.size(); i += chunk_size) {
             decoder.feed(std::string_view(bytes).substr(i,chunk_size), append, [&](tf_conpty::NativeQuery state) {
                 observed.push_back(state == tf_conpty::NativeQuery::primary_attributes ? 'A' :
+                                   state == tf_conpty::NativeQuery::clear_completed ? 'L' :
                                    state == tf_conpty::NativeQuery::focus_enabled ? 'I' : 'O');
             });
         }
         decoder.finish(append);
-        require(observed == "aIb" + foreign + "AO" + tail, "ConPTY query record ordering depends on pipe boundaries");
+        require(observed == "aIb" + foreign + "ALO" + tail, "ConPTY query record ordering depends on pipe boundaries");
     }
     const auto drop_data = [](std::string_view) {};
     const auto drop_state = [](tf_conpty::NativeQuery) {};
-    for (const auto suffix : {"1\x1b", "3\x1b\\", "A", "A\x1b", "A\x1b!"}) {
+    for (const auto suffix : {"1\x1b", "3\x1b\\", "A", "A\x1b", "A\x1b!", "L", "L\x1b", "L\x1b!"}) {
         tf_conpty::NativeQueryReports decoder(identity);
         bool rejected = false;
         try {
