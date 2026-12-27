@@ -176,6 +176,8 @@ class Foreground:
             for entry in reversed(entries[:sent]):
                 if entry.type == 1 and not entry.data.key.flags & 2:
                     self.send(1, c.byref(keyboard(entry.data.key.vk, True)), c.sizeof(_Input))
+                elif entry.type == 0 and entry.data.mouse.flags & 8:
+                    self.send(1, c.byref(_Input(0, _Payload(mouse=_Mouse(0, 0, 0, 16)))), c.sizeof(_Input))
                 elif entry.type == 0 and entry.data.mouse.flags & 2:
                     self.send(1, c.byref(_Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))), c.sizeof(_Input))
             raise RuntimeError(f"partial Windows input {sent}/{count}")
@@ -189,7 +191,7 @@ class Foreground:
             self.window, c.byref(point)))
         self.drag((point.x, point.y), (point.x, point.y))
 
-    def drag(self, start, end):
+    def drag(self, start, end, right=False):
         to_screen = _win32(self.user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
         at = _win32(self.user, "WindowFromPoint", w.HWND, w.POINT)
         root = _win32(self.user, "GetAncestor", w.HWND, w.HWND, w.UINT)
@@ -204,10 +206,10 @@ class Foreground:
             x, y = normalized(point.x, left, width), normalized(point.y, top, height)
             return _Input(0, _Payload(mouse=_Mouse(x, y, 0, 0xE001)))  # Absolute, virtual desk, no coalescing.
 
-        entries = [move(start), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 2)))]
+        entries = [move(start), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 8 if right else 2)))]
         if end != start:
             entries.append(move(end))
-        self.submit([*entries, _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))])
+        self.submit([*entries, _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 16 if right else 4)))])
 
 
 def find_highlight(frame, cell, bgr):
@@ -268,6 +270,42 @@ def exercise_find(display, native, sample):
                 native.chord(0x1B)
                 display.until(lambda:grid()==(columns,rows),"Find failed to close during layout control")
                 break
+        def popups():
+            require_hosted()
+            native.check_owner()
+            hits = []
+            user = display.user
+            cls = _win32(user, "GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
+            visible = _win32(user, "IsWindowVisible", w.BOOL, w.HWND)
+            callback = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+            @callback
+            def one(hwnd, unused):
+                target = w.DWORD()
+                name = c.create_unicode_buffer(128)
+                if (hwnd != display.window and visible(hwnd) and native.owner(hwnd, c.byref(target)) and
+                        target.value == native.pid and cls(hwnd, name, len(name)) and name.value.startswith("Qt")):
+                    hits.append(name.value)
+                return True
+            tid = _checked(native.owner(display.window, None))
+            _checked(_win32(user, "EnumThreadWindows", w.BOOL, w.DWORD, callback, w.LPARAM)(tid, one, 0))
+            return sorted(hits)
+        for mode in ["keyboard","right-click"]:
+            if mode=="keyboard":
+                native.chord(shift,0x79)
+            else:
+                native.drag((round(x+2*cw),round(y+ch)),(round(x+2*cw),round(y+ch)),right=True)
+            time.sleep(0.3)
+            print("TF_MENU",mode,"before",layout(),popups(),native.foreground()==display.window,_focus(display.user,display.window),flush=True)
+            if not any('Popup' in q for q in popups()):
+                raise RuntimeError("No product-owned QMenu")
+            native.chord(ord("F"))
+            time.sleep(0.26)
+            print("TF_MENU",mode,"activation",layout(),popups(),flush=True)
+            display.until(lambda:grid()==opened,"menu did not open Find")
+            print("TF_MENU",mode,"opened",layout(),grid(),flush=True)
+            native.chord(0x1B)
+            display.until(lambda:grid()==(columns,rows),"menu Find did not close")
+            print("TF_MENU",mode,"closed",layout(),grid(),flush=True)
         native.chord(0x5B,0x20)
         display.until(lambda:layout()==0x409,"US test layout not restored")
         time.sleep(0.5)

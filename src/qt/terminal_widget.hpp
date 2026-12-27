@@ -526,6 +526,9 @@ class TerminalWidget final : public QWidget {
         QAction* paste = menu.addAction(QStringLiteral("Paste"));
         paste->setEnabled(model_.running() && !paste_reading_ && !paste_transfer_);
         menu.addSeparator();
+        QAction* find = menu.addAction(QStringLiteral("&Find...\tCtrl+Shift+F"));
+        find->setEnabled(model_.running());
+        menu.addSeparator();
         QAction* zoom_in = menu.addAction(QStringLiteral("Zoom In"));
         zoom_in->setEnabled(model_.running());
         QAction* zoom_out = menu.addAction(QStringLiteral("Zoom Out"));
@@ -533,6 +536,7 @@ class TerminalWidget final : public QWidget {
         QAction* chosen = menu.exec(event->globalPos());
         if (chosen == copy) copy_selection_to_clipboard();
         else if (chosen == paste) initiate_paste();
+        else if (chosen == find && model_.running()) open_find();
         else if (chosen == zoom_in) zoom(1);
         else if (chosen == zoom_out) zoom(-1);
         event->accept();
