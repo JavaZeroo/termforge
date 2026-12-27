@@ -252,7 +252,26 @@ def exercise_find(display, native, sample):
 
     opened = columns, rows - 2
     observed_language = _win32(display.user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
-    print("Find entry HKL",observed_language(native.owner(display.window,None))&0xffff,flush=True)
+    def layout():
+        return observed_language(native.owner(display.window, None)) & 0xffff
+    require_hosted()
+    import time
+    print("Find entry HKL", layout(), flush=True)
+    if layout() not in (0x409,0x804): raise RuntimeError("Unexpected layout")
+    if layout()==0x804:
+        native.chord(control,shift,ord("F"))
+        for i in range(3):
+            time.sleep(0.21)
+            current=grid()
+            print("Chinese-layout Find control",i+1,layout(),current,flush=True)
+            if current==opened:
+                native.chord(0x1B)
+                display.until(lambda:grid()==(columns,rows),"Find failed to close during layout control")
+                break
+        native.chord(0x5B,0x20)
+        display.until(lambda:layout()==0x409,"US test layout not restored")
+        time.sleep(0.5)
+    print("US-layout Find control",layout(),flush=True)
     native.chord(control, shift, ord("F"))
     display.until(lambda: grid() == opened, "Find did not shrink the primary application grid")
     native.chord(ord("E"))
