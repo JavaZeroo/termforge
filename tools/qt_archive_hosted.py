@@ -284,23 +284,39 @@ def exercise_find(display, native, sample):
                 name = c.create_unicode_buffer(128)
                 if (hwnd != display.window and visible(hwnd) and native.owner(hwnd, c.byref(target)) and
                         target.value == native.pid and cls(hwnd, name, len(name)) and name.value.startswith("Qt")):
-                    hits.append(name.value)
+                    hits.append((hwnd,name.value))
                 return True
             tid = _checked(native.owner(display.window, None))
             _checked(_win32(user, "EnumThreadWindows", w.BOOL, w.DWORD, callback, w.LPARAM)(tid, one, 0))
             return sorted(hits)
-        for mode in ["keyboard","right-click"]:
+        for mode in ["right-click","keyboard"]:
             if mode=="keyboard":
                 native.chord(shift,0x79)
             else:
                 native.drag((round(x+2*cw),round(y+ch)),(round(x+2*cw),round(y+ch)),right=True)
             time.sleep(0.3)
-            print("TF_MENU",mode,"before",layout(),popups(),native.foreground()==display.window,_focus(display.user,display.window),flush=True)
-            if not any('Popup' in q for q in popups()):
+            print("TF_MENU",mode,"before",layout(),[cl for h,cl in popups()],native.foreground()==display.window,_focus(display.user,display.window),flush=True)
+            if not any('Popup' in cl for h,cl in popups()):
                 raise RuntimeError("No product-owned QMenu")
-            native.chord(ord("F"))
+            popup, = [h for h,cl in popups() if "Popup" in cl]
+            user=display.user
+            rect = w.RECT()
+            _checked(_win32(user,"GetClientRect",w.BOOL,w.HWND,c.POINTER(w.RECT))(popup,c.byref(rect)))
+            p=w.POINT(rect.right//2, rect.bottom//2)
+            _checked(_win32(user,"ClientToScreen",w.BOOL,w.HWND,c.POINTER(w.POINT))(popup,c.byref(p)))
+            root=_win32(user,"GetAncestor",w.HWND,w.HWND,w.UINT)
+            hit=_win32(user,"WindowFromPhysicalPoint",w.HWND,w.POINT)
+            if root(hit(p),2)!=popup or not any(h==popup for h,cl in popups() if "Popup" in cl):
+                raise RuntimeError("Popup target not owned")
+            metric=_win32(user,"GetSystemMetrics",c.c_int,c.c_int)
+            xx = normalized(p.x, metric(76),metric(78))
+            yy = normalized(p.y, metric(77),metric(79))
+            print("TF_MENU",mode,"click",rect.right,rect.bottom,p.x,p.y,flush=True)
+            native.submit([_Input(0,_Payload(mouse=_Mouse(xx,yy,0,0xE001))),
+                           _Input(0,_Payload(mouse=_Mouse(0,0,0,2))),
+                           _Input(0,_Payload(mouse=_Mouse(0,0,0,4)))])
             time.sleep(0.26)
-            print("TF_MENU",mode,"activation",layout(),popups(),flush=True)
+            print("TF_MENU",mode,"activation",layout(),[cl for h,cl in popups()],flush=True)
             display.until(lambda:grid()==opened,"menu did not open Find")
             print("TF_MENU",mode,"opened",layout(),grid(),flush=True)
             native.chord(0x1B)
