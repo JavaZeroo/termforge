@@ -638,6 +638,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
 
     termforge_qt_smoke(qt_control_letters qt_unicode_input_test 35 ARGS --control-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-control-letters.json")
+    termforge_qt_smoke(qt_edit_keys qt_unicode_input_test 35 ARGS --modified-key-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-edit-keys.json")
     termforge_qt_smoke(qt_modified_keys qt_unicode_input_test 35 ARGS --modified-key-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-modified-keys.json")
     termforge_qt_smoke(qt_alt_alphanumeric qt_unicode_input_test 35 ARGS --modified-key-reference

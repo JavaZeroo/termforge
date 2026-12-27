@@ -238,12 +238,21 @@ static QJsonObject navigation_keys(const QString& receiver, const QString& direc
     await([&] { return has_text(model.screen(), "TF_KEY_READY"); }, "navigation receiver did not become ready");
     for (int key : {Qt::Key_Home, Qt::Key_End, Qt::Key_Insert, Qt::Key_Delete, Qt::Key_PageUp, Qt::Key_PageDown})
         QTest::keyClick(&terminal, static_cast<Qt::Key>(key));
-    // Modified navigation belongs to separate terminal/UI contracts. In
-    // particular, Shift+Insert must not become an Insert byte sequence here.
-    // Shift+Insert now belongs to the implemented paste entry, not to the
-    // terminal key table. Disable the system reader so this local test never
-    // touches a personal clipboard; the shortcut must be accepted without
-    // becoming an Insert byte sequence.
+    // Qt can report a shifted Tab as either Tab or Backtab. Both must stay
+    // on the focused session, including when other widgets can accept focus.
+    for (const int key : {Qt::Key_Tab, Qt::Key_Backtab}) {
+        QKeyEvent reverse(QEvent::KeyPress, key, Qt::ShiftModifier, QStringLiteral("\t"));
+        reverse.setAccepted(false);
+        QApplication::sendEvent(&terminal, &reverse);
+        require(reverse.isAccepted() && terminal.hasFocus(), "Shift+Tab became focus traversal");
+    }
+    for (const int key : {Qt::Key_Home, Qt::Key_PageDown, Qt::Key_Insert, Qt::Key_Backspace}) {
+        QKeyEvent mixed(QEvent::KeyPress, key, Qt::ControlModifier | Qt::AltModifier);
+        mixed.setAccepted(false);
+        QApplication::sendEvent(&terminal, &mixed);
+        require(!mixed.isAccepted(), "an unobserved Ctrl+Alt chord leaked a single-modifier action");
+    }
+    // Disable the system reader for the local Shift+Insert check.
     terminal.setClipboardReaderForTest(nullptr);
     QKeyEvent paste_shortcut(QEvent::KeyPress, Qt::Key_Insert, Qt::ShiftModifier);
     paste_shortcut.setAccepted(false); QApplication::sendEvent(&terminal, &paste_shortcut);
@@ -256,12 +265,12 @@ static QJsonObject navigation_keys(const QString& receiver, const QString& direc
     finish(model);
     const auto actual = received(path);
     const auto expected = QByteArray::fromHex(
-        "1b5b481b5b461b5b327e1b5b337e1b5b357e1b5b367eefbfbd1b5b48efbfbd");
+        "1b5b481b5b461b5b327e1b5b337e1b5b357e1b5b367e1b5b5a1b5b5aefbfbd1b5b48efbfbd");
     std::cerr << "navigation expected=" << expected.toHex().constData() << " actual="
               << actual.toHex().constData() << '\n';
     require(actual == expected, "Qt navigation keys did not reach the receiver as exact bytes");
     return {{"case", "navigation-keys"}, {"received_hex", QString::fromLatin1(actual.toHex())},
-            {"modified_insert_rejected", true}, {"exit_code", 0}, {"job_active", 0}};
+            {"shift_insert_local", true}, {"backtab_kept_focus", true}, {"exit_code", 0}, {"job_active", 0}};
 }
 
 // Send a chord only on the disposable hosted desktop and witness the spontaneous
@@ -527,8 +536,20 @@ int main(int argc, char** argv) {
             const auto extension = record.value("ascii_extension").toObject();
             const auto cases = record.value("cases").toArray();
             QJsonArray runs;
-            if (extension.isEmpty()) {
-                const auto schema = record.value("schema").toString();
+            const auto schema = record.value("schema").toString();
+            if (schema == "termforge-r30-edit-keys-v1") {
+                const auto stages = record.value("stages").toArray();
+                require(cases.size() == 24 && stages.size() == 3 &&
+                        record.value("keyboard_layout").toString() == "00000409",
+                        "incomplete editing-key observations");
+                for (const auto item : stages) {
+                    const auto groups = item.toObject().value("groups").toArray();
+                    require(groups.size() == 2 && groups.at(0).toObject().value("matching_sessions").toInt() == 2 &&
+                            groups.at(1).toObject().value("matching_sessions").toInt() == 2,
+                            "missing independent editing-key sessions");
+                }
+                runs.append(modified_keys(receiver, workspace.path(), record, QStringLiteral("edit-keys.bin"), physical_keys));
+            } else if (extension.isEmpty()) {
                 require(((schema == "termforge-r30-us-alt-alphanumeric-v1" && cases.size() == 36) ||
                          (schema == "termforge-r30-us-alt-oem-v1" && cases.size() == 11)) &&
                         record.value("stages").toArray().size() == 1,

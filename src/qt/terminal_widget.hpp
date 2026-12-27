@@ -234,9 +234,14 @@ class TerminalWidget final : public QWidget {
             // a final commit to a live tab during the transfer.
             if (!preedit_.isEmpty()) { preedit_.clear(); update(); }
         }
-        // QWidget normally consumes Tab for focus traversal before keyPressEvent.
-        if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Tab) {
-            keyPressEvent(static_cast<QKeyEvent*>(event)); return event->isAccepted();
+        // QWidget normally consumes Tab and Backtab for focus traversal.
+        if (event->type() == QEvent::KeyPress) {
+            auto* key = static_cast<QKeyEvent*>(event);
+            if (key->key() == Qt::Key_Tab ||
+                (key->key() == Qt::Key_Backtab && key->modifiers() == Qt::ShiftModifier)) {
+                keyPressEvent(key);
+                return key->isAccepted();
+            }
         }
         const bool handled = QWidget::event(event);
         if (grid_ready_ && event->type() == QEvent::DevicePixelRatioChange) {
@@ -764,31 +769,32 @@ class TerminalWidget final : public QWidget {
         const int key = event->key();
         const auto modifiers = event->modifiers();
         const auto virtual_key = navigation_virtual_key(key);
-        const bool cursor_key = virtual_key >= VK_LEFT && virtual_key <= VK_DOWN;
-        const bool modified_cursor = cursor_key && (modifiers == Qt::ShiftModifier ||
-            modifiers == Qt::ControlModifier || modifiers == Qt::AltModifier);
+        const bool single_modifier = modifiers == Qt::ShiftModifier || modifiers == Qt::ControlModifier ||
+                                     modifiers == Qt::AltModifier;
+        // Shift+Insert, Ctrl+Insert and Shift+Delete have reserved clipboard
+        // bindings. Never fall back to sending their editing sequences.
+        const bool navigation = virtual_key && (modifiers == Qt::NoModifier ||
+            (single_modifier && (virtual_key != VK_INSERT || modifiers == Qt::AltModifier) &&
+             (virtual_key != VK_DELETE || modifiers != Qt::ShiftModifier)));
         // These Ctrl-only letters reach the connected terminal in the default WindTerm profile.
         if (modifiers == Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z &&
             key != Qt::Key_L && key != Qt::Key_T && key != Qt::Key_V) {
             bytes.assign(1, static_cast<char>(key - Qt::Key_A + 1));
-        } else if (modified_cursor) {
+        } else if (navigation) {
             bytes = tf_shell::KeyboardEncoder::key_down(virtual_key,
                 {modifiers == Qt::ShiftModifier, modifiers == Qt::ControlModifier, modifiers == Qt::AltModifier},
                 model_.application_cursor_keys()).bytes;
+        } else if ((key == Qt::Key_Tab || key == Qt::Key_Backtab) && modifiers == Qt::ShiftModifier) {
+            bytes = tf_shell::KeyboardEncoder::key_down(VK_TAB, {true}).bytes;
+        } else if (key == Qt::Key_Backspace && single_modifier) {
+            bytes.assign(1, '\x7f');
         } else if (terminal_alt_text(*event)) {
             character_text = true;
             bytes = next.character(event->text().front().unicode());
-        } else if (modifiers.testFlag(Qt::ControlModifier) || modifiers.testFlag(Qt::AltModifier)) {
+        } else if (virtual_key || modifiers.testFlag(Qt::ControlModifier) || modifiers.testFlag(Qt::AltModifier)) {
             QWidget::keyPressEvent(event); return;
         } else {
-            if (virtual_key) {
-                // Modified editing keys have separate UI contracts, e.g. Shift+Insert.
-                if (!cursor_key && modifiers != Qt::NoModifier) {
-                    QWidget::keyPressEvent(event); return;
-                }
-                bytes = tf_shell::KeyboardEncoder::key_down(
-                    virtual_key, {}, model_.application_cursor_keys()).bytes;
-            } else switch (event->key()) {
+            switch (key) {
             case Qt::Key_Return: case Qt::Key_Enter: bytes = "\r"; break;
             case Qt::Key_Escape: bytes = "\x1b"; break;
             case Qt::Key_Backspace: bytes = std::string(1, '\x7f'); break;
