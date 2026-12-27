@@ -723,6 +723,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-unicode-cells.json")
     termforge_qt_smoke(qt_unicode_emoji qt_query_reply_test 35 ARGS --unicode-cell-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-emoji-modifiers-and-flags.json")
+    termforge_qt_smoke(qt_modifier_scalars qt_query_reply_test 35 ARGS --modifier-scalar-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-emoji-modifiers-and-flags.json")
     termforge_qt_smoke(qt_text_presentation qt_query_reply_test 35 ARGS --unicode-text-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-26-text-presentation.json")
     termforge_qt_smoke(qt_variation_selectors qt_query_reply_test 35 ARGS --unicode-text-reference

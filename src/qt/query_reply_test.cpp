@@ -244,7 +244,7 @@ std::string native_style_grid(HANDLE output) {
     return result;
 }
 
-enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes, gated_grid, attributes, local_clear };
+enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, native_text, streamed_writes, gated_grid, attributes, local_clear };
 
 // Independent of the CPR channel (which comes from the Qt session). The
 // attribute and clear-screen samples are all single-unit ASCII.
@@ -264,6 +264,7 @@ std::string native_ascii_grid(HANDLE output) {
 }
 
 #include "dense_mark_comparison.hpp"
+#include "native_text_positions.hpp"
 
 int query_child(const std::filesystem::path& result, CursorTrace trace = CursorTrace::single_query,
                 bool wait_for_copy = false, bool dense_marks = false) {
@@ -312,6 +313,7 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
             require(bool(phases) && bool(replies), "Cursor trace files unavailable");
             std::string line;
             size_t count = 0;
+            std::string native_positions;
             while (std::getline(phases, line)) {
                 const auto phase = std::to_string(count);
                 const bool gated = trace == CursorTrace::saved_resize || trace == CursorTrace::content ||
@@ -322,7 +324,8 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                     require(std::filesystem::exists("release-" + phase), "cursor trace resize gate timed out");
                 }
                 const auto bytes = QByteArray::fromHex(QByteArray::fromStdString(line));
-                const bool streamed = trace == CursorTrace::streamed_writes || trace == CursorTrace::attributes;
+                const bool streamed = trace == CursorTrace::streamed_writes || trace == CursorTrace::attributes ||
+                                      trace == CursorTrace::native_text;
                 if (streamed && !bytes.endsWith("\x1b[6n")) {
                     write_source(output, bytes.toStdString());
                     ++count;
@@ -331,6 +334,7 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                 const auto source = streamed ? bytes.toStdString() : bytes.toStdString() + "\x1b[6n";
                 bool timed_out, complete;
                 const auto received = exchange(input, output, source, timed_out, complete);
+                if (trace == CursorTrace::native_text) native_positions += native_text_cursor(output);
                 replies << hex(received) << std::endl;
                 require(bool(replies) && complete && !timed_out, "Cursor phase reply incomplete");
                 if (gated) {
@@ -351,6 +355,10 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                 ++count;
             }
             if (trace == CursorTrace::attributes) write_binary("native-grid", native_ascii_grid(output));
+            if (trace == CursorTrace::native_text) {
+                write_binary("native-cursor.hex", native_positions);
+                write_binary("native-suffixes", native_text_suffixes(output));
+            }
             if (wait_for_copy) {
                 write_binary("copy-ready", "");
                 const auto deadline = GetTickCount64() + product_finish_timeout_ms;
@@ -1113,10 +1121,12 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     const bool native_glyphs = scenario == "native-glyphs";
     const bool system_copy = scenario == "hosted-long-mark-copy" || scenario == "hosted-unicode-text";
     const bool long_marks = scenario == "long-marks" || scenario == "hosted-long-mark-copy";
-    const bool text_samples = scenario == "unicode-text" || scenario == "hosted-unicode-text";
+    const bool modifiers = scenario == "modifier-scalars";
+    const bool text_samples = modifiers || scenario == "unicode-text" || scenario == "hosted-unicode-text";
     if (system_copy) require_hosted_clipboard();
     QJsonArray samples;
-    if (long_marks) samples = long_mark_samples(record);
+    if (modifiers) samples = modifier_scalar_samples(record);
+    else if (long_marks) samples = long_mark_samples(record);
     else if (!words) samples = record.value("samples").toArray();
     if (words) {
         const auto rows = record.value("api_rows").toArray();
@@ -1178,8 +1188,9 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     write_binary(directory / "sources.hex", sources);
     SessionModel model;
     model.enable_transport_capture();
-    const auto child = system_copy ? L"--live-copy-child" :
-                       (unicode || text_samples || words || native_glyphs || long_marks) ? L"--query-writes-child" : L"--cursor-child";
+    const bool native_positions = !system_copy && (unicode || text_samples || long_marks);
+    const auto child = system_copy ? L"--live-copy-child" : native_positions ? L"--native-text-child" :
+                       (words || native_glyphs) ? L"--query-writes-child" : L"--cursor-child";
     require(model.resize(91,25) && model.start(exe.wstring(), child, directory.wstring(), termforge::qt::tui_test::observe_input),
             "device-query child did not start");
     QElapsedTimer timer;
@@ -1231,13 +1242,28 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     if (long_marks)
         require(model.screen().grapheme_overflows() == 1, "expected only the final row to spill");
     if ((long_marks || text_samples) && !system_copy) check_sample_copy(model, samples, false);
-    if (unicode || (text_samples && record.contains("emoji_cluster_cells"))) compare_unicode_mouse(model, record);
+    if (unicode || (text_samples && !modifiers && record.contains("emoji_cluster_cells"))) compare_unicode_mouse(model, record);
     if (words) compare_word_mouse(model, record);
     QByteArray raster;
     if (native_glyphs) raster = QJsonDocument(compare_native_glyphs(model, samples, record.value("distinct_rgb_rows").toArray()))
                                     .toJson(QJsonDocument::Compact);
     const auto received = read_binary(directory / "replies.hex");
     require(received == expected_lines, "child received unexpected device replies");
+    if (native_positions) {
+        std::string suffixes;
+        for (const auto entry : samples) {
+            const auto row = entry.toObject();
+            suffixes += std::to_string(row.value("row").toInt()) + ";" +
+                        std::to_string(row.value("cursor_column").toInt()) + "\n";
+        }
+        const auto cursors = read_binary(directory / "native-cursor.hex");
+        const auto observed = read_binary(directory / "native-suffixes");
+        if (cursors != expected_lines || observed != suffixes) {
+            std::cerr << "Expected suffixes:\n" << suffixes << "Win32 suffixes:\n" << observed
+                      << "Expected cursor hex:\n" << expected_lines << "Win32 cursor hex:\n" << cursors;
+            throw std::runtime_error("native Unicode cursor or suffix differs from the peer");
+        }
+    }
     const auto device_input = termforge::qt::tui_test::input_bytes();
     require(device_input == expected_input, "transport wrote unexpected device replies");
     std::cout << "{\"scenario\":\"" << scenario
@@ -1245,6 +1271,8 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
               << QString::fromStdString(received).remove('\n').toStdString() << "\"";
     if (long_marks) std::cout << ",\"retained_reference_rows\":6,\"grapheme_overflows\":" << model.screen().grapheme_overflows()
                              << ",\"system_clipboard\":" << (system_copy ? "true" : "false");
+    if (native_positions) std::cout << ",\"native_suffixes\":" << samples.size()
+                                    << ",\"native_cursors\":" << std::count(expected_lines.begin(), expected_lines.end(), '\n');
     if (text_samples) std::cout << ",\"text_samples\":" << samples.size()
                         << ",\"system_clipboard\":" << (system_copy ? "true" : "false");
     if (native_glyphs) std::cout << ",\"raster\":" << raster.toStdString();
@@ -1367,6 +1395,7 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && (std::string_view(argv[1]) == "--cursor-child" || std::string_view(argv[1]) == "--ris-child")) return query_child("replies.hex", CursorTrace::fixed_grid);
     if (argc == 2 && std::string_view(argv[1]) == "--attribute-child") return query_child("replies.hex", CursorTrace::attributes);
+    if (argc == 2 && std::string_view(argv[1]) == "--native-text-child") return query_child("replies.hex", CursorTrace::native_text);
     if (argc == 2 && std::string_view(argv[1]) == "--query-writes-child") return query_child("replies.hex", CursorTrace::streamed_writes);
     if (argc == 2 && std::string_view(argv[1]) == "--live-copy-child") return query_child("replies.hex", CursorTrace::streamed_writes, true);
     if (argc == 2 && (std::string_view(argv[1]) == "--gated-grid-child" || std::string_view(argv[1]) == "--retained-emoji-child"))
@@ -1384,6 +1413,7 @@ int main(int argc, char** argv) {
     const bool status = argc == 3 && std::string_view(argv[1]) == "--device-status-reference";
     const bool secondary = argc == 3 && std::string_view(argv[1]) == "--secondary-device-reference";
     const bool unicode = argc == 3 && std::string_view(argv[1]) == "--unicode-cell-reference";
+    const bool modifier_scalars = argc == 3 && std::string_view(argv[1]) == "--modifier-scalar-reference";
     const bool unicode_text = argc == 3 && std::string_view(argv[1]) == "--unicode-text-reference";
     const bool hosted_text = argc == 3 && std::string_view(argv[1]) == "--hosted-unicode-text";
     const bool native_glyphs = (argc == 3 || argc == 4) && std::string_view(argv[1]) == "--native-glyph-reference";
@@ -1398,8 +1428,8 @@ int main(int argc, char** argv) {
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !local_clear && !attributes && !focus_query && !focus && !words && !unicode && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_find && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--hosted-retained-emoji FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--retained-find-reference FILE|--hosted-retained-find FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !local_clear && !attributes && !focus_query && !focus && !words && !unicode && !modifier_scalars && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_find && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--modifier-scalar-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--hosted-retained-emoji FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--retained-find-reference FILE|--hosted-retained-find FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1442,6 +1472,7 @@ int main(int argc, char** argv) {
         if (focus) return compare_focus(exe, directory, argv[2]);
         if (long_marks || hosted_marks) return compare_device_queries(exe, directory, argv[2],
                                                                   hosted_marks ? "hosted-long-mark-copy" : "long-marks");
+        if (modifier_scalars) return compare_device_queries(exe, directory, argv[2], "modifier-scalars");
         if (unicode) return compare_device_queries(exe, directory, argv[2], "unicode-cells");
         if (unicode_text || hosted_text)
             return compare_device_queries(exe, directory, argv[2], hosted_text ? "hosted-unicode-text" : "unicode-text");

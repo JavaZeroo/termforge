@@ -1233,12 +1233,12 @@ diff --git a/src/types/CodepointWidthDetector.cpp b/src/types/CodepointWidthDete
 +#include "termforge_mark_layout.hpp"
 @@ -1154 +1155,2 @@
 -        width = ucdToCharacterWidth(val);
-+        // Separate marks reach the cell writer only when starting a bounded one-column continuation.
-+        width = _boundedMarkLayout && termforge::scalar_width(cp) == 0 ? 1 : ucdToCharacterWidth(val);
++        const auto consoleWidth = ucdToCharacterWidth(val);
++        width = _boundedMarkLayout ? termforge::native_marks::console_width(cp, consoleWidth) : consoleWidth;
 @@ -1200 +1202,2 @@
 -        width = ucdToCharacterWidth(val);
-+        // Separate marks reach the cell writer only when starting a bounded one-column continuation.
-+        width = _boundedMarkLayout && termforge::scalar_width(cp) == 0 ? 1 : ucdToCharacterWidth(val);
++        const auto consoleWidth = ucdToCharacterWidth(val);
++        width = _boundedMarkLayout ? termforge::native_marks::console_width(cp, consoleWidth) : consoleWidth;
 diff --git a/src/types/inc/CodepointWidthDetector.hpp b/src/types/inc/CodepointWidthDetector.hpp
 --- a/src/types/inc/CodepointWidthDetector.hpp
 +++ b/src/types/inc/CodepointWidthDetector.hpp

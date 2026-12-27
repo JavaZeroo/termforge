@@ -4,6 +4,15 @@
 #include <string_view>
 
 namespace termforge::native_marks {
+// Restrict the native width override to flag scalars with measured cursor
+// differences. Joined marks have already been consumed before this point.
+inline int console_width(uint32_t value, int native_width) noexcept {
+    const auto width = scalar_width(value);
+    if (value == 0x1f3f3 || (value >= 0x1f1e6 && value <= 0x1f1ff)) return width;
+    // A separate mark starts a bounded one-column continuation.
+    return width == 0 ? 1 : native_width;
+}
+
 // The Win32 buffer is indexed in UTF-16 units. The storage budget counts Unicode scalars.
 inline size_t scalar(std::wstring_view text, uint32_t& value) noexcept {
     value = text.front();
