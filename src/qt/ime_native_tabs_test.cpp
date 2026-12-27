@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFocusEvent>
+#include <QInputMethod>
 #include <QInputMethodEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -171,6 +172,10 @@ int observe(QApplication& app, const QString& directory, bool fail_receiver_laun
                 row["error"] = model.error();
                 row["child"] = static_cast<qint64>(state.child_pid);
                 row["grid"] = QJsonArray{static_cast<int>(screen.width()), static_cast<int>(screen.height())};
+                row["cell"] = QJsonArray{term.cell_width(), term.cell_height()};
+                row["viewport"] = QJsonArray{term.width(), term.height()};
+                const auto* scrollbar = term.history_scrollbar_for_test();
+                row["scrollbar"] = scrollbar->isVisible() ? scrollbar->width() : 0;
                 row["resize_pending"] = state.pending;
                 row["transport_consumed"] = static_cast<qint64>(model.transport_consumed());
                 row["visible"] = term.isVisible();
@@ -179,7 +184,11 @@ int observe(QApplication& app, const QString& directory, bool fail_receiver_laun
                 row["selected_emoji"] = term.has_selection() &&
                     term.copy_selection(64).text == "\xf0\x9f\x99\x82";
                 row["copied"] = term.copy_notice() == QStringLiteral("Copied");
-                if (term.hasFocus()) focused = i;
+                if (term.hasFocus()) {
+                    focused = i;
+                    const auto caret = QGuiApplication::inputMethod()->cursorRectangle().toRect();
+                    row["ime_anchor"] = point(window.mapToGlobal(caret.bottomLeft()));
+                }
                 const int index = tabs->indexOf(page);
                 if (index >= 0) {
                     const QRect tab = bar->tabRect(index);

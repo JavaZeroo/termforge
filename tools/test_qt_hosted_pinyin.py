@@ -59,6 +59,26 @@ class PinyinChecks(unittest.TestCase):
         observer["profile"]["guid"] = ""
         self.assertFalse(ime.pinyin({"profile": observer}))
 
+    def test_resized_grid_must_include_scrollbar_and_settle(self):
+        row = {"viewport": [814, 508], "cell": [9, 22], "scrollbar": 0,
+               "grid": [88, 21], "resize_pending": False}
+        self.assertEqual(ime.check_grid(row), [88, 21])
+        with self.assertRaisesRegex(RuntimeError, "geometry"):
+            ime.check_grid({**row, "scrollbar": 14})
+        row.update(scrollbar=14, grid=[87, 21])
+        self.assertEqual(ime.check_grid(row), [87, 21])
+        row.update(viewport=[913, 552], grid=[98, 23])
+        self.assertEqual(ime.check_grid(row), [98, 23])
+        with self.assertRaisesRegex(RuntimeError, "geometry"):
+            ime.check_grid({**row, "resize_pending": True})
+        with self.assertRaisesRegex(RuntimeError, "dimensions"):
+            ime.check_grid({**row, "cell": [10, 21]})
+
+    def test_candidate_probe_is_unavailable_on_local_desktops(self):
+        with patch.dict(ime.os.environ, {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                ime.candidate_rectangles(None)
+
     def test_stops_before_opening_a_process_on_a_personal_desktop(self):
         with patch.object(ime.os, "environ", {}), patch.object(ime.subprocess, "Popen") as launch:
             with self.assertRaises(RuntimeError):

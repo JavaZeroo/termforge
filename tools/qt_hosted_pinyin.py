@@ -10,7 +10,7 @@ import subprocess
 import time
 
 from experiments.conpty.run import OwnedJob
-from tools.qt_archive_display import _checked, _rect, _win32
+from tools.qt_archive_display import _checked, _monitors, _rect, _win32
 from tools.qt_archive_hosted import Foreground, require_hosted
 
 
@@ -43,6 +43,63 @@ def commits(snapshot, target):
 def preedit(snapshot, target):
     values = [e["preedit"] for e in snapshot["events"] if e["kind"] == "ime" and e["target"] == target]
     return values[-1] if values else ""
+
+
+def check_grid(row):
+    width, height = row["viewport"]
+    check(row["cell"] == [9, 22], "unexpected hosted cell dimensions")
+    expected = [(width - 16 - row["scrollbar"]) // 9, (height - 24) // 22 - 1]
+    check(not row["resize_pending"] and row["grid"] == expected, "grid and visible terminal geometry differ")
+    return expected
+
+
+def candidate_rectangles(user):
+    """Observe only local, physically hit TextInputHost CoreWindows. Never read other window contents."""
+    require_hosted()
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    hit = _win32(user, "WindowFromPhysicalPoint", w.HWND, w.POINT)
+    name = _win32(user, "GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
+    query = _win32(kernel, "QueryFullProcessImageNameW", w.BOOL, w.HANDLE, w.DWORD,
+                   w.LPWSTR, c.POINTER(w.DWORD))
+    screen = _monitors(user)
+    if len(screen) != 1:
+        return []
+    left, top, right, bottom = screen[0]
+    if not (0 < right - left <= 2048 and 0 < bottom - top <= 1536):
+        return []
+    system = (Path(os.environ["SystemRoot"]) / "SystemApps").resolve()
+    seen, results = set(), []
+    for y in range(top + 12, bottom, 24):
+        for x in range(left + 12, right, 24):
+            point = w.POINT(x, y)
+            hwnd = hit(point)
+            if not hwnd or hwnd in seen:
+                continue
+            seen.add(hwnd)
+            buffer = c.create_unicode_buffer(512)
+            if not name(hwnd, buffer, len(buffer)) or buffer.value != "Windows.UI.Core.CoreWindow":
+                continue
+            pid = w.DWORD()
+            if not _win32(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))(hwnd, c.byref(pid)):
+                continue
+            handle = _win32(kernel, "OpenProcess", w.HANDLE, w.DWORD, w.BOOL, w.DWORD)(0x1000, False, pid.value)
+            if not handle:
+                continue
+            try:
+                size = w.DWORD(len(buffer))
+                if not query(handle, 0, buffer, c.byref(size)):
+                    continue
+                path = Path(buffer.value)
+                if path.name.lower() != "textinputhost.exe" or not path.resolve().is_relative_to(system):
+                    continue
+            finally:
+                _checked(_win32(kernel, "CloseHandle", w.BOOL, w.HANDLE)(handle))
+            rect = w.RECT()
+            if (hit(point) == hwnd and _win32(user, "GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))(
+                    hwnd, c.byref(rect)) and left <= rect.left <= x < rect.right <= right and
+                    top <= rect.top <= y < rect.bottom <= bottom and rect.bottom - rect.top < (bottom - top) // 2):
+                results.append([rect.left, rect.top, rect.right, rect.bottom])
+    return sorted(results)
 
 
 def verify_targets(snapshot):
@@ -101,6 +158,8 @@ class Observer:
         temp.rename(self.directory / (stem + ".request"))
         state = self.read(stem)
         obs, target = state["profile"], state["focused"]
+        current = state["targets"][target] if target >= 0 else {}
+        state["candidate_rects"] = candidate_rectangles(self.user)
         source = state["targets"][0]
         clicks = [(e["kind"], e.get("plain")) for e in state["events"]
                   if e.get("target") == 0 and e["kind"] in ("press", "double", "release", "copy-key")]
@@ -112,6 +171,9 @@ class Observer:
                           "source_input": clicks, "source_selected": source["selected"],
                           "source_emoji": source["selected_emoji"], "source_copied": source["copied"],
                           "top_focus": int(obs["focus_hwnd"], 16) == self.window,
+                          "ime_anchor": current.get("ime_anchor"), "text_input_rects": state["candidate_rects"],
+                          "grid": current.get("grid"), "pending": current.get("resize_pending"),
+                          "marker": current.get("last_output_marker", False),
                           "preedit_bytes": len(preedit(state, target)) // 2,
                           "commit_counts": [len(commits(state, n)) for n in range(8)],
                           "bytes": [len(row["received_hex"]) // 2 for row in state["targets"]]}), flush=True)
@@ -172,18 +234,35 @@ class Observer:
         state = self.focused("B-paste", 1, delay=0.6)
         check(state["targets"][1]["received_hex"] == EMOJI, "B did not receive only the selected emoji")
         state = self.compose(1, "B")
-        old_grid = state["targets"][1]["grid"]
+        old_grid = check_grid(state["targets"][1])
+        composing = state["candidate_rects"]
         self.focused("B-output", 1, action="output")
+
+        def settled():
+            sample = self.focused("B-output-progress", 1, delay=0.23)
+            row = sample["targets"][1]
+            check(not commits(sample, 1) and preedit(sample, 1) == LATIN and row["received_hex"] == EMOJI,
+                  "output interrupted composition")
+            return sample if row.get("last_output_marker") and not row["resize_pending"] else None
+
+        # The 120 lines each wait at least 10 ms. The history scrollbar can
+        # also shrink the grid before the requested native window resize.
+        output = self.until(settled, "B did not display the final output marker")
+        after_output = check_grid(output["targets"][1])
+        check(output["targets"][1]["scrollbar"] > 0 and after_output[1] == old_grid[1] and
+              0 < old_grid[0] - after_output[0] <= 3, "B did not reserve the history scrollbar")
         width, height = _rect(self.user, self.window, "GetWindowRect")
         move = _win32(self.user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT)
-        _checked(move(self.window, None, 0, 0, width + 90, height + 44, 0x16))
+        _checked(move(self.window, None, 0, 0, width + 9 * (old_grid[0] + 10 - after_output[0]), height + 44, 0x16))
         state = self.focused("B-resized", 1, delay=1)
         target = state["targets"][1]
-        check(target["grid"] == [old_grid[0] + 10, old_grid[1] + 2] and not target["resize_pending"] and
+        resized = state["candidate_rects"]
+        check(check_grid(target) == [old_grid[0] + 10, old_grid[1] + 2] and
               target.get("last_output_marker") and preedit(state, 1) == LATIN and not commits(state, 1) and
               target["received_hex"] == EMOJI, "output or resize disturbed the B composition")
         native.chord(0x20)
         state = self.focused("B-commit", 1, delay=0.55)
+        windows = [composing, output["candidate_rects"], resized, state["candidate_rects"]]
         check(commits(state, 1) == [COMMIT] and state["targets"][1]["received_hex"] == EMOJI + COMMIT,
               "B did not receive exactly one selected phrase")
         native.click_screen(state["targets"][0]["tab"])
@@ -207,8 +286,8 @@ class Observer:
         self.focused("D-to-A", 0)
         self.capture("finish", action="finish")
         complete = self.read("complete", 10)
-        return {**verify_targets(complete), "grids": [old_grid, target["grid"]], "dpi": 96,
-                "candidate_window_observed": None, "profile": PROFILE}
+        return {**verify_targets(complete), "grids": [old_grid, after_output, target["grid"]], "dpi": 96,
+                "text_input_rects": windows, "profile": PROFILE}
 
 
 def run(binary, directory):
