@@ -28,7 +28,23 @@
 
 托管 Windows Server 2025 的正式 Windows QPA 在两个新进程中也得到同样的有墨/空白分布。托管环境中“字”的像素计数为 33+15，并行布局返回 MS UI Gothic；在 Windows 11 上为 34+15，返回 SimSun。托管 Windows 2025 的既有离屏测试曾报告“汉”“终”缺字，正式 Windows 平台插件在相应格内可见这两个汉字的不同轮廓。[托管原生窗口与并行布局](https://github.com/JavaZeroo/termforge/actions/runs/46856367644/job/143373864761) · [既有离屏结果](https://github.com/JavaZeroo/termforge/actions/runs/46850122873/job/143352368186)
 
-表中的字体来自同进程同配置的 `QTextLayout`，客户区的像素独立采样。产品绘制调用逐字形实际选择的字体、原版各样本的回退字体都仍待直接归属。物理显示器的实际呈现、最终产品包的 144 DPI、更多文字和缺字体环境仍按各自合同验收。
+上表是早期同进程、同配置的独立 `QTextLayout`，客户区像素另行采样。下面的观测改为直接读取用于绘制的布局。两种方法给出的键帽字体有区别。
+
+## 直接核对绘制使用的字形
+
+[单元格绘制](../../src/qt/cell_text_paint.hpp)使用同一份 `QTextLayout` 完成布局和 `QTextLine::draw`，只在启用[测试观察器](../../src/qt/font_observation.hpp)时读回该对象的 `glyphRuns()`。每个字形保留实际参与布局的文本、字体族、字形索引和缺字数。单元格自己的 UTF-8、真实子进程读取和客户区采样分别核对，不能由字形索引推断剪贴板内容。
+
+Windows 11 26100，单屏 2560×1440、96 DPI、Qt 6.10.3、Windows QPA，使用独立非输入桌面中的产品控件。[原绘制实现](https://github.com/JavaZeroo/termforge/actions/runs/51985459507)和[加入直接观察后的构建](https://github.com/JavaZeroo/termforge/actions/runs/52054075264)各跑三个基础场景进程和四种键帽写法，各 12 行。移除两种布局观测字段后，七组各自的正文、选择字节、回复、像素摘要等完整输出均相同，14 个 Job 都回收完成。前后构建的固定 ConPTY 修订也有变化。另用修改后的构建跑 16 个新进程的配色与键帽交叉。[逐组摘要、基础 12 行、运行文件身份与回收](data/r30-painted-layout.json)
+
+| 固定输入 | 实际传给绘制布局的字体及字形索引 |
+|---|---|
+| A、空格、Z、U+FFFD | Roboto Mono 的 2、1、27、584 |
+| 汉、字、终 | SimSun 的 8825、4487、13560 |
+| 🙂、😀 | Segoe UI Emoji 的 2386、2317 |
+| 👩‍💻 | 分格绘制。Segoe UI Emoji 1462、Courier New 3、Segoe UI Emoji 2071。中间 U+200D 的格内无墨迹 |
+| 1️⃣ | Roboto Mono 的 55。绘制输入为底字 1，外框另绘，选文保留整个序列 |
+
+这 12 行的直接观察均未报告缺字。结果只适用于该机字体环境和上述输入。原版实际字体、通用字素整形、物理显示器的最终呈现和最终包 144 DPI 仍未验证。
 
 ## 修订前的键帽与左右分隔符
 

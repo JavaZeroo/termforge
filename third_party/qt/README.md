@@ -59,7 +59,7 @@ CI 的 `windows-2025` 已实际解析到 `windows-2025-vs2026`，该映像没有
 - **未部署声明**：源码树中存在但 SBOM 无对应包、归属模块未部署的声明分别列入 `declared_not_deployed`；仅通过内部构建/平台包可达的构建工具声明（如 extra-cmake-modules、KWin CMake 模块）列入 `excluded_attributions`，并标注理由。源码树中存在不等于部署二进制包含。
 - **字节身份限制（实测）**：固定归档内 SBOM 的 packaged-file 校验只含 SHA-1 且**与归档内 SDK 二进制不匹配**；因此 SBOM 仅作为模块/组件关系证据，部署文件字节身份由固定归档 SHA-256、`prepare_qt_build` SDK 树哈希和 staging 逐字节核对承担。该限制记录在清单 `sbom.binary_file_checksums` 中。
 - **许可文本**：22 个被引用许可 id 的规范文本从同一源码归档 `LICENSES/<id>.txt` 提取并随仓库提交（[LICENSES/](LICENSES/)）；组件原始的许可/版权文件身份记录在清单中而不重复提交。Qt 模块采用动态链接 LGPL-3.0-only 选项，其余备选许可文本不随包分发。
-- **状态**：`materials_prepared_user_review_pending`。对应源码交付、重链接/替换条件、法律与干净机器验证仍未完成；清单与 notice 是事实索引，不是再分发结论。
+- **状态**：`materials_prepared_user_review_pending`。已核对固定 Qt 源码、重建和副本替换的限定场景。对应源码交付、替换条件及许可仍待分发前复核，干净 Windows 11 环境仍未验证。
 
 ## 将同一次构建转到 Windows 11 验证
 
@@ -78,6 +78,10 @@ python -m tools.smoke_qt_archive local/verified-product
 
 还原只写新目录。缺件或多件、开发覆盖、提交或清单不符、文件身份不符均会中止。核对还原后的 `staging` 与原运行摘要相同，再单独记录测试机、OS、显示、启动以及交互结果。测试程序的 `runtime-manifest.json` 来自同一运行的 `qt-cpp-runtime-manifests`，不得放进产品目录。
 
+同一条还原命令也可把 `--runtime local/verified-runtime` 替换为 `--archives local/qt-downloads`。它只从本仓库清单指定的 Qt、CRT 及许可归档恢复缺件。缓存已经备齐时再加 `--offline`。还原不安装 Qt SDK，不运行 CRT 安装程序。
+
+`windows_verification` 会在第二台 Windows 运行器上独立还原，并要求 ZIP 摘要和两个观察器的身份均与构建机相同。该任务用 `tools.smoke_qt_archive --expected-archive-sha256` 在任何启动前核对整包，随后检查实际加载的 app-local Qt 和 CRT、双标签、窗口交互及应用恢复。两个任务都不上传完整 ZIP。托管机自带开发工具。[实测边界](../../docs/research/r35-engineering-archive.md)
+
 ## 对应源码与动态库替换验证
 
 `third_party/qt/manifest.json` 把 `v6.10.3` 固定到 `7ddbc87d8e14ce51d2957ea72d0a6077593d5ff4`。`build_qt_component_inventory check` 核对源码归档长度、SHA-256、内部 `.tag` 和 `.cmake.conf`。与 13 份部署文件对应的 SDK SPDX 所属包必须逐个给出相同版本及提交。暂存时独立核对 SDK 清单指纹、逐包提交和随包清单，`THIRD-PARTY-NOTICES.txt` 包含源码 URL、提交和哈希。SBOM 记录的逐文件 SHA-1 差异仍保留。部署文件的实际字节身份以已固定的 SDK 归档、准备目录和成品清单为准。
@@ -93,7 +97,7 @@ python -m tools.qt_source_replacement `
   --summary local/qt-source-replacement.json
 ```
 
-脚本在独立目录从源码构建 Release 动态库。只替换临时副本清单中全部 Qt 运行文件，保持产品 EXE、ConPTY、CRT、字体和原始清单不变。检查替换文件均为不同的 x64 DLL，原清单的校验应拒绝该副本。实际运行仍从副本目录加载，分别核对窗口启动、两标签尺寸、文本及鼠标、自然退出和主动关闭。`qt_loaded_at_start` 仅列采样时确实从副本加载的 Qt 文件。其他插件功能、公开分发条件以及无开发环境机器须独立核对。工作流仅上传身份与观察记录，原始 SDK、重建库和产品副本均留在执行机。
+脚本在独立目录从源码构建 Release 动态库。只替换临时副本清单中全部 Qt 运行文件，保持产品 EXE、ConPTY、CRT、字体和原始清单不变。检查替换文件均为不同的 x64 DLL，原清单的校验应拒绝该副本。实际运行仍从副本目录加载，分别核对窗口启动、两标签尺寸、文本及鼠标、自然退出和主动关闭。`qt_loaded_at_start` 仅列采样时确实从副本加载的 Qt 文件。其他插件功能、公开分发条件以及无开发环境机器须独立核对。工作流仅上传身份与观察记录，原始 SDK、重建库和产品副本均留在执行机。[已核对的文件哈希、实际加载与回收](../../docs/research/data/r35-qt-replacement.json)
 
 ## 许可与分发边界
 

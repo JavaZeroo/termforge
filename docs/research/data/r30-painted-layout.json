@@ -1,0 +1,459 @@
+{
+  "environment": "Windows 11 x64 build 26100, single 2560x1440 at 96 DPI. Non-input desktop, native Windows QPA. Qt 6.10.3.",
+  "before": {
+    "run": "51985459507",
+    "source": "d930d567530a1f379aa8ad7616ddedf346d20b97",
+    "tree": "888c3f3e0555dd84434ffd9165cb3186f4d103de",
+    "files_sha256": {
+      "qt_query_reply_test.exe": "575129bb3a0ad00f11cd3b45afe4e37ba253adfb90ead1ae7833fe219785882e",
+      "conpty-backend/OpenConsole.exe": "c63caf283a12c7318f07fb4bc9b34255930257b1d9c73ed115209c3bc25ac65e",
+      "conpty-backend/conpty.dll": "8491f1e49851e72dfe07ae64a80ffca5b10abc92932f76c8322048f3952ec779",
+      "Qt6Core.dll": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+      "Qt6Gui.dll": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+      "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+      "platforms/qwindows.dll": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36"
+    }
+  },
+  "after": {
+    "run": "52054075264",
+    "source": "7a1596e980a110516cbcc285a9e760d0b913f983",
+    "tree": "9530ff993dd00721e6ab8eebee7e8caec8c813eb",
+    "files_sha256": {
+      "qt_query_reply_test.exe": "44cb4bcc99e155a0eafe044c2532b2b58467143e12e54e30bb89cd14af1abb41",
+      "conpty-backend/OpenConsole.exe": "5c7f601cca6bc789e8b39a453c7aede982124af8adeb3b7d6054fd36aa3d6651",
+      "conpty-backend/conpty.dll": "b0a9a238320021851f0a838738f420e693b87f21857668929d755309c711d6e3",
+      "Qt6Core.dll": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+      "Qt6Gui.dll": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+      "Qt6Widgets.dll": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+      "platforms/qwindows.dll": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36"
+    }
+  },
+  "comparison": "Each joined result omits only parallel_layout (before) or paint_layout (after). All other JSON fields equal. SHA-256 per joined result uses compact sorted JSON with non-ASCII escaped.",
+  "cases": [
+    {
+      "case": "native-glyphs",
+      "rows": 12,
+      "equal_sha256": "89f0f9addaa20f13febc5d2e933b1f83892e181f7bb650bb99e83ca9a0813349",
+      "jobs_before_after": [
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        },
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        }
+      ]
+    },
+    {
+      "case": "native-glyphs",
+      "rows": 12,
+      "equal_sha256": "89f0f9addaa20f13febc5d2e933b1f83892e181f7bb650bb99e83ca9a0813349",
+      "jobs_before_after": [
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        },
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        }
+      ]
+    },
+    {
+      "case": "native-glyphs",
+      "rows": 12,
+      "equal_sha256": "89f0f9addaa20f13febc5d2e933b1f83892e181f7bb650bb99e83ca9a0813349",
+      "jobs_before_after": [
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        },
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        }
+      ]
+    },
+    {
+      "case": "keycap-plain",
+      "rows": 12,
+      "equal_sha256": "41f6c3122f9aaa6941453aabfc7812ac59bcc40873cd0eca38e0a3388cd75f94",
+      "jobs_before_after": [
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        },
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        }
+      ]
+    },
+    {
+      "case": "keycap-vs16",
+      "rows": 12,
+      "equal_sha256": "b434661df150862827c1ead8ca349c614c548fd208af9be95aa4e957eebd7a6e",
+      "jobs_before_after": [
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        },
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        }
+      ]
+    },
+    {
+      "case": "keycap-mark",
+      "rows": 12,
+      "equal_sha256": "185c691a68bc652687754b601d7ec4e5bc676b38f057ae67ed027976eafab1ea",
+      "jobs_before_after": [
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        },
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        }
+      ]
+    },
+    {
+      "case": "keycap-full",
+      "rows": 12,
+      "equal_sha256": "f6bf17c7d6a0acb65517968de8afa8ef3d13e0e06e73fcf356fead5f3eeb3242",
+      "jobs_before_after": [
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        },
+        {
+          "active": 0,
+          "total": 4,
+          "terminated": 0
+        }
+      ]
+    }
+  ],
+  "sample_rows": [
+    {
+      "row": 3,
+      "selected_hex": "41",
+      "client_ink": [
+        55
+      ],
+      "rgb_sha256": "2b94482d4f3cdf773c434eb791e6f4debe23625a2cddcba7c378e640593c1cc5",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Roboto Mono"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            2
+          ],
+          "missing": 0,
+          "shaped_hex": "41"
+        }
+      ]
+    },
+    {
+      "row": 4,
+      "selected_hex": "20",
+      "client_ink": [
+        0
+      ],
+      "rgb_sha256": "9563993ad25a79e15cbe66192dc2e6fa5f0a253d1dbb60c3727486b57563df52",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Roboto Mono"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            1
+          ],
+          "missing": 0,
+          "shaped_hex": "20"
+        }
+      ]
+    },
+    {
+      "row": 5,
+      "selected_hex": "5a",
+      "client_ink": [
+        44
+      ],
+      "rgb_sha256": "e03d0bfdd34ec678daa5fa47134ff43502c3b6ba553df196eda381d41ff9b642",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Roboto Mono"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            27
+          ],
+          "missing": 0,
+          "shaped_hex": "5a"
+        }
+      ]
+    },
+    {
+      "row": 6,
+      "selected_hex": "e6b189",
+      "client_ink": [
+        25,
+        16
+      ],
+      "rgb_sha256": "f978e46bbf4ca7c7890dbd5d0eebd48c0cff6b45818a844eaec3eeb2bb3faba7",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "SimSun"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            8825
+          ],
+          "missing": 0,
+          "shaped_hex": "e6b189"
+        }
+      ]
+    },
+    {
+      "row": 7,
+      "selected_hex": "e5ad97",
+      "client_ink": [
+        34,
+        15
+      ],
+      "rgb_sha256": "196b4439d13be48d6ab2125bba77a77c857e5497c53f18b8a709e4d55ba44e63",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "SimSun"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            4487
+          ],
+          "missing": 0,
+          "shaped_hex": "e5ad97"
+        }
+      ]
+    },
+    {
+      "row": 8,
+      "selected_hex": "e7bb88",
+      "client_ink": [
+        32,
+        16
+      ],
+      "rgb_sha256": "9bcb2c662bcba0c9c98010f0ffb5fe93a5988faf58f9489a44c3e7c3987b5466",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "SimSun"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            13560
+          ],
+          "missing": 0,
+          "shaped_hex": "e7bb88"
+        }
+      ]
+    },
+    {
+      "row": 9,
+      "selected_hex": "f09f9982",
+      "client_ink": [
+        82,
+        113
+      ],
+      "rgb_sha256": "96a4ad0fdb75214f035dcf4362fb9a4409f41ac12abf83880799901d735c814f",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Segoe UI Emoji"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            2386
+          ],
+          "missing": 0,
+          "shaped_hex": "f09f9982"
+        }
+      ]
+    },
+    {
+      "row": 10,
+      "selected_hex": "f09f9880",
+      "client_ink": [
+        82,
+        113
+      ],
+      "rgb_sha256": "af10c11cf61260dd6a8e4aa07c51942b7759b89bae3e1b4091aae93fceb01b42",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Segoe UI Emoji"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            2317
+          ],
+          "missing": 0,
+          "shaped_hex": "f09f9880"
+        }
+      ]
+    },
+    {
+      "row": 11,
+      "selected_hex": "f09f91a9e2808df09f92bb",
+      "client_ink": [
+        83,
+        113,
+        0,
+        91,
+        120
+      ],
+      "rgb_sha256": "b19edf90525734e1a55a9cf7fc6980d9ee8c8fcd7cf2c92b61c3b6c57258f1a9",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Segoe UI Emoji"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            1462
+          ],
+          "missing": 0,
+          "shaped_hex": "f09f91a9"
+        },
+        {
+          "cell": 7,
+          "families": [
+            "Courier New"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            3
+          ],
+          "missing": 0,
+          "shaped_hex": "e2808d"
+        },
+        {
+          "cell": 8,
+          "families": [
+            "Segoe UI Emoji"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            2071
+          ],
+          "missing": 0,
+          "shaped_hex": "f09f92bb"
+        }
+      ]
+    },
+    {
+      "row": 12,
+      "selected_hex": "31efb88fe283a3",
+      "client_ink": [
+        68
+      ],
+      "rgb_sha256": "67687ff266ee8a3ee544b57931887a3f88b50959923df6d9a61375258afd7817",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Roboto Mono"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            55
+          ],
+          "missing": 0,
+          "shaped_hex": "31"
+        }
+      ]
+    },
+    {
+      "row": 13,
+      "selected_hex": "e2808d",
+      "client_ink": [
+        0
+      ],
+      "rgb_sha256": "9563993ad25a79e15cbe66192dc2e6fa5f0a253d1dbb60c3727486b57563df52",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Courier New"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            3
+          ],
+          "missing": 0,
+          "shaped_hex": "e2808d"
+        }
+      ]
+    },
+    {
+      "row": 14,
+      "selected_hex": "efbfbd",
+      "client_ink": [
+        78
+      ],
+      "rgb_sha256": "113a64a1beffc7a6e610d6f7d7863b79b744f1b7a9da65f931a7ab2d8884c6cd",
+      "layout": [
+        {
+          "cell": 5,
+          "families": [
+            "Roboto Mono"
+          ],
+          "glyphs": 1,
+          "indexes": [
+            584
+          ],
+          "missing": 0,
+          "shaped_hex": "efbfbd"
+        }
+      ]
+    }
+  ],
+  "additional_keycap_check": {
+    "processes": 16,
+    "forms_per_style": 48,
+    "bases": "0123456789#*",
+    "actual_client_pixels": true,
+    "source_drag_copy": true
+  }
+}

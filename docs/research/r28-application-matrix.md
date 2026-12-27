@@ -9,7 +9,11 @@
 | More.com 10.0.26100.1，`more.com pager.txt`，英文提示，100 行 CRLF 文件 | 80×24 进入，空格翻页，第二页缩窄到 60×24，回车前进一行，q 退出。四次核对正文和分页提示，缩窄后核对 `CSI 24;18R`。原 cmd 计算得到 750。 | 正式 Qt 路径通过。[版本、哈希与完整网格](tui-more-trajectory-2026-11-02.md) |
 | Vim 9.1 patches 1–532，Git for Windows 2.46.0，`vim -Nu NONE -n -i NONE`，固定原版 MSYS DLL、terminfo | 固定 80×24 进入备用屏，`i` 编辑，Esc 后 `:wq`。核对五次 CPR、一次 DA2、17 字节文件、退出码 0、主屏内容和历史、原 cmd 的 750。 | 正式 Qt 路径通过。[固定输入与重复实测](tui-vim-trajectory-2026-11-02.md#固定-8024-的正式-qt-用例) |
 | 同一 Vim 和 DLL，固定 80×24，UTF-8 编辑配置 | 在 Windows QPA 的备用屏输入正文，再按 Ctrl+Shift+V 从系统剪贴板粘贴“中-Z”。核对一对括号、UTF-8 实写、Vim 网格和绘制、Esc 与保存。精确文件 22 B，退出后主屏、回看、粘贴模式恢复，原 cmd 返回 750，监督 Job 的 5 个进程全部退出。 | 正式固定 ConPTY 通过。此 UTF-8 用例设置 LC_ALL=C.UTF-8 与 Vim 的 encoding/fileencoding，原有固定尺寸用例继续保留 LC_ALL=C。[真实粘贴、文件字节及回收](https://github.com/JavaZeroo/termforge/actions/runs/46856402715/job/143373985897) |
-| 同一 Vim 和 DLL，编辑中 80×24 → 60×12 | 首键、完整正文、精确保存、退出和主屏恢复须在同一轮连续完成。 | 重复验证在缩放后停止。原 DLL 的支持要求保留。[正式失败样本](https://github.com/JavaZeroo/termforge/actions/runs/45829541052/job/139942396030) |
+| 同一 Vim 和 DLL，编辑中 80×24 → 60×12 | 首键、完整正文、精确保存、退出和主屏恢复须在同一轮连续完成。 | 限定修正后，原 DLL 在固定 CI 和本机各十轮通过。[先前失败、调用顺序与反例](r28-vim-resize-waits.md) · [正式失败样本](https://github.com/JavaZeroo/termforge/actions/runs/45829541052/job/139942396030) |
+
+另在同一轮用原 DLL 从 80×24 缩至 60×12，再输入、粘贴、拖选复制 `TUI中-Z`、保存并退出，逐项核对系统剪贴板、文件、主屏恢复和自有 Job。[首次组合用例](https://github.com/JavaZeroo/termforge/actions/runs/52054699839/job/160953653059)使用 `ae5e520`，固定后端为 `termforge.15`。
+
+另从[解压包的默认入口](https://github.com/JavaZeroo/termforge/actions/runs/52064142379/job/160983754518)启动相同的 Vim 和 More。独立[窗口观察器](../../tools/qt_archive_tui.py)先用固定字符行校准实际客户区字形掩码，再核对 Vim 编辑缩放前后首行、输入 `TUI`、保存后主屏标记、More 四页共 96 行和原 cmd 的 750。私有桌面用窗口消息，保存 `TF_CANDIDATE_TUI` 加 LF。托管桌面用 SendInput，另从第二个标签的历史选区粘贴 `A中é|Z`，核对 LF 前的 `41 e4 b8 ad 65 cc 81 7c 5a` 九个字节。两次均在未改动的入口完成。该 CI 的独立离屏查找用例失败，见[滚动条复现](r30-terminal-keys.md)，本条仅引用解压包步骤。客户区采样不涉及桌面实际合成，文件及独立应用回复用例分别核对。
 
 其他 TUI 尚无本矩阵所需的冻结身份及正式全程轨迹。cmd 在上述两项中用于启动及验证退出恢复。PowerShell 等其他 shell 的生命周期由其责任项记录。历史 Alacritty、系统 ConPTY、同源码修补 MSYS DLL 各有独立配置身份。[当前能力](../FEATURES.md) · [应用运行库对照](vim-msys-runtime-prototype.md)
 
@@ -32,12 +36,14 @@
 | 请求或动作 | 核心或传输持有的状态 | Qt 行为与独立接收端 |
 |---|---|---|
 | DSR 5n、6n | 核心计算设备状态或当前一基行列。 | Qt 回写后，真实子进程读回 `CSI 0n` 与定位后的 CPR。More 的真实缩窄轨迹另核对应用触发的 CPR。[原版查询](../../research/ui/fixtures/2026-11-27-device-queries.json) · [设备状态实测](https://github.com/JavaZeroo/termforge/actions/runs/45925233191/job/140264887075) |
-| DA2、OSC 10/11 | 核心支持无参数及零参数 DA2、默认前景与背景查询。 | 真实子进程读回 `CSI >65;330;0c` 和两种默认色。OSC 请求支持 BEL/ST，回复均以 ST 结束。非零 DA2 与动态设色没有验收。[DA2](../../research/ui/fixtures/2026-11-27-secondary-device-attributes.json) · [默认色](../../research/ui/fixtures/2026-12-01-osc-default-colors.json) |
-| DA1 启动探测与应用查询 | strict 回放声明 `CSI ?6c`。正式 recovery 对启动 DA1 静默。 | 在默认 cmd 启动的独立子进程中，应用发出的第二条 DA1 已到达 Qt。Qt 只写回随后查询的光标位置，子进程同样只收到 `CSI 3;7R`。WindTerm 会在光标回复之前发送设备属性。[启动行为](tui-more-trajectory-2026-11-02.md) · [原版采样](../../research/ui/fixtures/2026-11-27-device-queries.json) · [正式工程包两条实际轨迹](data/r28-primary-device-attributes.json) |
-| DECCKM 与 Ctrl | 核心保存应用光标模式。 | 上、下、右、左、Home、End 随模式在 CSI/SS3 间切换。23 个 Ctrl 字母在三阶段发送同一控制码，另有 Ctrl+L/T/V 界面快捷键。真实子进程逐字节读回。[光标键](../../research/ui/fixtures/2026-11-27-cursor-keys.json) · [Ctrl 字母](../../research/ui/fixtures/2026-12-01-control-letters.json) |
+| DA2、OSC 10/11 | 核心支持无参数及零参数 DA2、默认前景与背景查询。 | 真实子进程读回 `CSI >65;330;0c` 和两种默认色。OSC 请求支持 BEL/ST，回复均以 ST 结束。非规范 DA2 样本写入正文的行为见[属性参数对照](r28-da1-startup-handshake.md#非规范参数的原文与光标)。动态设色没有验收。[DA2](../../research/ui/fixtures/2026-11-27-secondary-device-attributes.json) · [默认色](../../research/ui/fixtures/2026-12-01-osc-default-colors.json) |
+| DA1 启动探测与应用查询 | strict 回放声明 `CSI ?6c`，recovery 对裸请求静默。正式 Qt 通过有序事件区分启动与应用。 | 启动零写入。应用无参、零参、DECID、重复和混合查询逐字节核对了宿主写入及子进程读回。属性列表只用于兼容。[原版两轮](../../research/ui/fixtures/2026-12-26-primary-device-attributes.json) · [修前轨迹](data/r28-primary-device-attributes.json) · [回复与边界](r28-da1-startup-handshake.md) |
+| DECCKM 与 Ctrl | 核心保存应用光标模式。 | 上、下、右、左、Home、End 随模式在 CSI/SS3 间切换。23 个 Ctrl 字母在三阶段发送同一控制码，Ctrl+V 在独立本地 Shell 和 Telnet 样本均为 `16`。Ctrl+L 为本地清屏，Ctrl+T 是下一个组合键的前缀。真实子进程逐字节读回。[光标键](../../research/ui/fixtures/2026-11-27-cursor-keys.json) · [Ctrl 字母](../../research/ui/fixtures/2026-12-01-control-letters.json) |
 | 括号粘贴 `?2004h/l` | 核心保存会话粘贴模式。 | Windows 系统剪贴板包含单行或多行文字时，Qt 在开启状态为一次粘贴加一对边界标记。真实子进程核对 UTF-8、换行、取消及长文本分块。[子进程和原版](https://github.com/JavaZeroo/termforge/actions/runs/45953212452/job/140353620980) |
 | 焦点事件及 `?1004$p` | 固定 ConPTY 在查询时采样应用状态，并按输出顺序送至 Qt。 | 真实窗口切出再切回在三阶段分别仅收到分隔键。真实子进程读回 2、1、2 及两组混合回复；显式原生控制仍产生两个 Win32 FOCUS_EVENT。[固定来源与对照](r28-focus-mode-query.md) |
-| SGR 鼠标 `?1000`、`?1002`、`?1003` 与 `?1006` | 核心记录四个独立模式，Qt 仅在 1006 与跟踪同时开启时发送报告。 | 默认与关闭时保留本地选择。真实 VT 子进程按模式得到按下、带按钮移动、松开与无按钮移动。实际系统手势经固定 ConPTY 交给传统 Win32 程序时，按钮状态依次为 1、1、0。无修饰垂直滚轮逐事件发送方向和坐标，真实 Win32 程序读到八次对应的滚轮记录。旧格式跨越第 95 列或行的手势仍待验。[原版、差异与产品输入](r28-mouse-reporting.md) |
+| 鼠标 `?1000`、`?1002`、`?1003` 与 `?1006` | 核心记录四种模式。启用跟踪后按 1006 选择 SGR 或传统编码。 | 默认与关闭时保留本地选择。左键按下、移动、松开、悬停和无修饰垂直滚轮均有真实接收端。原生 Win32 按钮状态依次为 1、1、0。传统格式覆盖第 96 列、高位行、223 截顶、拖动中扩宽以及修饰组合。[原版、差异与产品输入](r28-mouse-reporting.md) |
+
+[终端按键与本地快捷键](r30-terminal-keys.md)列出 24 个编辑键、45 个功能键在三种应用光标状态下的逐键字节，另列 Ctrl+L 的历史和位置差异、Ctrl+T、Ctrl+V、复制与粘贴、关闭查找后的前后跳转和菜单边界。终端不发送字节的动作须另查焦点、选区或剪贴板。
 
 固定 WindTerm 的 Windows 按键消息和独立 Telnet 对端给出三阶段修饰键对照。四个方向的左 Shift、Alt、Ctrl 分别发送 `CSI 1;2`、`CSI 1;3`、`CSI 1;5` 加方向末字母，开启和复位 DECCKM 均保留该编码。Alt+A、Alt+Y、Alt+8 和 Alt+反引号只发送原字符。Alt+B 后焦点进入 `LineEdit`，Alt+7 时焦点留在终端，Ctrl+Shift+F 时进入查找 `ComboBox`；这三个本地操作均没有发送字节。主组和扩展组各在两个新会话中运行，逐键对照到达 Qt 的实际按键与对端分隔符之间的十六进制字节。[修饰键、普通键与本地快捷键的原版对照](../../research/ui/fixtures/2026-12-02-modified-keys.json)
 
@@ -47,17 +53,19 @@
 
 TermForge 修复前的 Windows 11 工程包在两个独立私有桌面收到相同结果。通过默认 cmd 启动的子进程收到普通 `a` 和方向上。Alt+A、Ctrl+上和 Alt+上均无输入，Shift+上收到普通方向上的 `1b5b41`。Qt 向固定 ConPTY 写入的字节与子进程逐字节相同，每个静默按键之后的分隔键均送达。正式 Qt 回归核对方向键、Alt 文本和子进程收到的字节，Ctrl+Shift+F 另核对查找框获得与归还焦点。命令面板、地址栏、会话对话框及其他窗口绑定的本地功能仍待各自验收。[工程包来源及两端完整记录](data/r30-modified-keys-before.json) · [修改前的 Windows 回归](https://github.com/JavaZeroo/termforge/actions/runs/46889731387/job/143490235381)
 
-原版两次实际前台窗口采样确认，左键从 (7,3) 移动到 (10,3) 时仍处于按住状态，WindTerm 发送 `CSI <32;10;3m`。用户选择让 TermForge 发送标准 SGR 的 `CSI <32;10;3M`，传统 Win32 程序据此在该格读到左键按住。正式 VT 子进程和 Win32 接收端分别由该窗口的真实系统手势驱动。带 1006 的十进制坐标覆盖到 (500,200)；未开 1006 时，固定窄网格、宽网格或拖动中扩宽均留在本地，保留旧格式调查。[原版前台采样](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [正式产品、真实接收端与边界](https://github.com/JavaZeroo/termforge/actions/runs/46866387622/job/143408780703)
+原版两次实际前台窗口采样确认，左键从 (7,3) 移动到 (10,3) 时仍处于按住状态，WindTerm 发送 `CSI <32;10;3m`。用户选择让 TermForge 发送标准 SGR 的 `CSI <32;10;3M`，传统 Win32 程序据此在该格读到左键按住。正式 VT 子进程和 Win32 接收端分别由该窗口的真实系统手势驱动。带 1006 的十进制坐标覆盖到 (500,200)；未开 1006 时，固定源码接收端保留原版的八位坐标，见[高行列与拖动中扩宽](r28-mouse-reporting.md#固定-vt-输入端的单字节坐标)。[原版前台采样](https://github.com/JavaZeroo/termforge/actions/runs/46855213105/job/143369889532) · [正式产品、真实接收端与边界](https://github.com/JavaZeroo/termforge/actions/runs/46866387622/job/143408780703)
 
 对旧格式另以官方固定包 1.25.260930003、`ENABLE_VIRTUAL_TERMINAL_INPUT` 和 `SetConsoleCP(CP_UTF8)` 启动真实控制台子进程。通过宿主管道发送含单字节 `84` 的 (100,3) 按下序列时，子进程 `ReadFile` 实际得到 `1b5b4d20efbfbd237c`。把该位置改发 `c284` 时，读到 `1b5b4d20c284237c`。两种输入均未在 UTF-8 应用端还原原版 Telnet 记录的单字节位置。正式 SGR 使用十进制 ASCII 坐标。[官方二进制与对应源码](../../third_party/conpty/manifest.json)
 
 ### 应用直接查询 DA1
 
+以下是修订前的基线和诊断样本。正式入口的修订与复验见[启动握手与应用回复](r28-da1-startup-handshake.md)。
+
 Windows 11 x64（26100.9711）上，两次从相同的 61 文件工程包启动默认 Qt 入口、原 cmd 和同一接收程序。每次使用独立的私有非输入桌面。接收程序用 `WriteFile` 在 (3,7) 查询光标位置，第二次在定位和光标查询之间增加一个 `ESC[c`。两次都启用控制台 VT 输入，通过 `ReadConsoleW` 记录到光标回复结尾的 ASCII 字节。观察器按实际传入随包 ConPTY 创建接口的匿名管道识别读写端，只记录 Qt 应用在这两个端点成功读写的字节。一次准备运行的私有 cmd 未找到接收程序，随后为两组正式采样设置了同一套私有 PATH 和 PATHEXT。[工程包构建与来源](https://github.com/JavaZeroo/termforge/actions/runs/46869214424) · [二进制身份、完整往返字节与回收](data/r28-primary-device-attributes.json)
 
-两次启动均收到 `ESC[1t ESC[c ESC[?1004h ESC[?9001h`，Qt 在第一条命令之前没有写入字节。两次应用查询均完整出现在 Qt 读取的管道数据中。加入 DA1 的一组，Qt 仍只写入 `1b5b333b3752`，接收程序读回相同的六字节。WindTerm 2.7.0 两次直连 Telnet 对照多出 `CSI ?65;1;2;6;9;15;16;18;21;22;28;29c`。两个产品会话均自然退出 0，外层 Job 分别统计四个进程，活动数和强制终止数均为零。产品二进制绑定 `7e9af04`，源码复核到 `75ac08d` 的 DA1 分派、回复队列和固定 ConPTY 修订一致。应用设备属性声明仍待决定，本组未向 ConPTY 注入 DA1 答复。[原版字节](../../research/ui/fixtures/2026-11-27-device-queries.json) · [核心分派](../../experiments/core/terminal.hpp)
+两次启动均收到 `ESC[1t ESC[c ESC[?1004h ESC[?9001h`，Qt 在第一条命令之前没有写入字节。两次应用查询均完整出现在 Qt 读取的管道数据中。加入 DA1 的一组，Qt 仍只写入 `1b5b333b3752`，接收程序读回相同的六字节。WindTerm 2.7.0 两次直连 Telnet 对照多出 `CSI ?65;1;2;6;9;15;16;18;21;22;28;29c`。两个产品会话均自然退出 0，外层 Job 分别统计四个进程，活动数和强制终止数均为零。产品二进制绑定 `7e9af04`，源码复核到 `75ac08d` 的 DA1 分派、回复队列和固定 ConPTY 修订一致。本组没有向 ConPTY 注入 DA1 答复，后续有序查询不复用该基线。[原版字节](../../research/ui/fixtures/2026-11-27-device-queries.json) · [核心分派](../../experiments/core/terminal.hpp)
 
-另用诊断宿主向同一固定 ConPTY 写入两组应用回复。保持启动静默时，应用第一次只收到 CPR，第二次收到 DA1 和 CPR。显式回答启动查询的对照中，两次应用回复均完整交付。[输入解析器的截获条件、真实读回与拟议会话契约](r28-da1-startup-handshake.md)
+另用诊断宿主向同一固定 ConPTY 写入两组应用回复。保持启动静默时，应用第一次只收到 CPR，第二次收到 DA1 和 CPR。显式回答启动查询的对照中，两次应用回复均完整交付。[输入解析器的截获条件、真实读回与正式会话契约](r28-da1-startup-handshake.md)
 
 ## 备用屏缩放时的 Win32 尺寸事件
 
@@ -85,7 +93,7 @@ Windows 11 x64 10.0.26100.9711 的独立 Win32 子进程使用同一对 `termfor
 
 在 Windows 11 的独立运行库诊断中，MSYS 一个线程 Peek 到 resize 事件，释放输入锁发送 SIGWINCH，另一个线程读走该事件。第一个线程恢复后按旧数量调用 Read，实际消费了后到的首键。录得的 `read(0)` 从第二个字节开始。托管 Qt 的缩放失败保留其传输和网格证据。Win32 的 Peek 只读取当前记录，后续 Read 从届时的队首取记录。这两次调用之间并无记录预留。此处的快照有效性由 DLL 内持锁和消费的代码管理。[失败的调用顺序](vim-msys-input-boundary.md) · [固定源码](https://github.com/git-for-windows/msys2-runtime/blob/2e2ef940151485490aff0c7b00c00965ef7a71a4/winsup/cygwin/fhandler/console.cc#L1488) · [PeekConsoleInput](https://learn.microsoft.com/en-us/windows/console/peekconsoleinput) · [ReadConsoleInput](https://learn.microsoft.com/en-us/windows/console/readconsoleinput)
 
-研究修订先在锁内消费已处理前缀，再释放锁发送信号。同源码未修补重建复现，修补后原方法四轮通过，DLL 哈希随之改变。仅升级到 MSYS 3.6.10 和整包升级到 Git for Windows 2.56.1/Vim 9.2 均另有失败样本。当前没有已证实的宿主侧根因修复可在保留原 DLL 哈希和 Win32 输入语义的条件下解除此项。按键重发、等待时间或偶然通过无法证明应用收到了原输入。[同源码对照](vim-msys-runtime-prototype.md) · [用户保留的原 DLL 合同](https://github.com/JavaZeroo/termforge/issues/28)
+研究修订先在锁内消费已处理前缀，再释放锁发送信号。同源码未修补重建复现，修补后原方法四轮通过，DLL 哈希随之改变。仅升级到 MSYS 3.6.10 和整包升级到 Git for Windows 2.56.1/Vim 9.2 均另有失败样本。用户已允许[限定的尺寸清理确认](../adr/0009-r2-scope-decisions.md)，在固定调用次序下会改变一次读取的可观察结果。按键重发、等待时间或偶然通过无法证明应用收到了原输入。[同源码对照](vim-msys-runtime-prototype.md) · [用户保留的原 DLL 合同](https://github.com/JavaZeroo/termforge/issues/28)
 
 #27 的屏幕切换和 #29 的尺寸回归已进入正式 Qt 套件。与 #30 的联合动作已覆盖上述 UTF-8 Vim 粘贴；Vim 编辑中缩放的流水线继续使用原 DLL 合同。最终开发包按 #35 另行复验。[正式 Qt 同提交回归](https://github.com/JavaZeroo/termforge/actions/runs/46847724338/job/143344192429)
 

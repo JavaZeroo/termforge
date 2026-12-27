@@ -1,0 +1,317 @@
+{
+  "schema": "termforge-r35-qt-replacement-reviewed-v1",
+  "job_url": "https://github.com/JavaZeroo/termforge/actions/runs/52062545992/job/160978696087",
+  "report_sha256": "2527b6de7bcf79ae90444b131461c12fc20eb733d62eea48c59255730a0240a7",
+  "source": {
+    "commit": "47a508a7d5ef2ae15fdc017677beac90066df317",
+    "tree": "3d3a3b35f915394f6086b5c9aecdeee3b0aa8579",
+    "commit_timestamp": 1798349099,
+    "dirty": false,
+    "development_override": false
+  },
+  "original_manifest_sha256": "66396c98b7e85a25b02ded1eb36ef35064a425c41a43af265b16a3c7114fa205",
+  "qt_source": {
+    "url": "https://download.qt.io/archive/qt/6.10/6.10.3/submodules/qtbase-everywhere-src-6.10.3.tar.xz",
+    "bytes": 50509856,
+    "sha256": "383dc907816338f0cba72088a524c07458dfc69ce684ca9132fcc4fe91c24b0b",
+    "repository": "https://code.qt.io/qt/qtbase.git",
+    "version_tag": "v6.10.3",
+    "commit": "7ddbc87d8e14ce51d2957ea72d0a6077593d5ff4"
+  },
+  "compiler": "14.44.35207",
+  "sdk": "10.0.26100.0\\",
+  "cmake_options": [
+    "-G",
+    "Ninja",
+    "-DCMAKE_BUILD_TYPE=Release",
+    "-DBUILD_SHARED_LIBS=ON",
+    "-DQT_BUILD_TESTS=OFF",
+    "-DQT_BUILD_EXAMPLES=OFF",
+    "-DQT_BUILD_TOOLS_BY_DEFAULT=OFF"
+  ],
+  "targets": [
+    "Core",
+    "Gui",
+    "Network",
+    "Widgets",
+    "QTuioTouchPlugin",
+    "QGifPlugin",
+    "QICOPlugin",
+    "QJpegPlugin",
+    "QNLMNIPlugin",
+    "QWindowsIntegrationPlugin",
+    "QModernWindowsStylePlugin",
+    "QTlsBackendCertOnlyPlugin",
+    "QSchannelBackendPlugin"
+  ],
+  "replaced": {
+    "Qt6Core.dll": {
+      "sdk_sha256": "b712b4754588e89f855dc0aa087d6304b2fd21b0e0639d1cdeb9cb969bd5fb72",
+      "rebuilt_sha256": "1d20dcd92f515c86e7891b4003b6ea1820d840ea692fd41e6cf9146c901afb16",
+      "bytes": 10172416
+    },
+    "Qt6Gui.dll": {
+      "sdk_sha256": "03ba47a2025036a04f5548bce242788ac21edf551e78d5b42e1b87beb799904f",
+      "rebuilt_sha256": "e154fd9b247c9093989c778e15b5e4f57d29d4dd54daffe4f5273cba1d9baf97",
+      "bytes": 9152000
+    },
+    "Qt6Network.dll": {
+      "sdk_sha256": "203f8ddf83c015ce56752ebe7a1986472be7dbb95c20e13ac8e1d741d9ac93d1",
+      "rebuilt_sha256": "80c393067d35b97e0963fc4c0cef5b4d027355aea0a79bfd0d7f72decd1949bd",
+      "bytes": 1760768
+    },
+    "Qt6Widgets.dll": {
+      "sdk_sha256": "61ddd0316a731b8dbabaf2924cd0d47b756461e37329b4f535902cf450416127",
+      "rebuilt_sha256": "e2f2b2953047f0e8c1f65953bf4c7f6a20d9a63584dd575ccf2dbe297a90d8fb",
+      "bytes": 6531072
+    },
+    "generic/qtuiotouchplugin.dll": {
+      "sdk_sha256": "69498d05870aa583c31159f9350e3d8a598b895f6525de7b6fa382395ad27b9d",
+      "rebuilt_sha256": "7343299760e8b1f3abc0f32c3f5d75629687a991367fdd9c34c748543b08ec2a",
+      "bytes": 89600
+    },
+    "imageformats/qgif.dll": {
+      "sdk_sha256": "ded464ef782f41862f391bc5b21c54d58f6aee670fc9f10a2d909ae5b0ba09a7",
+      "rebuilt_sha256": "6929b3366a3793e072e86967ef13dc4158f543e509d3eb18da59bb0f6b7e6f15",
+      "bytes": 35840
+    },
+    "imageformats/qico.dll": {
+      "sdk_sha256": "0c2abdf95d778bfed9863b8be817dc6cffe2dacdd1a85b2117b4b4ccb1a08e66",
+      "rebuilt_sha256": "4152b59b75ce961cf818d101b8b3e5d62bbaaabafacb3a4c5c473b0ea76c89ef",
+      "bytes": 34304
+    },
+    "imageformats/qjpeg.dll": {
+      "sdk_sha256": "cd965015cce4638361d7bc01193d92a041a227d46d0759ec25d2a1a8608a6b40",
+      "rebuilt_sha256": "edbfd61bec98104d2437e4b9b9799ccb9be665c064cb321a96af407655af5dea",
+      "bytes": 571392
+    },
+    "networkinformation/qnetworklistmanager.dll": {
+      "sdk_sha256": "4bc26d5b613c507634fd10f07fe031fcbd4f02157d23b9eb1407de4dd6da8278",
+      "rebuilt_sha256": "f067e350b071b4489586327dc6c9c0495d3e83c91add6266f74532c49561850d",
+      "bytes": 67072
+    },
+    "platforms/qwindows.dll": {
+      "sdk_sha256": "cafd5bfdef3d89d176ee26725c8d4759fd6cb007645b645a4cbf6386364a3f36",
+      "rebuilt_sha256": "395c1482ea9bd51cf22e81a435b8d3195cae85bb5ca2a707f909fe95e3d1b961",
+      "bytes": 975872
+    },
+    "styles/qmodernwindowsstyle.dll": {
+      "sdk_sha256": "c279e7a97b21fcd7acdfde88cacb8baa119f563282e09c241acb3edee2bc9bbf",
+      "rebuilt_sha256": "5c365a1e7058ec6238b786678113eecc4817c1de92e648d4206aef114b68482a",
+      "bytes": 216576
+    },
+    "tls/qcertonlybackend.dll": {
+      "sdk_sha256": "99d00b37bb2835c539366e4018a58e0ddad21e1c648a3f44f56335a0c1d34765",
+      "rebuilt_sha256": "8923ab3ec75b846f6e6400f7c6adcd28ce3d3cab666b3c8f8f1235a228d57761",
+      "bytes": 89088
+    },
+    "tls/qschannelbackend.dll": {
+      "sdk_sha256": "b7035c3689b93f55b48112c3e85cf4b8550fefde3f7a044df2784c29330e6940",
+      "rebuilt_sha256": "0d5760a4a2a274939c019bd91ca727fb129f9ad9a80a03dfb3306eabac527260",
+      "bytes": 246784
+    }
+  },
+  "entry_sha256": "e913c29ee356cb0547f5fdc6ee896fac0a010a1cd98d540a954414d24eb243ae",
+  "original_preserved": true,
+  "modified_copy_rejected_by_verifier": true,
+  "natural": {
+    "exit_code": 37,
+    "job_after": {
+      "active": 0,
+      "total": 7,
+      "terminated": 0
+    },
+    "first_exit": 37,
+    "second_exit": 23,
+    "qt_loaded_at_start": [
+      "Qt6Core.dll",
+      "Qt6Gui.dll",
+      "Qt6Widgets.dll",
+      "platforms/qwindows.dll",
+      "styles/qmodernwindowsstyle.dll"
+    ],
+    "qt_unobserved_at_start": [
+      "Qt6Network.dll",
+      "generic/qtuiotouchplugin.dll",
+      "imageformats/qgif.dll",
+      "imageformats/qico.dll",
+      "imageformats/qjpeg.dll",
+      "networkinformation/qnetworklistmanager.dll",
+      "tls/qcertonlybackend.dll",
+      "tls/qschannelbackend.dll"
+    ],
+    "dpi": 96,
+    "monitors": [
+      [
+        0,
+        0,
+        1024,
+        768
+      ]
+    ],
+    "hidden_first": [
+      80,
+      24
+    ],
+    "hidden_second": [
+      72,
+      21
+    ],
+    "client_samples": [
+      {
+        "phase": "first",
+        "tab": 1,
+        "cell_px": [
+          9,
+          22
+        ],
+        "child_grid_and_cpr": [
+          80,
+          24
+        ],
+        "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "before_click": {
+          "active_window": true,
+          "native_focus_owned": true
+        },
+        "after_key": {
+          "active_window": true,
+          "native_focus_owned": true
+        }
+      },
+      {
+        "phase": "second",
+        "tab": 2,
+        "cell_px": [
+          9,
+          22
+        ],
+        "child_grid_and_cpr": [
+          80,
+          24
+        ],
+        "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d32",
+        "before_click": {
+          "active_window": true,
+          "native_focus_owned": true
+        },
+        "after_key": {
+          "active_window": true,
+          "native_focus_owned": true
+        }
+      },
+      {
+        "phase": "smaller",
+        "tab": 2,
+        "cell_px": [
+          9,
+          22
+        ],
+        "child_grid_and_cpr": [
+          72,
+          21
+        ],
+        "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d32",
+        "before_click": {
+          "active_window": true,
+          "native_focus_owned": true
+        },
+        "after_key": {
+          "active_window": true,
+          "native_focus_owned": true
+        }
+      },
+      {
+        "phase": "first-reactivated",
+        "tab": 1,
+        "cell_px": [
+          9,
+          22
+        ],
+        "child_grid_and_cpr": [
+          72,
+          21
+        ],
+        "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "before_click": {
+          "active_window": true,
+          "native_focus_owned": true
+        },
+        "after_key": {
+          "active_window": true,
+          "native_focus_owned": true
+        }
+      },
+      {
+        "phase": "restored",
+        "tab": 1,
+        "cell_px": [
+          9,
+          22
+        ],
+        "child_grid_and_cpr": [
+          80,
+          24
+        ],
+        "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "before_click": {
+          "active_window": true,
+          "native_focus_owned": true
+        },
+        "after_key": {
+          "active_window": true,
+          "native_focus_owned": true
+        }
+      },
+      {
+        "phase": "second-reactivated",
+        "tab": 2,
+        "cell_px": [
+          9,
+          22
+        ],
+        "child_grid_and_cpr": [
+          80,
+          24
+        ],
+        "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d32",
+        "before_click": {
+          "active_window": true,
+          "native_focus_owned": true
+        },
+        "after_key": {
+          "active_window": true,
+          "native_focus_owned": true
+        }
+      }
+    ]
+  },
+  "cancel": {
+    "exit_code": 0,
+    "job_after": {
+      "active": 0,
+      "total": 5,
+      "terminated": 0
+    },
+    "first_exit": 91,
+    "second_exit": 91,
+    "qt_loaded_at_start": [
+      "Qt6Core.dll",
+      "Qt6Gui.dll",
+      "Qt6Widgets.dll",
+      "platforms/qwindows.dll",
+      "styles/qmodernwindowsstyle.dll"
+    ],
+    "qt_unobserved_at_start": [
+      "Qt6Network.dll",
+      "generic/qtuiotouchplugin.dll",
+      "imageformats/qgif.dll",
+      "imageformats/qico.dll",
+      "imageformats/qjpeg.dll",
+      "networkinformation/qnetworklistmanager.dll",
+      "tls/qcertonlybackend.dll",
+      "tls/qschannelbackend.dll"
+    ]
+  },
+  "scope": "Only observed loaded modules and exercised workflows. No distribution approval."
+}

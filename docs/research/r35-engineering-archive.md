@@ -1,0 +1,49 @@
+# Windows x64 工程 ZIP 的身份与验证
+
+入口为根目录的 `termforge_qt_shell.exe`。完整解压到新目录后按[随包说明](../../packaging/qt-product/README.zh-CN.md)试用。该程序提供本地 cmd 标签。配置源、字体、第三方文件和已知限制分别由 `product-manifest.json`、`THIRD-PARTY-NOTICES.txt`、`QT-THIRD-PARTY-NOTICES.txt` 和 `FEATURES.md` 随包标识。未签名，未对外发布。旧 Alpha 的 `termforge_shell.exe`、Win32 布局文件、系统 ConPTY 和 Alacritty 参考程序均不属于这个产品包。
+
+## 从源码到同一份可执行文件
+
+1. 按 [固定工具链与依赖准备](../../src/qt/README.md#构建与运行)在干净源码上构建。产品为 Windows x64 Release、Visual Studio 2026 的 v143 工具集、Qt Widgets 6.10.3 和独立构建的[固定微软 ConPTY](../../third_party/conpty/source-revision.json)。[工作流](../../.github/workflows/qt-cpp.yml)另行构建两个测试观察器。清单记录源码提交、树、文件角色、字节数及 SHA-256。拒绝开发覆盖用于候选转移。
+2. 手动工作流的 `windows_verification` 保留项目及固定后端子集一天。Qt 和 CRT 由接收方从各自固定归档取回。`--archives` 使用 CMake 读取归档，仅提取合同指定的 Qt DLL 和插件，CRT 只解包。还原时校验独立取得的提交、清单和每个文件。缓存已备齐时可加 `--offline`。[命令与来源](../../third_party/qt/README.md#将同一次构建转到-windows-11-验证)
+3. [打包逻辑](../../tools/qt_candidate_transfer.py)按相对路径排序，以提交的 UTC 时间写入固定属性的存储型 ZIP。这样，解压再还原时的文件时间戳和不同 zlib 版本都不参与结果。打包前和解压后分别校验整棵树。对照原构建时指定 `--expected-archive-sha256`，哈希不符会在任何应用启动前中止。不同编译产生的二进制不要求相同。
+4. [解压检查](../../tools/smoke_qt_archive.py)从有空格的新目录启动正式入口，给它独立的工作目录和测试环境，`PATH` 限制到 System32 和按需使用的临时观察器目录。核对进程确实从本包加载 `conpty.dll`、Qt Core/Gui/Widgets、`platforms/qwindows.dll`、`vcruntime140.dll`、`vcruntime140_1.dll`、`msvcp140.dll`、`msvcp140_1.dll` 和 `msvcp140_2.dll`，并逐个核对两个 cmd 对应的固定 `OpenConsole.exe`。
+5. 自然退出时第二个 cmd 返回 23，第一个返回 37，产品返回 37。关闭窗口时两个子进程由各自 Job 以 91 回收，入口返回 0。缺失字体、缺失后端主机及改动 DLL 使用不同副本，独立 UI Automation 客户端核对看得见的错误提示及窗口归属。所有权、EOF 和退出码分别记录，清理后的零残留不抵消应用超时。
+
+## 客户区与交互
+
+[网格观察器](../../tools/qt_archive_grid.cpp)运行在默认入口新建的两个 cmd 内。用实际缓冲区、视口、右下角光标报告及印在客户区的色块推算单元格大小，按该位置输入并核对真实读取。测试涵盖缩小、还原、后台尺寸和重新激活。私有非输入桌面只对自有窗口投递消息，PrintWindow 只采样被测窗口。物理桌面的合成时间未测。
+
+一次性托管 Windows 运行器才允许 `SendInput` 及系统剪贴板。第二页主屏清空后，回到历史拖选 `A中é|Z`，核对剪贴板拥有者和序号，再粘贴到第一页。子进程须收到一对括号、精确正文及随后的句点。[原版 Vim 与 More](r28-application-matrix.md)还分别核对保存在临时目录里的文件、还原后的主屏、96 行分页内容和回到原 cmd 计算得到的 750。
+
+在[早期观察器](https://github.com/JavaZeroo/termforge/actions/runs/52066270359/job/160990472298)中，Vim 在 60×12 退出后，设置窗口尺寸就立即启动 More。第 12 行已经是分页提示，未观察到 24 行首屏。同样的[失败](https://github.com/JavaZeroo/termforge/actions/runs/52065587697/job/160988324359)单列保留。现在先等同一控制台的缓冲区和视口都达到 80×24，才进入分页。第二页产生历史，滚动条占用横向空间。在本机观测到原宽度可显示 78 列，直接减去 20 格只有 58 列。现在按共享控制台测得的实际列数调整，并等视口和缓冲区同时到达 60×24。尺寸探针不改变输入模式，不取走应用事件。
+
+## 同一份 ZIP 的三次核对
+
+[逐包来源、三个环境中的共同检查和各自的实测值](data/r35-same-archive.json)按提交分组。每组在构建机生成 ZIP，随后在另一个全新的托管运行器和本机 Windows 11 上各还原一次。三处都要求 ZIP、清单、63 个文件及网格观察器身份相同。不同提交各有独立的 ZIP。
+
+| 源码 | 托管 Windows Server 2025 | 三处一致的 ZIP SHA-256 |
+|---|---|---|
+| `b39e215` | [构建](https://github.com/JavaZeroo/termforge/actions/runs/52067831919/job/160995487626) · [还原](https://github.com/JavaZeroo/termforge/actions/runs/52067831919/job/160999867257) | `015916812ccdcee5836c0fd9ac558d09a3980cc4df0b0762a3bfda6fe9f7cc9f` |
+| `59174fe` | [构建](https://github.com/JavaZeroo/termforge/actions/runs/52070344681/job/161003496433) · [还原与微软拼音](https://github.com/JavaZeroo/termforge/actions/runs/52070344681/job/161006879997) | `c8fbe0aefed454f0a7aaf9dce7cccdccaeec36a861e373d6146bada397572843` |
+
+两组的每次运行均检出两个本包 ConPTY 主机和十个来自本包的 DLL。自然退出、关闭窗口的外层 Job 各 5 个进程，三项启动异常各 1 个，显示和应用交叉各 11 个。每次结束时活动进程和强制终止均为零。缺字体时入口退出 1。缺后端或 DLL 变化时，窗口内显示启动失败，关闭后入口退出 0，判断依赖独立读取的提示文字。
+
+Windows 11 26100.9711 为单屏 2560×1440，托管运行器为单屏 1024×768，均为 96 DPI。共用的六个网格检查点使用受控窗口消息。两页从 80×24 缩到 72×21 然后回到 80×24。各点分别核对激活窗口和原生焦点、9×22 像素网格、第 7 列第 4 行的 SGR 事件及页号。第二、三处有墨迹的格子在本机为 32 和 14 像素，托管环境为 29 和 12 像素。此处记录渲染差异，未要求像素完全相等。后台页在重新激活前分别报告 80×24 和 72×21。
+
+两台托管机另用系统键鼠及剪贴板验证历史、粘贴、Vim 和 More。Vim 编辑中实际缩到 60×12，保存文件为 `TF_CANDIDATE_TUI`、粘贴正文及 LF。本机在私有桌面按窗口消息路径得到 17 字节文件，无系统粘贴。More 三个网格为 80×24、78×24 和 60×24，检查四页共 96 行，回到 cmd 得到 750。第二组还原后另在同一包上运行了[默认入口的微软拼音检查](r30-hosted-pinyin.md#工程包默认入口)。
+
+## Qt 对应源码与替换
+
+[固定源码与校验](../../third_party/qt/README.md#对应源码与动态库替换验证)包含 50,509,856 字节的 qtbase 6.10.3 归档。归档的 `.tag`、版本、提交和 SHA-256 以及 13 个部署组件在 SDK SPDX 里的所属包已核对。SDK 文件的实际字节身份由固定二进制归档、解包文件及产品清单确定。SPDX 中的逐文件 SHA-1 差异保留。
+
+[源码 47a508a 的独立运行](https://github.com/JavaZeroo/termforge/actions/runs/52062545992/job/160978696087)使用 MSVC 14.44.35207、SDK 10.0.26100.0、Ninja 和 Release 动态库。在临时副本替换四个库、九个插件。13 个新 DLL 的 SHA-256 均与 SDK 不同，原程序、字体、CRT 和后端保持不变。原 staging 继续通过校验，修改后的副本会被原清单拒绝。
+
+启动时实见从临时副本加载 Core、Gui、Widgets、qwindows 和 qmodernwindowsstyle。两个标签在 96 DPI 依次验证 80×24、72×21、80×24 及后台重新激活。自然退出和关闭两次外层 Job 共计 7 和 5 个进程，结束时活动数与强制终止数均为零。未观测到加载的其他八个模块没有功能通过结论。[两组 DLL 哈希、配置、网格与回收](data/r35-qt-replacement.json) · [先前构建路径失败](https://github.com/JavaZeroo/termforge/actions/runs/52060566904/job/160972389707)
+
+## 保留项
+
+* 本机 Windows 11 的非输入桌面和 GitHub 托管 Windows Server 是不同环境。后者预装开发工具。尚无不含 SDK 和已安装 VC 运行库的干净 Windows 11 同包结果。
+* [历史 144 DPI 键帽](r30-native-glyphs.md)和[历史八会话输入法](r155-native-eight-tab-workflow.md)均保留原有产物身份。不同源码、受控缩放和不同机器的独立成功不能合并为同包单屏 96/144 DPI 交互验收。跨屏按 [R2 合同](../milestones/R2-local-terminal.md)留给 R4。
+* Qt 入口未实现其他 shell 配置、分屏、配置持久化、升级和损坏恢复。Windows 11 的默认入口、字体和候选窗实测只按实际覆盖的场景登记。
+* 这些技术检查不作公开分发授权或法律审查。第三方许可、重建及替换材料仍需完成分发前审查。尚无经确认的性能容差，也没有长期稳定性或与原版性能等价的结论。

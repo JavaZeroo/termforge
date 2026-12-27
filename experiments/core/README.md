@@ -34,7 +34,7 @@
 | CSI ?1000/1002/1003 h/l、?1006 h/l | 核心分别保存按下/松开、带按钮移动、全部移动与 SGR 编码模式；完整解析时一次应用鼠标模式列表，RIS 复位。Qt 正式支持的左键及坐标范围见[输入与接收端](../../docs/research/r28-mouse-reporting.md)。 |
 | `CSI ?1h/l`、`CSI ?25h/l` | 分别保存 DECCKM 应用方向键和 DECTCEM 光标可见状态，供调用方读取；Qt/Win32 的相关接线不代表完整应用键盘或鼠标模式已支持 |
 | `CSI 6 n` | 产生一基光标位置回复，由调用方排空回复队列；origin 开启时回复行相对区域顶部 |
-| `CSI c` / `CSI 0 c` | 仅 **strict** 回复 `ESC[?6c`（VT102）；**recovery 产品路径仍消费而不回复**。这不是对产品 DA1 或 WindTerm 设备属性一致性的验收 |
+| `CSI c` / `CSI 0 c` | 独立 **strict** 回放回复 `ESC[?6c`（VT102）。独立 **recovery** 不处理裸 DA1。正式 Qt 入口按[固定 ConPTY 的有序事件](../../docs/research/r28-da1-startup-handshake.md)区分启动与应用，应用的 DA1 与 DECID 使用 WindTerm 的 35 字节兼容回复。`recovery` 保留[非规范数值参数的正文](../../docs/research/r28-da1-startup-handshake.md#非规范参数的原文与光标)，包含开头的 ESC |
 | `CSI ?1004h/l`、`CSI ?9001h/l`；单参数 `CSI 1/2/3 t` | strict/recovery 接受并忽略，不保存模式或执行窗口动作；不提供焦点上报、Win32 输入编码或窗口控制。其余 `CSI t` 仍未支持，见 [private_mode_test.cpp](private_mode_test.cpp) |
 | `ESC c` | RIS 调用屏幕复位并恢复 parser 的模式初值；有限模型验证见 [edit_csi_test.cpp](edit_csi_test.cpp) 和 [decom_origin_test.cpp](decom_origin_test.cpp)，不代表完整终端复位行为已对齐 |
 
@@ -42,7 +42,7 @@
 
 解析器在 `feed` 调用之间保留 ESC/CSI 和 UTF-8 状态。SGR 参数最多 16 个，其他命令按语义限制为 1 或 2 个；数值最多 99,999、CSI 参数到终止字符最多 32 字节。尺寸限制为 1–200 行、1–500 列，历史容量 0–10,000；容量为零时只累计淘汰数。
 
-**明确未支持：** 完整字素簇和文字整形、通用 emoji 聚类、256 色/真彩色、SGR 58 等未列出的属性、其余 OSC/DCS 功能（含设置颜色）、旧格式鼠标上报与其余鼠标动作、实际焦点上报/Win32 输入模式、完整备用屏关联模式和逻辑行 reflow。DA1 仅 strict 有回复，不能列作产品能力。严格模式下，未支持输入、非法参数或 EOF 时截断的序列使运行失败；上表明确接受忽略的序列除外。严格模式不支持控制序列内部的 C0 中断/取消；错误后不得继续复用该解析器对象。Recovery 可消费未实现功能，但不会执行它们。以上核心切片不等于 Qt、固定 ConPTY 或真实 TUI 的完整工作流通过。
+**明确未支持：** 完整字素簇和文字整形、通用 emoji 聚类、256 色/真彩色、SGR 58 等未列出的属性、其余 OSC/DCS 功能（含设置颜色）、未列出的鼠标按钮、报告协议与手势、实际焦点上报/Win32 输入模式、完整备用屏关联模式和逻辑行 reflow。DA1 兼容字节不代表所列扩展均已实现。严格模式下，未支持输入、非法参数或 EOF 时截断的序列使运行失败；上表明确接受忽略的序列除外。严格模式不支持控制序列内部的 C0 中断/取消；错误后不得继续复用该解析器对象。Recovery 可消费未实现功能，但不会执行它们。以上核心切片不等于 Qt、固定 ConPTY 或真实 TUI 的完整工作流通过。
 
 ## 字符宽度与单元格契约
 
@@ -112,7 +112,7 @@ build/bin/Release/receive.exe 512 edge stream 580000 512 input.bin
 
 ## 有界增量查找
 
-`text_search.hpp` 在同一文本投影上执行 UTF-8 字面量匹配，软折行直接相连，硬行边界为 LF。大小写选项仅折叠 ASCII，不做 Unicode 规范化；匹配不重叠，命中组合字符的一部分时高亮整个单元格。这些是首版明确策略，不能外推为完整 WindTerm 或正则语义。
+`text_search.hpp` 在同一文本投影上执行 UTF-8 字面量匹配，软折行直接相连，硬行边界为 LF。核心默认区分大小写。忽略大小写时只折叠 ASCII，不做 Unicode 规范化。匹配不重叠。`SearchMatch` 记录完整单元格范围和首尾格内的跳过字节数，同一格中的多个结果仍可分别导航。高亮整个格，[复制仅取命中的原始字节](../../docs/research/r30-unicode-cell-width.md#历史中的表情重排与字节选区)。
 
 查询最多 4096 UTF-8 字节，模块结果硬上限 4096，窗口使用 1024。调用者以 `step` 分批推进，在屏幕改变后调用 `notify_change`；模块保留稳定前缀进度，分批检查内容版本、相邻行和淘汰，查询替换或关闭会使旧 generation 失效。结果快照必须经 `match(document, index)` 对当前内容重新验证。 `navigate_no_wrap` 只导航当前可验证命中，不补全未知范围、不报告全局循环；窗口在仍运行的扫描中仅对用户显式请求采用此策略，并明确提示局部结果。`work_used` 约束扫描/元数据工作单元，单行投影、结果过滤和窗口绘制仍有成本，不是整个 UI tick 的硬截止保证。
 

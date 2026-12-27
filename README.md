@@ -10,6 +10,10 @@ TermForge 处于 Windows 本地终端原型阶段。R1 基础文字交互已在�
 
 ## 开始使用
 
+**R2 工程候选**使用 `termforge_qt_shell.exe`。已有工程 ZIP 时完整解压后按[随包指南](packaging/qt-product/README.zh-CN.md)启动 cmd 标签。开发者可按 [Qt 构建步骤](src/qt/README.md#构建与运行)生成候选并[核对同一包的文件身份和运行结果](docs/research/r35-engineering-archive.md)。仍有单屏显示、干净系统和分发前检查，尚未发布 R2。
+
+### 已发布的 R1 体验包
+
 下载首个 [Windows x64 Alpha 预发布包](https://github.com/JavaZeroo/termforge/releases/tag/v0.1.0-alpha.1)：完整解压 `TermForge-v0.1.0-alpha.1-windows-x64.zip` 后双击 `termforge_shell.exe`，保留同目录的 `shell_clipboard_reader.exe` 和 `assets/fonts/`。运行不需要 Python、CMake 或 Visual C++ Redistributable；包内附版本、源码身份和文件哈希，发布页另附 `SHA256SUMS.txt`。
 
 这是基于 Win32 与系统 ConPTY 的未签名 R1 体验包，验证范围为 Windows 11 本机和 Windows Server 2025 CI。布局保存到 `%LOCALAPPDATA%\TermForge\workspace-v1.layout`。以下快捷键适用于该体验包。 [发布说明](docs/releases/v0.1.0-alpha.1.md)
