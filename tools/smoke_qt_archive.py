@@ -92,7 +92,7 @@ def entry_window(user, desktop, pid, title_text="TermForge — local shells"):
 
 
 def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer, hosted_pid=None,
-                  vim_fixture=None, pinyin=False, cycle_process=None, expected_dpi=None):
+                  vim_fixture=None, pinyin=False, cycle_process=None, expected_dpi=None, eight_tabs=False):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -192,7 +192,12 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
             return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 91, "first_exit": 91}
         if display:
             display.start(2)
-            display.exercise(hosted_pid=hosted_pid, vim_fixture=vim_fixture, pinyin=pinyin)
+            if eight_tabs:
+                from tools.qt_archive_peers import exercise
+                exercise(display, shells, hosts, tab_processes, open_process, expect_exit,
+                         lambda: job_images(job, kernel), hosted_pid, pinyin)
+            else:
+                display.exercise(hosted_pid=hosted_pid, vim_fixture=vim_fixture, pinyin=pinyin)
         enter("IF DEFINED TFPRIMARY EXIT 91")
         enter("EXIT 23")
         expect_exit(second, 23)
@@ -322,7 +327,10 @@ def verify_failure_text(kernel, desktop, home, system, window, pid, expected, ob
 
 
 def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None,
-           qt_candidates=None, hosted=False, vim_fixture=None, pinyin=False, session_cycles=False, expected_dpi=None):
+           qt_candidates=None, hosted=False, vim_fixture=None, pinyin=False, session_cycles=False, expected_dpi=None,
+           eight_tabs=False):
+    if eight_tabs and (not grid_observer or session_cycles or failure or close_window or qt_candidates or vim_fixture):
+        raise ValueError("eight tabs require the intact product and a grid observer without other applications")
     if session_cycles and (not grid_observer or hosted or failure or close_window or qt_candidates or vim_fixture):
         raise ValueError("session cycles require the intact product on a private desktop and a grid observer")
     if pinyin and not hosted:
@@ -442,7 +450,7 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
                 job.check(win32(user, "SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4))
             return exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window,
                                  home=home, grid_observer=grid_observer, hosted_pid=info.pid if hosted else None,
-                                 vim_fixture=vim_fixture, pinyin=pinyin,
+                                 vim_fixture=vim_fixture, pinyin=pinyin, eight_tabs=eight_tabs,
                                  cycle_process=info.process if session_cycles else None, expected_dpi=expected_dpi)
         if grid_observer:
             from concurrent.futures import ThreadPoolExecutor
@@ -457,6 +465,8 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
         end = job.drain()
         if session_cycles and end["total"] != tabs["samples"][-1]["job"]["total"]:
             raise RuntimeError(f"unexpected new process during final cmd exit: {end}")
+        if eight_tabs and end["total"] != 25:
+            raise RuntimeError(f"expected the product, eight cmd processes, eight hosts and eight observers: {end}")
         expected_code = 0 if close_window else 37
         if code.value != expected_code or end["active"] or (not close_window and end["terminated"]):
             raise RuntimeError(f"unexpected product exit {code.value} or job state {end}")

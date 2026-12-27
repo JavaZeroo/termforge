@@ -200,9 +200,13 @@ def run(archive, grid, environment, expected_archive, expected_grid, expected_dp
         shutil.unpack_archive(archive, product)
         verified = verify_staging(product)
         hosted = launch(product, home, grid_observer=grid, hosted=True, pinyin=True, expected_dpi=expected_dpi)
+        peers = Path(tmp) / "eight sessions"
+        peers.mkdir()
+        eight = launch(product, peers, grid_observer=grid, hosted=True, pinyin=True,
+                       expected_dpi=expected_dpi, eight_tabs=True)
         return {"schema": "termforge-qt-archive-pinyin-v1", "archive_sha256": expected_archive,
                 "manifest_sha256": verified["manifest_sha256"], "ime_binary": profile["ime_binary"],
-                "hosted_interaction": hosted}
+                "hosted_interaction": hosted, "eight_tab_interaction": eight}
 
 
 def main():

@@ -255,7 +255,7 @@ int main(int argc, char** argv) {
     try {
         enter_home();
         const std::string_view mode(argv[1]);
-        if (mode == "1" || mode == "2") observe(argv[1]);
+        if (mode.size() == 1 && mode.front() >= '1' && mode.front() <= '8') observe(argv[1]);
         else if (mode == "pager80") observe_pager_grid(80);
         else if (mode == "pager60") observe_pager_grid(60);
         else return 2;

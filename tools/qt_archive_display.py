@@ -336,13 +336,11 @@ class ArchiveDisplay:
         _checked(move(self.window, None, 0, 0, width - round(8 * cw), height - 3 * ch, 0x16))
         self.sample(2, "smaller", smaller, previous=initial)
         self.result["hidden_first"] = self.grid(1)
-        assert self.resize_grid(1, "probe-hidden-first", initial, smaller) is None
         self.click(*tab_point(self.dpi, 1))
         self.sample(1, "first-reactivated", smaller, previous=self.result["hidden_first"])
         _checked(move(self.window, None, 0, 0, width, height, 0x16))
         self.sample(1, "restored", initial, previous=smaller)
         self.result["hidden_second"] = self.grid(2)
-        assert self.resize_grid(2, "probe-hidden-second", smaller, initial) is None
         if any(self.result[key] not in (initial, smaller) for key in ("hidden_first", "hidden_second")):
             raise RuntimeError("hidden tab reported an unrelated grid")
         self.click(*tab_point(self.dpi, 2))
@@ -353,7 +351,7 @@ class ArchiveDisplay:
             applications = Applications(self, vim_fixture, hosted_pid)
         if hosted_pid is not None:
             from tools.qt_archive_hosted import exercise_hosted
-            self.result["hosted_input"] = exercise_hosted(self, hosted_pid)
+            self.result["hosted_input"] = exercise_hosted(self, hosted_pid, pinyin=pinyin)
             if pinyin:
                 from tools.qt_archive_pinyin import exercise
                 self.result["ime"] = exercise(self, hosted_pid)

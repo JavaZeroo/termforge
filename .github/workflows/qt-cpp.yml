@@ -35,7 +35,7 @@ jobs:
           python -m tools.qt_candidate_transfer restore
           --source local/verification/local/windows-verification --archives local/qt-downloads
           --commit f9a02c92bbd0d9e86ffba2854215d124b6115568 --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
-      - name: Build the native precondition observer and stage the matching Vim
+      - name: Build the eight-receiver observer and stage the matching Vim
         run: |
           cmake -S . -B local/display-tools -A x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -55,7 +55,7 @@ jobs:
         if: always()
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
-      - name: Require both old hidden sizes and exact post-activation checks
+      - name: Measure the two-session control and process cleanup
         timeout-minutes: 4
         run: |
           $bin = "local/verification/build/qt-cpp/bin/Release"
@@ -71,7 +71,7 @@ jobs:
           -NoProfile -NonInteractive -ExecutionPolicy Bypass
           -File ./research/ime/prepare_hosted.ps1
           -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
-      - name: Check Pinyin on the foreground desktop using the same verified archive
+      - name: Check Pinyin with two and eight concurrent receivers from one archive
         timeout-minutes: 3
         env:
           EXPECTED_ARCHIVE: 9c71e6c6936597f16d0cb61971b03c839e7ee33171937d8fe2edac524f6465d4
