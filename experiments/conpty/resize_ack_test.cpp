@@ -25,15 +25,16 @@ void read(ResizeAcknowledgement& state, const WindowSize* sizes, std::size_t cou
 ResizeAcknowledgement snapshot(const WindowSize* sizes, std::size_t count) {
     ResizeAcknowledgement state;
     state.arm(target);
+    state.setting_mode(true);
     read(state, sizes, 1, 1, true);
-    read(state, sizes, count, 32, true);
+    read(state, sizes, count, 2048, true);
     return state;
 }
 
 ResizeAcknowledgement drain(const WindowSize* sizes, std::size_t count) {
     auto state = snapshot(sizes, count);
     state.queried(target);
-    read(state, sizes, count, 64, false);
+    read(state, sizes, count, 2176, false);
     for (std::size_t i = 0; i < count; ++i) state.queried(target);
     return state;
 }
@@ -54,6 +55,8 @@ void verify() {
         no_ack(state);
     };
     expect_abandoned([](auto& state) { state.reset(); });
+    expect_abandoned([](auto& state) { state.setting_mode(true); });
+    expect_abandoned([](auto& state) { state.setting_mode(false); });
     expect_abandoned([](auto& state) { state.arm({90, 50}); });
     expect_abandoned([](auto& state) { state.queried(target); });
     expect_abandoned([](auto& state) { state.queried({90, 50}); });
@@ -64,13 +67,24 @@ void verify() {
     expect_abandoned([](auto& state) { require(!state.take(&client, 2, false, true, true), "bulk"); });
     auto seen = snapshot(both, 2);
     auto missing_query = seen;
-    read(missing_query, both, 2, 64, false);
+    read(missing_query, both, 2, 2176, false);
     missing_query.queried(target);
     missing_query.queried(target);
     no_ack(missing_query);
     seen.queried(target);
     no_ack(seen);
-    for (const auto& wrong : {32u, 31u, 2u}) {
+    for (const auto& wrong : {32u, 2047u, 2049u}) {
+        ResizeAcknowledgement state;
+        state.arm(target);
+        read(state, both, 1, 1, true);
+        read(state, both, 2, wrong, true);
+        state.queried(target);
+        read(state, both, 2, 2176, false);
+        state.queried(target);
+        state.queried(target);
+        no_ack(state);
+    }
+    for (const auto& wrong : {32u, 2048u, 2175u, 2177u}) {
         auto state = seen;
         read(state, both, 2, wrong, false);
         state.queried(target);
@@ -78,11 +92,11 @@ void verify() {
         no_ack(state);
     }
     auto changed = seen;
-    read(changed, other, 2, 64, false);
+    read(changed, other, 2, 2176, false);
     changed.queried(target);
     changed.queried(target);
     no_ack(changed);
-    read(seen, both, 2, 64, false);
+    read(seen, both, 2, 2176, false);
     seen.queried(target);
     no_ack(seen);
 }

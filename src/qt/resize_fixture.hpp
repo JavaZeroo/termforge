@@ -149,7 +149,8 @@ inline void verify_win32_resize(HANDLE output, SizeReply& reply, const CONSOLE_S
 // No input is synthesized in the child, including the keys after the drain.
 enum class ResizeRead : char {
     normal = 'V', delayed_cursor = 'S', empty_queue = 'R', early_key = 'K',
-    no_query = 'N', same_limit = 'L', subsequent_peek = 'P', mode_change = 'M'
+    no_query = 'N', same_limit = 'L', subsequent_peek = 'P', mode_change = 'M',
+    larger_limit = 'G', private_change = 'D'
 };
 
 template<class Reply>
@@ -165,7 +166,13 @@ void competing_resize(ResizeRead scenario, HANDLE input, HANDLE output, uint64_t
     };
     ready();
     DWORD n = 0;
-    std::array<INPUT_RECORD, 32> snapshot{};
+    if (scenario == ResizeRead::early_key || scenario == ResizeRead::private_change) {
+        DWORD mode = 0;
+        if (!GetConsoleMode(input, &mode) ||
+            !SetConsoleMode(input, scenario == ResizeRead::early_key ? mode : mode ^ ENABLE_QUICK_EDIT_MODE))
+            tf_conpty::fail("SetConsoleMode(before resize peek)");
+    }
+    std::array<INPUT_RECORD, 2048> snapshot{};
     if (!PeekConsoleInputW(input, snapshot.data(), 1, &n) || n != 1 || size(snapshot[0]).Y != 24 ||
         !PeekConsoleInputW(input, snapshot.data(), static_cast<DWORD>(snapshot.size()), &n) || n != 2)
         throw std::runtime_error("competing read expected two pending size notifications");
@@ -179,8 +186,9 @@ void competing_resize(ResizeRead scenario, HANDLE input, HANDLE output, uint64_t
         if (!DuplicateHandle(GetCurrentProcess(), input, GetCurrentProcess(), duplicate.put(),
                              0, FALSE, DUPLICATE_SAME_ACCESS))
             tf_conpty::fail("DuplicateHandle(competing read)");
-        std::array<INPUT_RECORD, 64> batch{};
-        const DWORD limit = static_cast<DWORD>(scenario == ResizeRead::same_limit ? snapshot.size() : batch.size());
+        std::array<INPUT_RECORD, 2177> batch{};
+        const DWORD limit = scenario == ResizeRead::same_limit ? 2048u :
+                            scenario == ResizeRead::larger_limit ? 2177u : 2176u;
         DWORD drained = 0;
         if (!ReadConsoleInputW(duplicate.get(), batch.data(), limit, &drained) || drained != 2 ||
             WaitForSingleObject(duplicate.get(), 0) != WAIT_TIMEOUT)
@@ -300,7 +308,7 @@ inline int size_child(const std::wstring& pipe_name) {
             command += character;
             continue;
         }
-        constexpr std::string_view races = "RKNLPM";
+        constexpr std::string_view races = "RKNLPMGD";
         const bool competing = !command.empty() && races.find(command[0]) != races.npos;
         if (command.size() < 3 || (!competing && std::string_view("QXFEBWAVS").find(command[0]) == std::string_view::npos) ||
             command[1] != ' ')
@@ -310,7 +318,9 @@ inline int size_child(const std::wstring& pipe_name) {
         const bool delayed_host = command[0] == 'S';
         if (command[0] == 'A' || command[0] == 'V' || delayed_host || competing) {
             const bool alternate = command[0] != 'A';
-            if (!SetConsoleMode(input.get(), ENABLE_WINDOW_INPUT | (alternate ? ENABLE_VIRTUAL_TERMINAL_INPUT : 0)))
+            const DWORD private_flags = competing ? ENABLE_EXTENDED_FLAGS | ENABLE_QUICK_EDIT_MODE | ENABLE_INSERT_MODE : 0;
+            if (!SetConsoleMode(input.get(), private_flags | ENABLE_WINDOW_INPUT |
+                                (alternate ? ENABLE_VIRTUAL_TERMINAL_INPUT : 0)))
                 tf_conpty::fail("SetConsoleMode(Win32 window input)");
             if (alternate) {
                 if (!SetConsoleMode(output.get(), ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT |

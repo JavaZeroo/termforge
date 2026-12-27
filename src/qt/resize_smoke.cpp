@@ -552,13 +552,14 @@ static void win32_resize_compat(const std::wstring& executable, const std::wstri
             model.active_processes_after() == 0, "Win32 resize child cleanup failed");
     for (auto scenario : {ResizeRead::normal, ResizeRead::delayed_cursor, ResizeRead::empty_queue,
                           ResizeRead::early_key, ResizeRead::no_query, ResizeRead::same_limit,
-                          ResizeRead::subsequent_peek, ResizeRead::mode_change}) {
+                          ResizeRead::subsequent_peek, ResizeRead::mode_change,
+                          ResizeRead::larger_limit, ResizeRead::private_change}) {
         std::cerr << "alternate resize reader " << static_cast<char>(scenario) << '\n';
         win32_alternate_resize(executable, directory, scenario);
     }
     std::cout << "{\"schema\":\"termforge-qt-win32-resize-v1\",\"grids\":3,\"api_checks_per_grid\":5,\"window_size_events\":2,"
                  "\"alternate_resize_events\":[[60,24],[60,12]],\"alternate_keys\":\"TUI\",\"primary_restored\":true,"
-                 "\"competing_drains\":6,\"acknowledgements\":2,\"negative_controls\":4,"
+                 "\"competing_drains\":8,\"acknowledgements\":2,\"negative_controls\":6,"
                  "\"child_exit\":37,\"cleanup_verified\":true,\"presented_done\":null}\n";
 }
 

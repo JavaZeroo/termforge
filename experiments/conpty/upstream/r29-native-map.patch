@@ -663,8 +663,14 @@ diff --git a/src/host/getset.cpp b/src/host/getset.cpp
 +        {
 +            input->MappedResizeRead.queried({ data.dwSize.X, data.dwSize.Y });
 +        }
-@@ -389,0 +394 @@
-+        context.MappedResizeRead.reset();
+@@ -341,0 +346,7 @@
++        if (context.MappedResizeRead.active())
++        {
++            ULONG currentMode = 0;
++            GetConsoleInputModeImpl(context, currentMode);
++            context.MappedResizeRead.setting_mode(currentMode == mode);
++        }
++
 diff --git a/src/host/inputBuffer.cpp b/src/host/inputBuffer.cpp
 --- a/src/host/inputBuffer.cpp
 +++ b/src/host/inputBuffer.cpp

@@ -23,11 +23,18 @@ class ResizeAcknowledgement {
     Phase phase_ = Phase::off;
     WindowSize final_{}, head_{};
     const void* reader_ = nullptr;
-    std::size_t peek_limit_ = 0, records_ = 0, queries_ = 0;
+    std::size_t records_ = 0, queries_ = 0;
 
 public:
     void reset() noexcept { *this = {}; }
     bool active() const noexcept { return phase_ != Phase::off; }
+
+    // The selector restores the current console mode just before looking at
+    // the queue. A change (including the private flags), or any mode request
+    // after the first peek, invalidates the observation.
+    void setting_mode(bool same) noexcept {
+        if (!same || phase_ != Phase::armed) reset();
+    }
 
     void arm(WindowSize target) noexcept {
         reset();
@@ -81,13 +88,14 @@ public:
                 return;
             }
             if (reader == reader_ && sizes[0] == head_ && sizes[count - 1] == final_) {
-                if (phase_ == Phase::head && peek && limit > 1) {
+                // Use the two capacities observed in the pinned MSYS runtime.
+                // A generic reader with a larger second buffer is insufficient.
+                if (phase_ == Phase::head && peek && limit == 2048) {
                     records_ = count;
-                    peek_limit_ = limit;
                     phase_ = Phase::snapshot;
                     return;
                 }
-                if (phase_ == Phase::queried && !peek && wait && limit > peek_limit_ && count == records_) {
+                if (phase_ == Phase::queried && !peek && wait && limit == 2176 && count == records_) {
                     phase_ = Phase::drained;
                     return;
                 }
