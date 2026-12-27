@@ -824,6 +824,24 @@ public:
                 reused[anchor] = true;
                 target.id = lines[anchor].id;
                 target.version = lines[anchor].version;
+                // The host map reports soft wraps only. A whole LF-terminated
+                // row copied in place still has its original hard boundary,
+                // even if the host omits all unwritten padding on the right.
+                // Never infer this from the reused line id alone: a split or
+                // a merge can reuse the same id with different contents.
+                const auto& source = lines[anchor];
+                if (source.ending == LineEnding::hard_break && wraps[r] == '0') {
+                    size_t end = source.size();
+                    while (end > source.content_columns && !source[end - 1].written &&
+                           source[end - 1].width == 1 && source[end - 1].text == " ") --end;
+                    bool whole = end <= static_cast<size_t>((std::min)(old_width, columns));
+                    for (int c = 0; whole && c < columns; ++c) {
+                        const int index = origins[r * columns + c];
+                        if (index == -1 && static_cast<size_t>(c) >= end) continue;
+                        whole = c < old_width && index == anchor * old_width + c;
+                    }
+                    if (whole) target.ending = LineEnding::hard_break;
+                }
                 stamp_line(target);
             }
             for (int c = 0; c < columns; ++c) {

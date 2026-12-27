@@ -13,6 +13,7 @@
 #include <QTemporaryDir>
 #include <QLineEdit>
 #include <QMenu>
+#include <QScopeGuard>
 #include <QTabBar>
 #include <QTest>
 #include <QTimer>
@@ -343,7 +344,7 @@ static void hosted_context_menu(TerminalWidget& terminal) {
 }
 
 static QJsonObject shell_chords(const QString& receiver, const QString& directory, const QJsonObject& record,
-                                const QJsonObject& sequence, bool physical) {
+                                const QJsonObject& sequence, bool physical, bool delayed_scrollbar = false) {
     const auto id = sequence.value("id").toString();
     const auto keys = sequence.value("keys").toArray();
     const auto events = record.value("events").toObject();
@@ -351,7 +352,15 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     const auto positions = sequence.value("anchor_offsets_before_and_after").toArray();
     require((id == "prefix" && keys.size() == 17) || (id == "empty" && keys.size() == 5) ||
             (find && keys.size() == 7 && positions.size() == 6), "incomplete shell chord sequence");
-    const QString path = directory + QLatin1Char('/') + id + QStringLiteral(".bin");
+    require(!delayed_scrollbar || (find && !physical), "invalid delayed scrollbar case");
+    // Force the same resize that is normally triggered by the first line
+    // of history, but hold it until the first match is selected.
+    if (delayed_scrollbar) TerminalWidget::setHistoryScrollbarEnabledForTest(false);
+    const auto restore = qScopeGuard([&] {
+        if (delayed_scrollbar) TerminalWidget::setHistoryScrollbarEnabledForTest(true);
+    });
+    const auto name = delayed_scrollbar ? QStringLiteral("find-resize") : id;
+    const QString path = directory + QLatin1Char('/') + name + QStringLiteral(".bin");
     size_t trace_start;
     { std::lock_guard lock(cursor_trace_mutex); trace_start = cursor_writes.size(); }
     SessionModel model;
@@ -364,6 +373,21 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     for (int i = 0; i < keys.size(); ++i) {
         const auto key = keys.at(i).toString();
         if (physical && id == "empty" && i == 3) hosted_context_menu(terminal);
+        if (delayed_scrollbar && i == 1) {
+            const auto& screen = model.screen();
+            const auto initial = screen.width();
+            const auto original = terminal.selection_range_for_test();
+            require(original && screen.retained_size() == 82 && model.uses_host_resize_maps(),
+                    "expected a complete selected history page before host resize");
+            TerminalWidget::setHistoryScrollbarEnabledForTest(true);
+            terminal.refresh_session();
+            await([&] { return screen.width() < initial && !model.resize_state().pending; },
+                  "delayed history scrollbar did not shrink the grid");
+            const auto current = terminal.selection_range_for_test();
+            require(current && original->begin.line_id == current->begin.line_id &&
+                    original->begin.column == current->begin.column && terminal.copy_selection().text == "needle",
+                    "the scrollbar resize lost the selected hit before the next key");
+        }
         if (find && !physical && i == 5) {
             // Start a further scan immediately before the first ordinary key.
             // A queued timer must not later reveal a stale hit over live input.
@@ -406,8 +430,15 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
                 throw std::runtime_error("Find did not retain a copyable hit");
             }
             const auto row = termforge::TextDocument(model.screen()).index_of(range->begin.line_id);
-            require(row && *row * 34 + range->begin.column == static_cast<size_t>(positions.at(i).toInt(-1)),
-                    "closed Find position differs from the Shell reference");
+            const auto expected = static_cast<size_t>(positions.at(i).toInt(-1));
+            if (!row || *row * 34 + range->begin.column != expected) {
+                std::cerr << "Find phase=" << i << " row=" << (row ? static_cast<int>(*row) : -1)
+                          << " column=" << range->begin.column << " expected_offset=" << expected
+                          << " grid=" << model.screen().width() << "x" << model.screen().height()
+                          << " rows=" << model.screen().retained_size()
+                          << " transport=" << model.transport_consumed() << '\n';
+                throw std::runtime_error("closed Find position differs from the Shell reference");
+            }
         }
         require(terminal.hasFocus() && !terminal.find_visible_for_test(), "shortcut redirected subsequent input");
     }
@@ -438,7 +469,7 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     std::lock_guard lock(cursor_trace_mutex);
     require(QByteArray::fromStdString(cursor_writes.substr(trace_start)) == expected + '\x04' && child == expected,
             "Shell prefix or Find leaked to the child or swallowed the following key");
-    return {{"case", id}, {"physical_windows_keys", physical}, {"received_hex", QString::fromLatin1(child.toHex())},
+    return {{"case", name}, {"physical_windows_keys", physical}, {"received_hex", QString::fromLatin1(child.toHex())},
             {"native_shift_f10_and_qt_escape", physical && id == "empty"},
             {"exit_code", 0}, {"job_active", 0}};
 }
@@ -613,8 +644,11 @@ int main(int argc, char** argv) {
                 const auto sequences = record.value("sequences").toArray();
                 require(sequences.size() == 3 && record.value("keyboard_layout").toString() == "00000409",
                         "incomplete Shell reference");
-                for (const auto& sequence : sequences)
+                for (const auto& sequence : sequences) {
                     runs.append(shell_chords(receiver, workspace.path(), record, sequence.toObject(), physical_keys));
+                    if (!physical_keys && sequence.toObject().value("id") == "find")
+                        runs.append(shell_chords(receiver, workspace.path(), record, sequence.toObject(), false, true));
+                }
             } else if (schema == "termforge-r30-function-keys-v1") {
                 const auto groups = record.value("groups").toArray();
                 require(groups.size() == 4 && record.value("keyboard_layout").toString() == "00000409",

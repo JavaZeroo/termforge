@@ -198,8 +198,9 @@ public:
           if (paste_) paste_->cancel(); ready_.notify_all(); }
         if (writer_.joinable()) {
             // Retry covers the race where cancellation runs just before WriteFile.
-            while (WaitForSingleObject(writer_.native_handle(), 10) == WAIT_TIMEOUT)
-                CancelSynchronousIo(writer_.native_handle());
+            const auto worker = tf_conpty::thread_handle(writer_);
+            while (WaitForSingleObject(worker, 10) == WAIT_TIMEOUT)
+                CancelSynchronousIo(worker);
             writer_.join();
             std::lock_guard<std::mutex> lock(mutex_); joined_ = true;
         }

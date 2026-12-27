@@ -15,6 +15,17 @@
 #include "backend.hpp"
 
 namespace tf_conpty {
+// Borrow only while the thread remains joinable. MinGW winpthreads uses
+// pthread_t for native_handle(), which Win32 wait and cancellation APIs
+// cannot consume directly.
+inline HANDLE thread_handle(std::thread& worker) noexcept {
+#if defined(__MINGW32__) && defined(__WINPTHREADS_VERSION)
+    return pthread_gethandle(worker.native_handle());
+#else
+    return worker.native_handle();
+#endif
+}
+
 inline void fail(const char* operation, DWORD error = GetLastError()) {
     throw std::runtime_error(std::string(operation) + ": " + std::to_string(error));
 }
@@ -212,7 +223,7 @@ public:
             std::unique_lock<std::mutex> lock(mutex_);
             if (!changed_.wait_for(lock, std::chrono::seconds(5), [&] { return reader_done_; })) {
                 forced_reader_cancel = true;
-                CancelSynchronousIo(reader_.native_handle());
+                CancelSynchronousIo(thread_handle(reader_));
             }
             lock.unlock(); reader_.join();
         }

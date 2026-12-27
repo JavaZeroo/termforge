@@ -100,6 +100,36 @@ static void invalidation_and_geometry() {
     check(!retained.index_of(999999) && !retained.position(retained.size(), 0) && !retained.position(0, 5),
           "nonexistent ids and columns are rejected");
 }
+static void host_resize_retains_only_proven_hard_breaks() {
+    Parser p(3, 9, 4);
+    p.feed("ABC \r\n\xe4\xb8\xadX\r\nZ");
+    TextDocument doc(p.screen);
+    TextSelection selection;
+    check(selection.set(doc, {at(doc, 0, 1), at(doc, 1, 3)}), "select across a hard line break");
+    // A native copy map can omit every cell of the untouched right margin.
+    // Keep both the explicit trailing space and the second half of the wide cell.
+    p.screen.resize_from_host(3, 5, 2, 1, {
+        0, 1, 2, 3, -1,  9, 10, 11, -1, -1,  18, -1, -1, -1, -1}, "000");
+    check(doc.meta(0).ending == LineEnding::hard_break && doc.meta(1).ending == LineEnding::hard_break &&
+          doc.meta(2).ending == LineEnding::none &&
+          selection.copy(doc, 64).text == "BC \r\n\xe4\xb8\xadX", "whole LF rows lost their selection on shrink");
+    p.screen.resize_from_host(3, 7, 2, 1, {
+        0, 1, 2, 3, -1, -1, -1,  5, 6, 7, -1, -1, -1, -1,  10, -1, -1, -1, -1, -1, -1}, "000");
+    check(selection.copy(doc, 64).text == "BC \r\n\xe4\xb8\xadX", "whole LF rows lost their selection on growth");
+    p.screen.resize_from_host(3, 4, 2, 1, {
+        0, 1, 2, 3,  7, 8, 9, -1,  14, -1, -1, -1}, "100");
+    check(doc.meta(0).joins_next && !selection.reconcile(doc), "host wrap must replace the hard boundary");
+
+    Parser cut(3, 6, 2);
+    cut.feed("ABC \r\nXX\r\nZ");
+    TextDocument cropped(cut.screen);
+    check(selection.set(cropped, {at(cropped, 0, 0), at(cropped, 0, 2)}), "select before explicit space loss");
+    cut.screen.resize_from_host(3, 3, 2, 1, {
+        0, 1, 2,  7, 6, -1,  12, -1, -1}, "000");
+    const auto& live = cut.screen.visible_lines();
+    check(live[0].ending == LineEnding::none && live[1].ending == LineEnding::none &&
+          !selection.reconcile(cropped), "lost or permuted source cells cannot prove the original hard break");
+}
 static void half_open_endpoint_boundary() {
     Parser parser(4,20,2); parser.feed("ONE\r\nTWO\r\n");
     TextDocument document(parser.screen); TextSelection selection;
@@ -216,10 +246,11 @@ int main() {
         forward_reverse_copy_and_glyph_boundaries();
         wrap_boundaries_history_and_copy_budget();
         invalidation_and_geometry();
+        host_resize_retains_only_proven_hard_breaks();
         half_open_endpoint_boundary();
         word_line_policy();
         empty_stale_and_capacity_boundaries();
         discard_reasons_are_reported();
-        std::cout << "selection contracts passed (8 independent groups)\n";
+        std::cout << "selection contracts passed (9 independent groups)\n";
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }
