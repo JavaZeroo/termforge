@@ -12,8 +12,10 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QLineEdit>
+#include <QMenu>
 #include <QTabBar>
 #include <QTest>
+#include <QTimer>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -310,6 +312,36 @@ static void send_reference_key(TerminalWidget& terminal, const QJsonObject& samp
     }
 }
 
+static void hosted_context_menu(TerminalWidget& terminal) {
+    // The Windows QPA leaves unbound Shift+F10 to DefWindowProc. Observe
+    // the actual popup in the nested event loop, not a synthetic key event.
+    QTimer watch;
+    int openings = 0;
+    bool expected = false, dismissed = false;
+    QObject::connect(&watch, &QTimer::timeout, &terminal, [&] {
+        auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+        if (!menu) return;
+        ++openings;
+        if (openings != 1) {
+            menu->close();
+            return;
+        }
+        const auto actions = menu->actions();
+        expected = menu->parentWidget() == &terminal && menu->isVisible() && actions.size() == 4 &&
+            actions[0]->text() == "Copy" && !actions[0]->isEnabled() &&
+            actions[1]->text() == "Paste" && actions[1]->isEnabled() &&
+            actions[2]->isSeparator() && actions[3]->text() == "Zoom In";
+        QTest::keyClick(menu, Qt::Key_Escape);
+        dismissed = !menu->isVisible();
+    });
+    watch.start(15);
+    termforge::qt::hosted_test::send_scan(terminal, Qt::ShiftModifier, 0x44);
+    await([&] { return openings && !QApplication::activePopupWidget() && terminal.hasFocus(); },
+          "native Shift+F10 failed to open and return from the terminal menu");
+    watch.stop();
+    require(openings == 1 && expected && dismissed, "unexpected keyboard menu or failed Qt Escape");
+}
+
 static QJsonObject shell_chords(const QString& receiver, const QString& directory, const QJsonObject& record,
                                 const QJsonObject& sequence, bool physical) {
     const auto id = sequence.value("id").toString();
@@ -331,7 +363,19 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     await([&] { return has_text(model.screen(), "TF_KEY_READY"); }, "shell chord fixture not ready");
     for (int i = 0; i < keys.size(); ++i) {
         const auto key = keys.at(i).toString();
+        if (physical && id == "empty" && i == 3) hosted_context_menu(terminal);
+        if (find && !physical && i == 5) {
+            // Start a further scan immediately before the first ordinary key.
+            // A queued timer must not later reveal a stale hit over live input.
+            terminal.set_find_timer_interval_for_test(10000);
+            send_reference_key(terminal, events.value("alt3").toObject(), false);
+            require(terminal.find_search_status_for_test() == termforge::SearchStatus::running,
+                    "did not start pending navigation");
+        }
         send_reference_key(terminal, events.value(key).toObject(), physical);
+        if (find && !physical && i == 5)
+            require(terminal.find_search_status_for_test() == termforge::SearchStatus::closed,
+                    "typing did not stop pending navigation");
         if (find && !i) {
             // Prime the same match as the original. Its editor offsets include
             // one LF per 33-byte row. The terminal stores source ids and cells.
@@ -344,13 +388,23 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
             require(terminal.find_match_count_for_test() == 80, "history fixture lost a match");
             for (int n = 0; n < 80 && terminal.find_current_index_for_test() != 78; ++n)
                 QTest::keyClick(query, Qt::Key_F3);
+            require(terminal.find_current_index_for_test() == 78 && terminal.find_current_range_for_test(),
+                    "Find did not reach the reference position before Escape");
             QTest::keyClick(query, Qt::Key_Escape);
+            require(terminal.has_selection(), "closing Find lost the reference hit");
         }
         if (find && i < positions.size()) {
             await([&] { return terminal.find_search_status_for_test() == termforge::SearchStatus::closed; },
                   "closed Find did not finish navigation");
             const auto range = terminal.selection_range_for_test();
-            require(range && terminal.copy_selection().text == "needle", "Find did not retain a copyable hit");
+            const auto copy = terminal.copy_selection();
+            if (!range || copy.text != "needle") {
+                std::cerr << "Find phase=" << i << " selection=" << range.has_value()
+                          << " copy_status=" << static_cast<int>(copy.status) << " size=" << copy.text.size()
+                          << " grid=" << model.screen().width() << "x" << model.screen().height()
+                          << " rows=" << model.screen().retained_size() << '\n';
+                throw std::runtime_error("Find did not retain a copyable hit");
+            }
             const auto row = termforge::TextDocument(model.screen()).index_of(range->begin.line_id);
             require(row && *row * 34 + range->begin.column == static_cast<size_t>(positions.at(i).toInt(-1)),
                     "closed Find position differs from the Shell reference");
@@ -370,6 +424,10 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
                 termforge::TextDocument(model.screen()).index_of(selected->begin.line_id) == 0,
                 "fast repeated navigation lost a step");
         send_reference_key(terminal, events.value("back").toObject(), false);
+        QTest::keyClick(&terminal, Qt::Key_End, Qt::ControlModifier | Qt::ShiftModifier);
+        require(terminal.find_search_status_for_test() == termforge::SearchStatus::closed,
+                "returning to the live page did not stop pending navigation");
+        send_reference_key(terminal, events.value("back").toObject(), false);
         terminal.hide(); QApplication::processEvents();
         require(terminal.find_search_status_for_test() == termforge::SearchStatus::closed,
                 "pending Find navigation survived a hidden tab");
@@ -381,6 +439,7 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     require(QByteArray::fromStdString(cursor_writes.substr(trace_start)) == expected + '\x04' && child == expected,
             "Shell prefix or Find leaked to the child or swallowed the following key");
     return {{"case", id}, {"physical_windows_keys", physical}, {"received_hex", QString::fromLatin1(child.toHex())},
+            {"native_shift_f10_and_qt_escape", physical && id == "empty"},
             {"exit_code", 0}, {"job_active", 0}};
 }
 

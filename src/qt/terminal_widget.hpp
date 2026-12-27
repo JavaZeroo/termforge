@@ -654,6 +654,7 @@ class TerminalWidget final : public QWidget {
         if (delta == 0) {
             QWidget::wheelEvent(event); return;
         }
+        cancel_repeat_find();
         if (mouse_reporting_active() && viewport_.following() && preedit_.isEmpty() &&
             event->modifiers() == Qt::NoModifier && event->buttons() == Qt::NoButton) {
             const auto cell = mouse_cell(event->position());
@@ -732,14 +733,19 @@ class TerminalWidget final : public QWidget {
             model_.send(std::string{});
             event->ignore(); return;
         }
+        const auto key_code = event->key();
+        const bool modifier_only = key_code == Qt::Key_Control || key_code == Qt::Key_Shift ||
+            key_code == Qt::Key_Alt || key_code == Qt::Key_Meta || key_code == Qt::Key_AltGr;
+        const bool repeat = key_code == Qt::Key_F3 && (event->modifiers() == Qt::AltModifier ||
+            event->modifiers() == (Qt::AltModifier | Qt::ShiftModifier));
+        // A delayed scan must not move the viewport back into history after
+        // a later command or keystroke has returned the session to live input.
+        if (!modifier_only && !repeat) cancel_repeat_find();
         // WindTerm reserves Ctrl+T and the next chord in a connected Shell.
         // Bare modifier transitions belong to that chord. Management dialogs
         // associated with the prefix are outside the local terminal surface.
         if (ctrl_t_prefix_) {
-            switch (event->key()) {
-            case Qt::Key_Control: case Qt::Key_Shift: case Qt::Key_Alt: case Qt::Key_Meta: case Qt::Key_AltGr:
-                break;
-            default:
+            if (!modifier_only) {
                 ctrl_t_prefix_ = false;
                 update();
             }
@@ -755,8 +761,7 @@ class TerminalWidget final : public QWidget {
             navigate_find(event->modifiers().testFlag(Qt::ShiftModifier) ? SearchDirection::previous : SearchDirection::next);
             event->accept(); return;
         }
-        if (event->key() == Qt::Key_F3 && (event->modifiers() == Qt::AltModifier ||
-                event->modifiers() == (Qt::AltModifier | Qt::ShiftModifier))) {
+        if (repeat) {
             if (preedit_.isEmpty()) repeat_find(event->modifiers().testFlag(Qt::ShiftModifier) ? -1 : 1);
             event->accept(); return;
         }
@@ -1320,6 +1325,7 @@ public:
         history_scrollbar_->hide();
         connect(history_scrollbar_, &QScrollBar::valueChanged, this, [this](int value) {
             if (updating_scrollbar_) return;
+            cancel_repeat_find();
             const auto& screen = model_.screen();
             const auto state = viewport_.reconcile(screen);
             if (value >= static_cast<int>(state.maximum_top)) viewport_.bottom(screen);

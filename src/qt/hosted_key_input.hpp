@@ -39,7 +39,7 @@ public:
     }
 };
 
-inline void send_key(QWidget& terminal, const QJsonObject& sample) {
+inline void send_scan(QWidget& terminal, Qt::KeyboardModifiers modifiers, int scan) {
     const auto require = [](bool ok, const char* message) {
         if (!ok) throw std::runtime_error(message);
     };
@@ -48,8 +48,6 @@ inline void send_key(QWidget& terminal, const QJsonObject& sample) {
     const auto hwnd = reinterpret_cast<HWND>(terminal.winId());
     require(GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(),
             "physical key target lost Windows or Qt focus");
-    const auto modifiers = Qt::KeyboardModifiers::fromInt(sample.value("qt_modifiers").toInt());
-    const int vk = sample.value("native_vk").toInt(), scan = sample.value("native_scan").toInt();
     struct Modifier { Qt::KeyboardModifier mask; int vk; WORD scan; };
     constexpr Modifier left[]{{Qt::ControlModifier, VK_CONTROL, 0x1d},
                               {Qt::ShiftModifier, VK_SHIFT, 0x2a}, {Qt::AltModifier, VK_MENU, 0x38}};
@@ -69,9 +67,6 @@ inline void send_key(QWidget& terminal, const QJsonObject& sample) {
     append(scan, false);
     append(scan, true);
     for (int i = 2; i >= 0; --i) if (modifiers.testFlag(left[i].mask)) append(left[i].scan, true);
-    NativeKeyWitness witness(terminal, vk);
-    qApp->installEventFilter(&witness);
-    auto remove_filter = qScopeGuard([&] { qApp->removeEventFilter(&witness); });
     const auto count = static_cast<UINT>(chord.size());
     const UINT sent = SendInput(count, chord.data(), sizeof(INPUT));
     if (sent != count) {
@@ -84,6 +79,18 @@ inline void send_key(QWidget& terminal, const QJsonObject& sample) {
         }
         throw std::runtime_error("physical chord was not fully submitted");
     }
+}
+
+inline void send_key(QWidget& terminal, const QJsonObject& sample) {
+    const auto require = [](bool ok, const char* message) {
+        if (!ok) throw std::runtime_error(message);
+    };
+    const auto modifiers = Qt::KeyboardModifiers::fromInt(sample.value("qt_modifiers").toInt());
+    const int vk = sample.value("native_vk").toInt(), scan = sample.value("native_scan").toInt();
+    NativeKeyWitness witness(terminal, vk);
+    qApp->installEventFilter(&witness);
+    auto remove_filter = qScopeGuard([&] { qApp->removeEventFilter(&witness); });
+    send_scan(terminal, modifiers, scan);
     require(QTest::qWaitFor([&] { return witness.released; }, 5000), "native key release did not reach a widget");
     // Qt 5 records E0 Up as 0x148; Qt 6 Windows QPA reports the same Set 1 key as 0xe048.
     const quint32 expected_scan = (scan & 0x100) ? 0xe000u | (scan & 0xff) : static_cast<quint32>(scan);
