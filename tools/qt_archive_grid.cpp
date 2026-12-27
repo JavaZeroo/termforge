@@ -60,6 +60,41 @@ void observe_pager_grid(short columns) {
 }
 
 // One telemetry file per session. The parent reads only complete lines.
+// The relative cell positions match the independent native glyph probe.
+// An even pitch between groups preserves the half-pixel phase at 144 DPI.
+template<typename ReadCursor>
+void glyph_frame(HANDLE output, int style, const ReadCursor& cpr) {
+    constexpr std::wstring_view words[] = {
+        L"A", L" ", L"Z", L"\u6c49", L"\u5b57", L"\u7ec8", L"\U0001f642", L"\U0001f600",
+        L"\U0001f469\u200d\U0001f4bb", L"1\ufe0f\u20e3", L"\u200d", L"\ufffd"
+    };
+    constexpr int spans[] = {1, 1, 1, 2, 2, 2, 2, 2, 5, 1, 1, 1};
+    constexpr std::wstring_view bases = L"0123456789#*";
+    constexpr std::wstring_view suffixes[] = {L"", L"\ufe0f", L"\u20e3", L"\ufe0f\u20e3"};
+    const auto sgr = style == 'U' ? L"\x1b[0m" : style == 'R' ? L"\x1b[7m" : L"\x1b[97;40m";
+    write(output, L"\x1b[0m\x1b[2J\x1b[4;6H\x1b[42m    \x1b[0m");
+    for (int row = 0; row < 12; ++row) {
+        for (int group = 0; group < 5; ++group) {
+            const int column = 5 + 14 * group;
+            std::wstring line = L"\x1b[" + std::to_wstring(row + 6) + L";" + std::to_wstring(column) + L"H";
+            if (group) line += sgr;
+            line += L'|';
+            if (group) {
+                line += bases[row];
+                line += suffixes[group - 1];
+            } else {
+                line += words[row];
+            }
+            write(output, line);
+            const int after = column + 1 + (group ? 1 : spans[row]);
+            check(cpr() == "\x1b[" + std::to_string(row + 6) + ";" + std::to_string(after) + "R");
+            write(output, L"|Z\x1b[0m");
+        }
+    }
+    write(output, L"\x1b[1;1H");
+    check(cpr() == "\x1b[1;1R");
+}
+
 void observe(const char* tab) {
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE), output = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD old_input{}, old_output{};
@@ -181,6 +216,10 @@ void observe(const char* tab) {
                              placed.dwCursorPosition.X, placed.dwCursorPosition.Y);
             for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));
             std::fputc('\n', file);
+        } else if (action == 'U' || action == 'R' || action == 'W') {
+            check(id == "3" && alternate);
+            glyph_frame(output, action, cpr);
+            std::fprintf(file, "%d glyph %c 60\n", step, action);
         } else if (action == 'm' || action == 'c') {
             // Return the second console to its main page with a unique marker
             // one row below the alternate-page control. Query without moving

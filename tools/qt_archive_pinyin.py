@@ -14,18 +14,47 @@ from tools.qt_hosted_pinyin import LATIN, COMMIT, candidate_rectangles, check, p
 from tools.stage_qt_product import sha256_path, verify_staging
 
 
-def preview_ink(frame, sample, xy, *, dpi=96):
+def preview_points(frame, sample, xy, *, dpi=96):
     """Observe the six composing cells, excluding the two-DIP underline."""
     width, height, pixels = frame
     left, top, extent, ch = cell_box(sample, *xy, dpi=dpi, span=6)
     check(tuple(sample["cell_px"]) == (9 * dpi / 96, 22 * dpi / 96) and
           left >= 0 and top >= 0 and left + extent <= width and top + ch <= height and
           len(pixels) == 4 * width * height, "unexpected preedit grid")
-    count = 0
+    points = []
     for row in range(top, top + ch - round(2 * dpi / 96)):
         start = 4 * (row * width + left) + 1
-        count += sum(value > 100 for value in pixels[start:start + 4 * extent:4])
-    return count
+        points.extend((left + i, row) for i, value in enumerate(pixels[start:start + 4 * extent:4])
+                      if value > 100)
+    return points
+
+
+def preview_ink(frame, sample, xy, *, dpi=96):
+    return len(preview_points(frame, sample, xy, dpi=dpi))
+
+
+def preview_hits(native, points, candidate):
+    """Count physical hits on the terminal and the verified popup. Never log window handles."""
+    require_hosted()
+    native.check_owner()
+    window = native.window
+    check(candidate and candidate != window and native.foreground() == window,
+          "missing Pinyin popup or terminal focus")
+    convert = _win32(native.user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
+    hit = _win32(native.user, "WindowFromPhysicalPoint", w.HWND, w.POINT)
+    root = _win32(native.user, "GetAncestor", w.HWND, w.HWND, w.UINT)
+    counts = {"terminal": 0, "candidate": 0}
+    for x, y in points:
+        point = w.POINT(x, y)
+        _checked(convert(window, c.byref(point)))
+        child = hit(point)
+        owner = root(child, 2) if child else None  # GA_ROOT
+        check(owner in (window, candidate), "unexpected window over preedit ink")
+        counts["terminal" if owner == window else "candidate"] += 1
+    native.check_owner()
+    check(native.foreground() == window, "Pinyin focus changed during hit test")
+    return counts
+
 
 def console(display, action, xy):
     # ReadConsoleW in this tab verifies the expected UTF-16 units before a
@@ -76,24 +105,10 @@ def exercise(display, pid):
     check(display.dpi in (96, 144) and sample["tab"] == 2, "expected the 96 or 144 DPI second tab")
     cw, ch = sample["cell_px"]
     path = display.home / "pinyin.jsonl"
-    thread = _checked(native.owner(window, None))
-    layout = _win32(user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
     first, moved = (10, 9), (18, 13)
     width, height = _rect(user, window, "GetWindowRect")
     move = _win32(user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT)
     result = {"input": "SendInput", "events": [], "source_tab": 2, "next_tab": 1}
-
-    def language():
-        native.check_owner()
-        return _checked(layout(thread)) & 0xffff
-
-    def switch(expected, target):
-        check(language() == expected, "unexpected input language before Windows+Space")
-        native.chord(0x5B, 0x20)
-        display.until(lambda: language() == target and native.foreground() == window and all(_focus(user, window).values()),
-                      "Windows+Space did not select the prepared language on the product thread")
-        # Let the system language switcher close before sending the first key.
-        time.sleep(1.5)
 
     def trace():
         return [json.loads(line) for line in path.read_bytes().split(b"\n")[:-1]] if path.exists() else []
@@ -102,7 +117,7 @@ def exercise(display, pid):
         return preview_ink(_client(user, window), sample, xy, dpi=display.dpi)
 
     def observe(name, xy, composing):
-        check(language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
+        check(native.input_language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
               "product Pinyin focus lost at " + name)
         display.until(lambda: bool(ink(xy)) == composing, "product preedit ink differs at " + name)
         x, y, _, height = cell_box(sample, *xy, dpi=display.dpi)
@@ -111,16 +126,22 @@ def exercise(display, pid):
         # The native popup and the painted preview are separate surfaces.
         # Frame completion on one is not an event fence for the other.
         def panel():
-            windows, surfaces = [], []
-            rects = candidate_rectangles(user, target_pid=pid, input_windows=windows, surface_audit=surfaces)
+            windows, surfaces, roots = [], [], []
+            rects = candidate_rectangles(user, target_pid=pid, input_windows=windows,
+                                         surface_audit=surfaces, candidate_roots=roots)
             if len(rects) == int(composing):
-                return {"text_input_rects": rects, "input_provider_windows": windows, "input_surfaces": surfaces}
+                return ({"text_input_rects": rects, "input_provider_windows": windows,
+                         "input_surfaces": surfaces}, roots)
             return None
 
-        observed = display.until(panel, "product candidate visibility differs at " + name)
+        observed, roots = display.until(panel, "product candidate visibility differs at " + name)
         check(native.foreground() == window and all(_focus(user, window).values()), "Pinyin focus changed at " + name)
-        event = {"phase": name, "xy": xy, "ink_px": ink(xy), "anchor_px": [anchor.x, anchor.y], **observed}
+        points = preview_points(_client(user, window), sample, xy, dpi=display.dpi)
+        event = {"phase": name, "xy": xy, "ink_px": len(points), "anchor_px": [anchor.x, anchor.y], **observed}
         check(bool(event["ink_px"]) == composing, "unstable Pinyin ink at " + name)
+        if composing:
+            popup, = roots
+            event["ink_hits"] = preview_hits(native, points, popup)
         result["events"].append(event)
         print("product Pinyin", json.dumps(event), flush=True)
 
@@ -142,7 +163,7 @@ def exercise(display, pid):
 
     start = console(display, "p", first)
     check(60 < start[0] < 80 and start[1] == 24, "Pinyin tab did not have a history scrollbar")
-    switch(0x409, 0x804)
+    native.switch_pinyin(display, enable=True)
     observe("initial", first, False)
     compose(first, [])
     observe("composing", first, True)
@@ -171,7 +192,7 @@ def exercise(display, pid):
     display.until(lambda: marker(*_client(user, window), 1), "first tab did not reactivate during preedit")
     console(display, "n", moved)
     trace_state(trace(), [COMMIT, LATIN])
-    switch(0x804, 0x409)
+    native.switch_pinyin(display, enable=False)
     check(display.grid(1) == (80, 24), "unexpected input or grid in the reactivated first tab")
     second_tab = tab_point(display.dpi, 2)
     native.drag(second_tab, second_tab)
@@ -200,12 +221,6 @@ def run(archive, grid, environment, expected_archive, expected_grid, expected_dp
         shutil.unpack_archive(archive, product)
         verified = verify_staging(product)
         hosted = launch(product, home, grid_observer=grid, hosted=True, pinyin=True, expected_dpi=expected_dpi)
-        for index in range(2):
-            trial = Path(tmp) / f"test {index}"
-            trial.mkdir()
-            probe = launch(product, trial, grid_observer=grid, hosted=True, pinyin=True,
-                           expected_dpi=expected_dpi, eight_tabs=True)
-            print("eight-control", json.dumps([probe["job_after"], probe["tabs"]["display"]["eight_sessions"]]), flush=True)
         peers = Path(tmp) / "eight sessions"
         peers.mkdir()
         eight = launch(product, peers, grid_observer=grid, hosted=True, pinyin=True,

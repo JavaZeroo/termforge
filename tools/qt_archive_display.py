@@ -357,7 +357,7 @@ class ArchiveDisplay:
             applications = Applications(self, vim_fixture, hosted_pid)
         if hosted_pid is not None:
             from tools.qt_archive_hosted import exercise_hosted
-            self.result["hosted_input"] = exercise_hosted(self, hosted_pid)
+            self.result["hosted_input"] = exercise_hosted(self, hosted_pid, pinyin=pinyin)
             if pinyin:
                 from tools.qt_archive_pinyin import exercise
                 self.result["ime"] = exercise(self, hosted_pid)

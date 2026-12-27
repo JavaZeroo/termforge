@@ -71,6 +71,11 @@ def exercise(display, shells, hosts, tab_processes, open_process, expect_exit, i
             if reply != f"{display.steps[tab]} input {expected}" or display.grid(tab) != (80, 24):
                 raise RuntimeError(f"wrong first key after restoring tab {tab}")
             keys.append(expected)
+            if tab == 3:
+                from tools.qt_archive_glyphs import exercise as read_glyphs
+                from tools.qt_archive_hosted import Foreground
+                native = Foreground(display, hosted_pid) if hosted_pid is not None else None
+                display.result["glyph_frames"] = read_glyphs(display, native)
             display.click(round(180 * scale), round(12 * scale))
             expect_exit(cmd_handle, 91)
             expect_exit(client_handle, 91)
