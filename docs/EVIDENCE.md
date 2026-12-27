@@ -12,7 +12,7 @@
 | Windows x64 工程 ZIP（#35） | [同包校验、应用及保留项](research/r35-engineering-archive.md) · [各组 ZIP 身份与分环境记录](research/data/r35-same-archive.json) · [对应源码、替换和原 EXE](research/data/r35-qt-replacement.json) | 恢复 Qt 和 CRT 后核对文件、ZIP、进程加载、子进程网格、真实应用和错误提示。托管 Windows 不代替干净 Windows 11。 |
 | 终端字号与备用屏尺寸（#28、#30、#35） | [原版、用户确认与真实应用](research/r30-font-zoom.md) | 两轮 Shell、回环 Telnet 和双句柄控制，核对 73 个动作、字号下限、菜单、真实 Vim 连续重绘及首键。分别记录窗口、网格、光标及隐藏标签 |
 | 主屏清空、历史与保护字形（#28、#30） | [清屏及选择性擦除](research/r30-display-erase.md) | 原版 Shell 和 Telnet 各两轮，普通擦除 16 组 84 阶段、选择性擦除 14 组 77 阶段。区分编辑器顶行、原生网格、CPR、历史和 Qt 绘制快照 |
-| 查找占用行数、选区及有色空格（#29、#30、#35） | [原版网格、导航及修正](research/r30-find-grid.md) · [正式 Qt 和解压后的交互](https://github.com/JavaZeroo/termforge/actions/runs/52081469284/job/161039007913) | 74 个尺寸阶段，198 个导航阶段。另以系统输入核对打开、关闭后保留选区、只复制并粘贴底字。历史、原生坐标与客户区分别观察 |
+| 查找占用行数、选区及有色空格（#29、#30、#35） | [原版网格、导航及修正](research/r30-find-grid.md) · [微软拼音与美式输入对照](research/r30-find-grid.md#查找快捷键与输入语言) · [正式 Qt 和解压后的交互](https://github.com/JavaZeroo/termforge/actions/runs/52081469284/job/161039007913) | 74 个尺寸阶段，198 个导航阶段。另以系统输入核对打开、关闭后保留选区、只复制并粘贴底字。历史、原生坐标与客户区分别观察 |
 | 区域指示符及白旗（#30） | [原生后缀和光标](research/r30-unicode-cell-width.md#原生光标与后缀列) · [子进程检查](../src/qt/native_text_positions.hpp) | 八组样本核对 167 次原生光标和 100 个后缀。补充平面文字仍以 Qt 原文和子进程字节核对 |
 | 历史中的表情和格内查找（#30） | [原版坐标、长标记及字节选区](research/r30-unicode-cell-width.md#历史中的表情重排与字节选区) · [逐阶段检查](../src/qt/retained_emoji_comparison.hpp) | 91→61→91 列的 660 个坐标、同格重复命中、大小写和修饰键。区分整格高亮、复制内容与面板行数。 |
 | 选择符、连接控制符与表情标签（#30） | [四组 57 行](research/r30-selectors-and-tags.md) | 独立原版样本、标量、逐字节分块和补充平面复制。产品双击边界与原版文字采样分列。 |

@@ -13,6 +13,8 @@ class HostedInteractionTest(unittest.TestCase):
                 hosted.HostedDesktop(None, None)
             with self.assertRaisesRegex(RuntimeError, "disposable"):
                 hosted.Foreground.verify_visible(None, None, "blocked", [])
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                hosted.Foreground.require_us_english(None)
             os.environ.update(GITHUB_ACTIONS="true", GITHUB_REPOSITORY="JavaZeroo/termforge",
                               RUNNER_ENVIRONMENT="self-hosted")
             with self.assertRaises(RuntimeError):
@@ -20,6 +22,41 @@ class HostedInteractionTest(unittest.TestCase):
             os.environ.update(GITHUB_REPOSITORY="other/termforge", RUNNER_ENVIRONMENT="github-hosted")
             with self.assertRaises(RuntimeError):
                 hosted.require_hosted()
+
+    def test_shortcuts_check_the_input_language_on_the_product_thread(self):
+        native = hosted.Foreground.__new__(hosted.Foreground)
+        native.user, native.window, native.pid = Mock(), 3, 39
+
+        def owner(window, output):
+            self.assertEqual(window, native.window)
+            hosted.c.cast(output, hosted.c.POINTER(hosted.w.DWORD)).contents.value = 39
+            return 917
+
+        native.owner = owner
+        with patch.object(hosted, "require_hosted"), patch.object(hosted, "_win32") as bind:
+            layout = bind.return_value
+            layout.return_value = 0x04090409
+            native.require_us_english()
+            bind.assert_called_once_with(native.user, "GetKeyboardLayout", hosted.w.HANDLE, hosted.w.DWORD)
+            layout.assert_called_once_with(917)
+            for value in (0xE0070804, 0x04090804, None):
+                layout.return_value = value
+                with self.assertRaisesRegex(RuntimeError, "en-US"):
+                    native.require_us_english()
+            native.pid = 40
+            layout.reset_mock()
+            with self.assertRaisesRegex(RuntimeError, "owner"):
+                native.require_us_english()
+            layout.assert_not_called()
+
+    def test_find_rejects_an_input_language_change_before_sending_keys(self):
+        display, native = Mock(dpi=96), Mock()
+        native.require_us_english.side_effect = RuntimeError("expected en-US")
+        sample = {"marker_px": (55, 99), "cell_px": (9, 22), "child_grid_and_cpr": (80, 24)}
+        with self.assertRaisesRegex(RuntimeError, "en-US"):
+            hosted.exercise_find(display, native, sample)
+        native.chord.assert_not_called()
+        display.request.assert_not_called()
 
     def test_only_distinct_points_in_the_owned_client_can_be_compared(self):
         frame = 4, 2, (b"\x59\xb9\x91\xff" + b"\x1c\x1c\x1c\xff") * 4

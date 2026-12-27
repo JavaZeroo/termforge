@@ -105,9 +105,19 @@ class Foreground:
 
     def check_owner(self):
         actual = w.DWORD()
-        _checked(self.owner(self.window, c.byref(actual)))
+        thread = _checked(self.owner(self.window, c.byref(actual)))
         if actual.value != self.pid:
             raise RuntimeError("product window changed owner")
+        return thread
+
+    def require_us_english(self):
+        """Check the product thread, without changing the runner's input language."""
+        require_hosted()
+        thread = self.check_owner()
+        layout = _win32(self.user, "GetKeyboardLayout", w.HANDLE, w.DWORD)(thread)
+        language = (layout or 0) & 0xffff
+        if language != 0x0409:
+            raise RuntimeError(f"hosted shortcut tests require en-US input (0x0409), got 0x{language:04x}")
 
     def verify_visible(self, display, phase, regions):
         """Compare client ink to individual owned desktop points on a disposable runner."""
@@ -249,6 +259,7 @@ def exercise_find(display, native, sample):
         return marker(*frame, 2) == (x, y + ch, cw, ch) and find_highlight(frame, cell, bgr)
 
     opened = columns, rows - 2
+    native.require_us_english()
     native.chord(control, shift, ord("F"))
     display.until(lambda: grid() == opened, "Find did not shrink the primary application grid")
     native.chord(ord("E"))
@@ -309,6 +320,7 @@ def exercise_hosted(display, pid):
     """Copy a history selection in tab 2, then verify a bracketed paste in tab 1."""
     control, shift = 0x11, 0x10
     native = Foreground(display, pid)
+    native.require_us_english()
     sample = display.result["client_samples"][-1]
     if sample["tab"] != 2:
         raise RuntimeError("expected the second tab after reactivation")
