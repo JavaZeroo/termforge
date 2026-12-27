@@ -12,7 +12,7 @@
 
 namespace termforge::qt::test {
 
-enum class PasteFixture { plain, bracketed, shortcuts };
+enum class PasteFixture { plain, bracketed, shortcuts, shell_shortcuts };
 
 inline int paste_child(const std::wstring& path, PasteFixture fixture = PasteFixture::plain) {
     BOOL owned = FALSE;
@@ -30,8 +30,11 @@ inline int paste_child(const std::wstring& path, PasteFixture fixture = PasteFix
         tf_conpty::fail("SetConsoleMode(paste child)");
     std::ofstream file(std::filesystem::path(path), std::ios::binary | std::ios::trunc);
     if (!file) tf_conpty::fail("paste child input file");
-    const std::string_view ready = fixture == PasteFixture::shortcuts ?
-        "PASTE_READY\r\nTF-UNICODE:中文 e\xcc\x81\r\nTF-VT-END\r\n" : "PASTE_READY\r\n";
+    std::string_view ready = "PASTE_READY\r\n";
+    if (fixture == PasteFixture::shortcuts)
+        ready = "PASTE_READY\r\nTF-UNICODE:中文 e\xcc\x81\r\nTF-VT-END\r\n";
+    if (fixture == PasteFixture::shell_shortcuts)
+        ready = "PASTE_READY\r\nBETA 中文 e\xcc\x81\r\nTF-VT-END\r\n";
     DWORD written = 0;
     if (!WriteFile(output.get(), ready.data(), static_cast<DWORD>(ready.size()), &written, nullptr) ||
         written != ready.size())

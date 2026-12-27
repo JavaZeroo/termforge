@@ -1,6 +1,7 @@
 // Public Qt key events, fixed ConPTY, and an independent ReadConsoleW receiver.
 #include "terminal_widget.hpp"
 #include "session_tabs.hpp"
+#include "hosted_key_input.hpp"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -9,7 +10,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QLineEdit>
 #include <QTabBar>
@@ -246,7 +246,7 @@ static QJsonObject navigation_keys(const QString& receiver, const QString& direc
         QApplication::sendEvent(&terminal, &reverse);
         require(reverse.isAccepted() && terminal.hasFocus(), "Shift+Tab became focus traversal");
     }
-    for (const int key : {Qt::Key_Home, Qt::Key_PageDown, Qt::Key_Insert, Qt::Key_Backspace}) {
+    for (const int key : {Qt::Key_Home, Qt::Key_PageDown, Qt::Key_Insert, Qt::Key_Backspace, Qt::Key_F1}) {
         QKeyEvent mixed(QEvent::KeyPress, key, Qt::ControlModifier | Qt::AltModifier);
         mixed.setAccepted(false);
         QApplication::sendEvent(&terminal, &mixed);
@@ -271,86 +271,6 @@ static QJsonObject navigation_keys(const QString& receiver, const QString& direc
     require(actual == expected, "Qt navigation keys did not reach the receiver as exact bytes");
     return {{"case", "navigation-keys"}, {"received_hex", QString::fromLatin1(actual.toHex())},
             {"shift_insert_local", true}, {"backtab_kept_focus", true}, {"exit_code", 0}, {"job_active", 0}};
-}
-
-// Send a chord only on the disposable hosted desktop and witness the spontaneous
-// Qt event on the destination widget. The Find action can redirect its key-up.
-class NativeKeyWitness final : public QObject {
-    QWidget& terminal_;
-    int virtual_key_;
-public:
-    int key = 0;
-    quint32 scan = 0;
-    Qt::KeyboardModifiers modifiers;
-    QString text;
-    bool released = false;
-    NativeKeyWitness(QWidget& terminal, int vk) : terminal_(terminal), virtual_key_(vk) {}
-    bool eventFilter(QObject* target, QEvent* event) override {
-        if (!event->spontaneous() || (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease))
-            return false;
-        const auto* received = static_cast<QKeyEvent*>(event);
-        if (received->nativeVirtualKey() != static_cast<quint32>(virtual_key_)) return false;
-        if (event->type() == QEvent::KeyPress && target == &terminal_) {
-            key = received->key();
-            scan = received->nativeScanCode();
-            modifiers = received->modifiers();
-            text = received->text();
-        }
-        if (event->type() == QEvent::KeyRelease && qobject_cast<QWidget*>(target)) released = true;
-        return false;
-    }
-};
-
-static void native_key(TerminalWidget& terminal, const QJsonObject& sample) {
-    const auto hwnd = reinterpret_cast<HWND>(terminal.winId());
-    require(GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(),
-            "physical key target lost Windows or Qt focus");
-    const auto modifiers = Qt::KeyboardModifiers::fromInt(sample.value("qt_modifiers").toInt());
-    const int vk = sample.value("native_vk").toInt(), scan = sample.value("native_scan").toInt();
-    struct Modifier { Qt::KeyboardModifier mask; int vk; WORD scan; };
-    constexpr Modifier left[]{{Qt::ControlModifier, VK_CONTROL, 0x1d},
-                              {Qt::ShiftModifier, VK_SHIFT, 0x2a}, {Qt::AltModifier, VK_MENU, 0x38}};
-    std::vector<INPUT> chord;
-    const auto append = [&](int code, bool up) {
-        INPUT entry{};
-        entry.type = INPUT_KEYBOARD;
-        entry.ki.wScan = static_cast<WORD>(code & 0xff);
-        entry.ki.dwFlags = KEYEVENTF_SCANCODE | ((code & 0x100) ? KEYEVENTF_EXTENDEDKEY : 0) |
-            (up ? KEYEVENTF_KEYUP : 0);
-        chord.push_back(entry);
-    };
-    for (const auto& m : left) {
-        require(!(GetAsyncKeyState(m.vk) & 0x8000), "another input holds a modifier");
-        if (modifiers.testFlag(m.mask)) append(m.scan, false);
-    }
-    append(scan, false);
-    append(scan, true);
-    for (int i = 2; i >= 0; --i) if (modifiers.testFlag(left[i].mask)) append(left[i].scan, true);
-    NativeKeyWitness witness(terminal, vk);
-    qApp->installEventFilter(&witness);
-    auto remove_filter = qScopeGuard([&] { qApp->removeEventFilter(&witness); });
-    const auto count = static_cast<UINT>(chord.size());
-    const UINT sent = SendInput(count, chord.data(), sizeof(INPUT));
-    if (sent != count) {
-        // A partial SendInput can leave the first keys held on the hosted desktop.
-        for (auto i = sent; i > 0; --i) {
-            auto entry = chord[i - 1];
-            if (entry.ki.dwFlags & KEYEVENTF_KEYUP) continue;
-            entry.ki.dwFlags |= KEYEVENTF_KEYUP;
-            SendInput(1, &entry, sizeof(INPUT));
-        }
-        throw std::runtime_error("physical chord was not fully submitted");
-    }
-    await([&] { return witness.released; }, "native key release did not reach a widget");
-    // Qt 5 records E0 Up as 0x148; Qt 6 Windows QPA reports the same Set 1 key as 0xe048.
-    const quint32 expected_scan = (scan & 0x100) ? 0xe000u | (scan & 0xff) : static_cast<quint32>(scan);
-    if (witness.key != sample.value("qt_key").toInt() || witness.scan != expected_scan ||
-        witness.modifiers != modifiers || witness.text != sample.value("text").toString()) {
-        std::cerr << "native " << sample.value("id").toString().toStdString() << " key=" << witness.key
-                  << " scan=" << witness.scan << " mods=" << witness.modifiers.toInt()
-                  << " text=" << witness.text.toUtf8().toHex().constData() << '\n';
-        throw std::runtime_error("native Windows chord produced different Qt key fields");
-    }
 }
 
 static QJsonObject modified_keys(const QString& receiver, const QString& directory, const QJsonObject& record,
@@ -395,7 +315,7 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
             require(key > 0 && mods >= 0 && sample.value("text").isString() && oracle.at(i).isString(),
                     "missing public keyboard event or peer bytes");
             if (physical) {
-                native_key(terminal, sample);
+                termforge::qt::hosted_test::send_key(terminal, sample);
             } else {
                 QKeyEvent press(QEvent::KeyPress, key, Qt::KeyboardModifiers::fromInt(mods),
                                 sample.value("native_scan").toInt(), sample.value("native_vk").toInt(),
@@ -537,7 +457,39 @@ int main(int argc, char** argv) {
             const auto cases = record.value("cases").toArray();
             QJsonArray runs;
             const auto schema = record.value("schema").toString();
-            if (schema == "termforge-r30-edit-keys-v1") {
+            if (schema == "termforge-r30-function-keys-v1") {
+                const auto groups = record.value("groups").toArray();
+                require(groups.size() == 4 && record.value("keyboard_layout").toString() == "00000409",
+                        "incomplete function-key observations");
+                // Independent groups keep the existing per-stage receiver bound.
+                const int counts[] = {12, 11, 12, 10};
+                const Qt::KeyboardModifiers modifiers[] = {
+                    Qt::NoModifier, Qt::ShiftModifier, Qt::ControlModifier, Qt::AltModifier
+                };
+                for (int i = 0; i < groups.size(); ++i) {
+                    const auto group = groups.at(i).toObject();
+                    const auto keys = group.value("cases").toArray();
+                    const auto stages = group.value("stages").toArray();
+                    require(keys.size() == counts[i] && stages.size() == 3, "missing function-key cases");
+                    int previous = Qt::Key_F1 - 1;
+                    for (const auto value : keys) {
+                        const auto sample = value.toObject();
+                        const int key = sample.value("qt_key").toInt();
+                        require(key > previous && key <= Qt::Key_F12 &&
+                                sample.value("qt_modifiers").toInt(-1) == static_cast<int>(modifiers[i].toInt()) &&
+                                sample.value("native_vk").toInt() == VK_F1 + (key - Qt::Key_F1) &&
+                                !(i == 1 && key == Qt::Key_F10) &&
+                                !(i == 3 && (key == Qt::Key_F3 || key == Qt::Key_F4)),
+                                "unexpected, duplicate or reserved function key");
+                        previous = key;
+                    }
+                    for (const auto stage : stages)
+                        require(stage.toObject().value("matching_sessions").toInt() == 2,
+                                "missing independent function-key session");
+                    runs.append(modified_keys(receiver, workspace.path(), group,
+                                              QStringLiteral("function-%1.bin").arg(i), physical_keys));
+                }
+            } else if (schema == "termforge-r30-edit-keys-v1") {
                 const auto stages = record.value("stages").toArray();
                 require(cases.size() == 24 && stages.size() == 3 &&
                         record.value("keyboard_layout").toString() == "00000409",

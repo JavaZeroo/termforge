@@ -80,7 +80,6 @@ public:
         // The tilde numbers follow the VT/xterm table rather than the physical
         // order so that applications see the same codes as other terminals.
         static constexpr char ss3_function[] = {'P', 'Q', 'R', 'S'};
-        if (key >= 0x70 && key <= 0x73)
         if (key >= 0x70 && key <= 0x73) {
             const char letter = ss3_function[key - 0x70];
             if (modifier == 1) return {true, std::string("\x1bO") + letter, false};

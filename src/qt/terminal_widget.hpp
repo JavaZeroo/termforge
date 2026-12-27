@@ -683,7 +683,9 @@ class TerminalWidget final : public QWidget {
         update_scrollbar();
         update();
     }
-    static uint32_t navigation_virtual_key(int key) {
+    static uint32_t terminal_virtual_key(int key) {
+        if (key >= Qt::Key_F1 && key <= Qt::Key_F12)
+            return VK_F1 + static_cast<uint32_t>(key - Qt::Key_F1);
         switch (key) {
         case Qt::Key_Left: return VK_LEFT;
         case Qt::Key_Up: return VK_UP;
@@ -777,16 +779,18 @@ class TerminalWidget final : public QWidget {
         bool character_text = false;
         const int key = event->key();
         const auto modifiers = event->modifiers();
-        const auto virtual_key = navigation_virtual_key(key);
+        const auto virtual_key = terminal_virtual_key(key);
         const bool single_modifier = modifiers == Qt::ShiftModifier || modifiers == Qt::ControlModifier ||
                                      modifiers == Qt::AltModifier;
-        // Clipboard bindings above take priority over modified editing keys.
-        const bool navigation = virtual_key && (modifiers == Qt::NoModifier || single_modifier);
+        // Keep Find, window close and the Windows keyboard context menu
+        // out of the terminal input stream.
+        const bool local_function = (modifiers == Qt::AltModifier && (key == Qt::Key_F3 || key == Qt::Key_F4)) ||
+                                    (modifiers == Qt::ShiftModifier && key == Qt::Key_F10);
         // These Ctrl-only letters reach the connected terminal in the default WindTerm profile.
         if (modifiers == Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z &&
             key != Qt::Key_L && key != Qt::Key_T) {
             bytes.assign(1, static_cast<char>(key - Qt::Key_A + 1));
-        } else if (navigation) {
+        } else if (virtual_key && !local_function && (modifiers == Qt::NoModifier || single_modifier)) {
             bytes = tf_shell::KeyboardEncoder::key_down(virtual_key,
                 {modifiers == Qt::ShiftModifier, modifiers == Qt::ControlModifier, modifiers == Qt::AltModifier},
                 model_.application_cursor_keys()).bytes;
@@ -805,16 +809,6 @@ class TerminalWidget final : public QWidget {
             case Qt::Key_Escape: bytes = "\x1b"; break;
             case Qt::Key_Backspace: bytes = std::string(1, '\x7f'); break;
             case Qt::Key_Tab: bytes = "\t"; break;
-            case Qt::Key_F1: case Qt::Key_F2: case Qt::Key_F3: case Qt::Key_F4:
-            case Qt::Key_F5: case Qt::Key_F6: case Qt::Key_F7: case Qt::Key_F8:
-            case Qt::Key_F9: case Qt::Key_F10: case Qt::Key_F11: case Qt::Key_F12: {
-                static const char* const function_keys[] = {
-                    "\x1bOP", "\x1bOQ", "\x1bOR", "\x1bOS",
-                    "\x1b[15~", "\x1b[17~", "\x1b[18~", "\x1b[19~",
-                    "\x1b[20~", "\x1b[21~", "\x1b[23~", "\x1b[24~"};
-                bytes = function_keys[event->key() - Qt::Key_F1];
-                break;
-            }
             default:
                 if (event->text().isEmpty()) { QWidget::keyPressEvent(event); return; }
                 character_text = true;

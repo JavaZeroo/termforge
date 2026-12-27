@@ -1,0 +1,45 @@
+{
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "Local Shell. msvcrt.getwch() Unicode encoded as UTF-8. Qt 5 key press and release on the focused terminal. One | fence per chord.",
+  "source_sha256": "f4a6b8e43b74813a32e5100eef35897a8e24be72a5ff32737fe78ffc133c17c2",
+  "rows": [
+    {
+      "id": "ctrl-v",
+      "seed": "TF-V",
+      "clipboard": "TF-V",
+      "received_hex": "16"
+    },
+    {
+      "id": "shift-insert",
+      "seed": "TF-INSERT",
+      "clipboard": "TF-INSERT",
+      "received_hex": "54462d494e53455254"
+    },
+    {
+      "id": "ctrl-shift-v",
+      "seed": "TF-SHIFT",
+      "clipboard": "TF-SHIFT",
+      "received_hex": "54462d5348494654"
+    },
+    {
+      "id": "ctrl-insert",
+      "seed": "TF-BEFORE",
+      "clipboard": "BETA 中文 é\r\n",
+      "received_hex": ""
+    },
+    {
+      "id": "shift-delete",
+      "seed": "TF-BEFORE",
+      "clipboard": "BETA 中文 é\r\n",
+      "received_hex": ""
+    },
+    {
+      "id": "ctrl-shift-c",
+      "seed": "TF-BEFORE",
+      "clipboard": "BETA 中文 é\r\n",
+      "received_hex": ""
+    }
+  ],
+  "matching_sessions": 2
+}

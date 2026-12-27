@@ -1,6 +1,7 @@
 // Hosted-only system CF_UNICODETEXT verification for the formal Qt copy entry.
 // Locally this executable returns a bounded skip without touching the user CF.
 #include "tui_test_support.hpp"
+#include "hosted_key_input.hpp"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -278,23 +279,33 @@ void check_bracketed_paste(SessionModel& model, TerminalWidget& terminal, HWND h
 }
 
 void check_shortcuts(SessionModel& model, TerminalWidget& terminal, HWND hwnd, const QString& input_path,
-                     const QString& reference, QElapsedTimer& lifecycle) {
+                     const QString& reference, QElapsedTimer& lifecycle, bool shell) {
     namespace trace = termforge::qt::tui_test;
     const auto record = QJsonDocument::fromJson(QByteArray::fromStdString(read_input_file(reference))).object();
     const auto rows = record.value("rows").toArray();
     require(QGuiApplication::platformName() == "windows" && IsWindow(hwnd), "native terminal handle missing");
     require(record.value("matching_sessions").toInt() == 2 && rows.size() == 6, "incomplete shortcut reference");
-    const struct { const char* id; Qt::Key key; Qt::KeyboardModifiers mods; } chords[] = {
-        {"ctrl-v", Qt::Key_V, Qt::ControlModifier},
-        {"shift-insert", Qt::Key_Insert, Qt::ShiftModifier},
-        {"ctrl-shift-v", Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier},
-        {"ctrl-insert", Qt::Key_Insert, Qt::ControlModifier},
-        {"shift-delete", Qt::Key_Delete, Qt::ShiftModifier},
-        {"ctrl-shift-c", Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier}
+    require(record.value("transport").toString().startsWith(shell ? "Local Shell." : "Owned Telnet."),
+            "wrong shortcut profile");
+    const struct { const char* id; Qt::Key key; Qt::KeyboardModifiers mods; int vk; int scan; } chords[] = {
+        {"ctrl-v", Qt::Key_V, Qt::ControlModifier, 'V', 0x2f},
+        {"shift-insert", Qt::Key_Insert, Qt::ShiftModifier, VK_INSERT, 0x152},
+        {"ctrl-shift-v", Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier, 'V', 0x2f},
+        {"ctrl-insert", Qt::Key_Insert, Qt::ControlModifier, VK_INSERT, 0x152},
+        {"shift-delete", Qt::Key_Delete, Qt::ShiftModifier, VK_DELETE, 0x153},
+        {"ctrl-shift-c", Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier, 'C', 0x2e}
     };
     await([&] { return find_row(terminal, "TF-VT-END") >= 0; }, model, lifecycle, "copy text missing");
-    const int line = find_row(terminal, "TF-UNICODE:");
+    const std::string source = shell ? "BETA 中文 e\xcc\x81" : "TF-UNICODE:中文 e\xcc\x81";
+    const int line = find_row(terminal, source);
     require(line >= 0, "shortcut source row missing");
+    if (shell) {
+        terminal.activateWindow();
+        SetForegroundWindow(hwnd);
+        terminal.setFocus();
+        await([&] { return GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(); },
+              model, lifecycle, "keyboard shortcut target is not foreground");
+    }
     std::string expected;
     for (int i = 0; i < rows.size(); ++i) {
         const auto item = rows.at(i).toObject();
@@ -305,7 +316,12 @@ void check_shortcuts(SessionModel& model, TerminalWidget& terminal, HWND hwnd, c
         }
         write_cf(hwnd, item.value("seed").toString().toStdU16String());
         require(terminal.hasFocus(), "shortcut target lost focus");
-        QTest::keyClick(&terminal, chord.key, chord.mods);
+        if (shell) {
+            termforge::qt::hosted_test::send_key(terminal, {{"id", chord.id}, {"qt_key", int(chord.key)},
+                {"qt_modifiers", static_cast<int>(chord.mods.toInt())}, {"native_vk", chord.vk}, {"native_scan", chord.scan}});
+        } else {
+            QTest::keyClick(&terminal, chord.key, chord.mods);
+        }
         expected += QByteArray::fromHex(item.value("received_hex").toString().toLatin1()).toStdString();
         if (i == 1 || i == 2) {
             await([&] { return terminal.paste_notice() == "Pasted" && read_input_file(input_path) == expected; },
@@ -315,7 +331,7 @@ void check_shortcuts(SessionModel& model, TerminalWidget& terminal, HWND hwnd, c
                 std::string(chord.id) + " clipboard differs from WindTerm");
         if (i >= 3) {
             require(terminal.last_copy().status == ClipboardWrite::Status::ok &&
-                    find_row(terminal, "TF-UNICODE:中文 e\xcc\x81") == line, "shortcut altered the source");
+                    find_row(terminal, source) == line, "shortcut altered the source");
         }
         QTest::keyClicks(&terminal, "|");
         expected += '|';
@@ -328,7 +344,8 @@ void check_shortcuts(SessionModel& model, TerminalWidget& terminal, HWND hwnd, c
     require(model.natural_exit() && model.exit_code() == 37 && model.output_eof() && model.error().isEmpty() &&
             model.cleanup_verified() && model.active_processes_after() == 0 && read_input_file(input_path) == expected,
             "shortcut child input or cleanup differs");
-    std::cout << "{\"scenario\":\"terminal-shortcuts\",\"child_received_hex\":\""
+    std::cout << "{\"scenario\":\"" << (shell ? "shell-shortcuts" : "terminal-shortcuts")
+              << "\",\"native_input\":" << (shell ? "true" : "false") << ",\"child_received_hex\":\""
               << QByteArray::fromStdString(expected).toHex().constData()
               << "\",\"chords\":6,\"cf_verified\":true,\"transport_matches\":true,\"cleanup_verified\":true}\n";
 }
@@ -342,9 +359,11 @@ void hosted_windows_paste(PasteFixture fixture, const QString& reference = {}) {
     const DWORD length = GetModuleFileNameW(nullptr, executable, 32768);
     require(length && length < 32768, "paste executable unavailable");
     const QString input_path = workspace.path() + "/paste-input.bin";
-    SessionModel model; QWidget window; TerminalWidget terminal(model, &window);
-    window.resize(1200, 900); window.show(); terminal.setFocus();
-    const std::wstring child = fixture == PasteFixture::shortcuts ? L"--shortcut-child" :
+    const bool shell = fixture == PasteFixture::shell_shortcuts;
+    SessionModel model; QWidget window; TerminalWidget terminal(model, shell ? nullptr : &window);
+    QWidget* top = terminal.window();
+    top->resize(1200, 900); top->show(); terminal.setFocus();
+    const std::wstring child = shell ? L"--shell-shortcut-child" : fixture == PasteFixture::shortcuts ? L"--shortcut-child" :
                                fixture == PasteFixture::bracketed ? L"--bracketed-paste-child" : L"--paste-child";
     require(model.start(executable, child + L" \"" + input_path.toStdWString() + L"\"",
                         workspace.path().toStdWString(), reference.isEmpty() ? nullptr : termforge::qt::tui_test::observe_input),
@@ -354,8 +373,8 @@ void hosted_windows_paste(PasteFixture fixture, const QString& reference = {}) {
     require(terminal.hasFocus(), "paste terminal lost focus");
     const HWND hwnd = reinterpret_cast<HWND>(terminal.winId());
     require(hwnd != nullptr, "Windows QPA widget has no native HWND");
-    if (fixture == PasteFixture::shortcuts) {
-        check_shortcuts(model, terminal, hwnd, input_path, reference, lifecycle);
+    if (shell || fixture == PasteFixture::shortcuts) {
+        check_shortcuts(model, terminal, hwnd, input_path, reference, lifecycle, shell);
         return;
     }
     if (fixture == PasteFixture::bracketed) {
@@ -471,8 +490,10 @@ int main(int argc, char** argv) {
         try { return selection_child(); } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 3; }
     }
     const std::string_view argument = argc == 3 ? std::string_view(argv[1]) : std::string_view{};
-    if (argument == "--paste-child" || argument == "--bracketed-paste-child" || argument == "--shortcut-child") {
-        const auto fixture = argument == "--shortcut-child" ? PasteFixture::shortcuts :
+    if (argument == "--paste-child" || argument == "--bracketed-paste-child" ||
+        argument == "--shortcut-child" || argument == "--shell-shortcut-child") {
+        const auto fixture = argument == "--shell-shortcut-child" ? PasteFixture::shell_shortcuts :
+                             argument == "--shortcut-child" ? PasteFixture::shortcuts :
                              argument == "--bracketed-paste-child" ? PasteFixture::bracketed : PasteFixture::plain;
         try { return paste_child(QString::fromLocal8Bit(argv[2]).toStdWString(), fixture); }
         catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 3; }
@@ -482,9 +503,9 @@ int main(int argc, char** argv) {
     const bool windows_qpa = mode == "--hosted-windows-copy";
     const bool windows_paste = mode == "--hosted-windows-paste";
     const bool bracketed = argument == "--hosted-bracketed-paste";
-    const bool shortcuts = argument == "--hosted-shortcuts";
+    const bool shortcuts = argument == "--hosted-shortcuts" || argument == "--hosted-shell-shortcuts";
     if (!injected_owner && !windows_qpa && !windows_paste && !bracketed && !shortcuts) {
-        std::cerr << "usage: qt_clipboard_system_test --hosted-copy|--hosted-windows-copy|--hosted-windows-paste|--hosted-bracketed-paste FILE|--hosted-shortcuts FILE|--selection-child|--paste-child <file>|--clipboard-holder <ready> <release>\n";
+        std::cerr << "usage: qt_clipboard_system_test --hosted-copy|--hosted-windows-copy|--hosted-windows-paste|--hosted-bracketed-paste FILE|--hosted-shortcuts FILE|--hosted-shell-shortcuts FILE|--selection-child|--paste-child <file>|--clipboard-holder <ready> <release>\n";
         return 2;
     }
     if (!hosted()) {
@@ -502,7 +523,8 @@ int main(int argc, char** argv) {
     QApplication::setQuitOnLastWindowClosed(false);
     try {
         if (windows_paste || bracketed || shortcuts) {
-            const auto fixture = shortcuts ? PasteFixture::shortcuts :
+            const auto fixture = argument == "--hosted-shell-shortcuts" ? PasteFixture::shell_shortcuts :
+                                 shortcuts ? PasteFixture::shortcuts :
                                  bracketed ? PasteFixture::bracketed : PasteFixture::plain;
             hosted_windows_paste(fixture, windows_paste ? QString{} : QString::fromLocal8Bit(argv[2]));
             return 0;
