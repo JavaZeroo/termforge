@@ -260,7 +260,13 @@ class ArchiveDisplay:
         tmp = name.with_suffix(".tmp")
         tmp.write_bytes(action.encode("ascii"))
         tmp.rename(name)
-        return self.until(lambda: self._line(tab, step), f"no reply in tab {tab}, step {step} ({action})")
+        try:
+            return self.until(lambda: self._line(tab, step), f"no reply in tab {tab}, step {step} ({action})")
+        except RuntimeError:
+            for n in range(1,9):
+                log = self.home / f"steps-{n}.txt"
+                print(n, log.read_text("ascii").splitlines()[-12:] if log.exists() else None, flush=True)
+            raise
 
     def grid(self, tab):
         response = self.request(tab, "g")

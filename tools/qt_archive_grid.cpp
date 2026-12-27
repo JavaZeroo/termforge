@@ -72,11 +72,24 @@ void observe(const char* tab) {
     const auto file = std::fopen(log.c_str(), "wb");
     check(file != nullptr);
     const auto deadline = GetTickCount64() + 60000;
+    const auto trace_name = "steps-" + id + ".txt";
+    auto trace = std::fopen(trace_name.c_str(), "wb");
+    check(trace != nullptr);
+    const auto mark = [&](const char* phase, unsigned long value = 0) {
+        if (id.front() < '3') return;
+        std::fprintf(trace, "%llu %s %lu\n", static_cast<unsigned long long>(GetTickCount64()), phase, value);
+        std::fflush(trace);
+    };
+    mark("start");
     const auto get = [&]() {
         wchar_t key{};
         DWORD count{};
-        check(GetTickCount64() < deadline &&
-              ReadConsoleW(input, &key, 1, &count, nullptr) && count == 1 && key < 128);
+        mark("get");
+        check(GetTickCount64() < deadline);
+        const bool ok = ReadConsoleW(input, &key, 1, &count, nullptr) != FALSE;
+        const auto error = GetLastError();
+        mark(!ok ? "read-error" : (key < 128 ? "ascii" : "other"), ok ? count : error);
+        check(ok && count == 1 && key < 128);
         return static_cast<char>(key);
     };
     const auto expect_input = [&](std::wstring_view expected) {
@@ -114,7 +127,9 @@ void observe(const char* tab) {
             check(GetTickCount64() < deadline);
             Sleep(10);
         }
+        mark("request", step);
         const auto cmd = std::fopen(name.c_str(), "rb");
+        mark(cmd ? "opened" : "open-error", cmd ? 0 : errno);
         check(cmd != nullptr);
         const auto action = std::fgetc(cmd);
         int target_columns = 0, target_rows = 0;
@@ -144,7 +159,9 @@ void observe(const char* tab) {
                 continue;
             }
             write(output, L"\x1b[500;500H");
+            mark("placed");
             const auto reply = cpr();
+            mark("replied");
             const auto& r = info.srWindow;
             CONSOLE_SCREEN_BUFFER_INFO placed{};
             check(GetConsoleScreenBufferInfo(output, &placed) != FALSE);
@@ -245,6 +262,7 @@ void observe(const char* tab) {
             throw std::runtime_error("unexpected request");
         }
         std::fflush(file);
+        mark("flushed", step);
     }
     throw std::runtime_error("request limit");
 }
