@@ -1,6 +1,6 @@
-// Uses the same pinned application, Job, empty profile and loopback VT peer
-// as the action-context scenario. Only the disposable hosted VM has a clipboard.
+// Use a fresh local Shell or loopback Telnet profile in a disposable hosted VM.
 if (!hostedCI) throw Error('key-context requires disposable hosted VM');
+const shellPeer = typeof localShell !== 'undefined' && localShell;
 const chords = [
     ['ctrl-v', 86, CTRL, '\x16', 'TF-V'],
     ['shift-insert', 0x1000006, SHIFT, '', 'TF-INSERT'],
@@ -14,11 +14,13 @@ function guardTerminal() {
     if (!modalWidget().isNull() || !focused().equals(editor)) throw Error('terminal focus changed');
 }
 function selectCopyLine() {
+    const prefix = shellPeer ? 'BETA ' : 'TF-UNICODE:';
+    const count = Math.min(96, JSON.parse(textState()).lines);
     const selected = evalText(
-        '(function(){var t=window.activeText;for(var i=0;i<12;i++){' +
-        'if(t.lineText(i).indexOf("TF-UNICODE:")===0){t.gotoPosition(t.lineStart(i)+1);' +
+        '(function(){var t=window.activeText;for(var i=0;i<' + count + ';i++){' +
+        'if(t.lineText(i).indexOf(' + JSON.stringify(prefix) + ')===0){t.gotoPosition(t.lineStart(i)+1);' +
         't.selectLine();return t.selectionText();}}return "";})()');
-    if (selected !== 'TF-UNICODE:中文 e\u0301\n') throw Error('unexpected line selection');
+    if (selected !== prefix + '中文 e\u0301\n') throw Error('unexpected line selection');
 }
 send({kind:'probe_ready', station_isolated:true, scenario:'key-context'});
 Interceptor.attach(user.getExportByName('DispatchMessageW'), {onEnter() {
@@ -38,7 +40,7 @@ Interceptor.attach(user.getExportByName('DispatchMessageW'), {onEnter() {
         } else if (stage === 2) {
             key(tree, 0x1000004);
         } else if (stage === 3) {
-            if (!ready('vt')) return;
+            if (!ready(shellPeer ? 'shell' : 'vt')) return;
             focus(editor, 7);
         } else if (stage === 4) {
             guardTerminal();
@@ -55,8 +57,10 @@ Interceptor.attach(user.getExportByName('DispatchMessageW'), {onEnter() {
             key(editor, 124, 0, '|');
         } else if (stage === 7) {
             const peer = peerState();
-            if (!peer || !peer.received_hex.endsWith('7c') ||
-                peer.received_hex.split('7c').length !== index + 2) return;
+            if (!peer) return;
+            const data = shellPeer ? peer.received : peer.received_hex;
+            const fence = shellPeer ? '|' : '7c';
+            if (!data.endsWith(fence) || data.split(fence).length !== index + 2) return;
             if (++index === chords.length) {
                 send({kind:'scenario_complete', coverage:'key-context'});
                 finished = true;

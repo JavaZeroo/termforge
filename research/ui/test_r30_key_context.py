@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 from research.ui.r1_launch import run
-from research.ui.r30_key_context import IDS, LINE, SEEDS, shortcut_rows
+from research.ui.r30_key_context import IDS, LINE, SHELL_LINE, SEEDS, key_template, shortcut_rows
 
 
 class KeyContextTest(unittest.TestCase):
@@ -39,3 +39,15 @@ class KeyContextTest(unittest.TestCase):
                          self.messages + [{"type": "error"}]]:
             with self.assertRaises(ValueError):
                 shortcut_rows(messages, self.wire)
+
+    def test_shell_and_telnet_are_independent(self):
+        self.assertNotEqual(key_template(True), key_template(False))
+        self.assertIn("const localShell = true", key_template(True))
+        self.assertNotIn("const localShell = true", key_template(False))
+        with self.assertRaises(ValueError):
+            shortcut_rows(self.messages, self.wire, shell=True)
+        for index in (7, 9, 11):
+            self.messages[index]["payload"]["clipboard"] = SHELL_LINE + "\r\n"
+        self.assertEqual(shortcut_rows(self.messages, self.wire, shell=True)[4]["clipboard"], SHELL_LINE + "\r\n")
+        with self.assertRaises(ValueError):
+            shortcut_rows(self.messages, self.wire)

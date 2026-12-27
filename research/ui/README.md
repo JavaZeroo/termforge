@@ -86,8 +86,8 @@ ctest --test-dir build -C Release -R '^windterm_resize_(height|height_measured|c
 .venv/Scripts/python -m unittest research.tests.test_ui_probe research.tests.test_ui_typography -v
 ```
 
-## 远端终端的剪贴板快捷键
+## 本地 Shell 与回环 Telnet 的剪贴板快捷键
 
-`r1-reference.yml` 将已冻结的启动器和共用脚本复制到 `local/r2_drivers`，仅在该目录将 `r30_key_context.js` 作为 `action-context` 驱动。摘要要求模板指纹与新驱动完全匹配。这组观测 只在一次性 GitHub hosted Windows 上运行，沿用固定发行包、工具、独立 Job、空配置和单一回环 Telnet 会话。焦点须留在终端。先写入三个单行样本，分别发 Ctrl+V、Shift+Insert 和 Ctrl+Shift+V。再对同一条含汉字和组合重音的合成行调用 `selectLine()`，把剪贴板重置为对照值，分别发 Ctrl+Insert、Shift+Delete 和 Ctrl+Shift+C。每轮读回剪贴板并向独立 peer 发送 `|` 分隔符。这里发的是 Qt 5 键盘事件，未覆盖物理键盘布局。
+`r1-reference.yml` 在一次性 GitHub hosted Windows 上复制冻结的启动器，分别使用 `local/r2_drivers` 的 `action-context` 入口和 `local/r2_shell_drivers` 的 `text` 入口。`r30_key_context.js` 共用按键顺序，每轮都使用独立 Job、空配置和唯一的合成会话。Telnet 记录回环接收字节。本地 Shell 经 `r1_fixture.py` 记录 `msvcrt.getwch()` 读到的字符，另行转成 UTF-8 便于核对。焦点须留在终端。先写入三个单行样本，分别发 Ctrl+V、Shift+Insert 和 Ctrl+Shift+V。再对同一条含汉字和组合重音的合成行调用 `selectLine()`，把剪贴板重置为对照值，分别发 Ctrl+Insert、Shift+Delete 和 Ctrl+Shift+C。每轮读回剪贴板并向独立 peer 发送 `|` 分隔符。这里发的是 Qt 5 键盘事件，未覆盖物理键盘布局。
 
-`r30_key_context.py <运行目录1> <运行目录2> --out <摘要>` 核对两个新会话的来源、进程、探针、输入、顺序、完整性、对照和回收。仅导出相同的合成文本和限定字节。原始观测留在 runner。本机可用 `python -m unittest research.ui.test_r30_key_context` 核对拒绝路径，无需接触系统剪贴板。
+`r30_key_context.py <运行目录1> <运行目录2> --out <摘要>` 核对两次回环观测的来源、进程、探针、输入、顺序、完整性、对照和回收。另加 `--shell` 核对两次本地 Shell 观测。两类驱动、模板指纹和合成文本独立校验。仅导出相同的合成文本和限定字节。原始观测留在 runner。本机可用 `python -m unittest research.ui.test_r30_key_context` 核对拒绝路径，无需接触系统剪贴板。
