@@ -152,8 +152,7 @@ def exercise(display, pid):
                     else: counts[2]+=1
             print("IME root hit counts",name,counts,rects,[anchor.x,anchor.y],flush=True)
             check(sum(counts)==event["ink_px"] and counts[2]==0,"unknown hit owner")
-        else:
-            native.verify_visible(display, "ime-" + name, [(strip, None if composing else bytes((28, 28, 28)))])
+        native.verify_visible(display, "ime-" + name, [(strip, None if composing else bytes((28, 28, 28)))])
         result["events"].append(event)
         print("product Pinyin", json.dumps(event), flush=True)
 

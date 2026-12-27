@@ -30,6 +30,7 @@
 #include <QApplication>
 #include <QGuiApplication>
 #include <QInputMethodEvent>
+#include <QInputMethod>
 #include <QKeyEvent>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -140,6 +141,7 @@ class TerminalWidget final : public QWidget {
     // Uncommitted input-method composition. Commits go to the session as UTF-8;
     // cancelling is simply an empty preedit, so no partial text is ever written.
     QString preedit_;
+    QRect last_composing_cell_;
     bool input_method_closing_ = false;
     // Whole wheel detents only; the remainder is retained like the Win32
     // history path. A browsing page is projected from its source anchor.
@@ -990,6 +992,7 @@ class TerminalWidget final : public QWidget {
             if (!preedit.isEmpty()) ime_log("preedit", preedit);
             else if (!preedit_.isEmpty()) ime_log("cancel", QString());
             preedit_ = preedit;
+            last_composing_cell_ = preedit_.isEmpty() ? QRect() : inputMethodQuery(Qt::ImCursorRectangle).toRect();
             update();
         }
         const QString commit = event->commitString();
@@ -1577,6 +1580,14 @@ public:
         // method for geometry, not only on the next paint.
         if (grid_ready_) refresh_painted_page(model_.screen());
         update_scrollbar();
+        if (grid_ready_ && !preedit_.isEmpty() && !input_method_closing_ && model_.running() &&
+            isVisible() && hasFocus()) {
+            const QRect next = inputMethodQuery(Qt::ImCursorRectangle).toRect();
+            if (next != last_composing_cell_) {
+                last_composing_cell_ = next;
+                QGuiApplication::inputMethod()->update(Qt::ImCursorRectangle);
+            }
+        }
         update();
     }
     // Diagnostic observation of the owned display chain; tests only read it and
