@@ -6,6 +6,7 @@
 #include <QScopeGuard>
 #include "clipboard_reader.hpp"
 #include "cell_text_paint.hpp"
+#include "../../experiments/conpty/upstream/termforge_mouse_bytes.hpp"
 #include "../../experiments/shell/paste.hpp"
 #include "../../experiments/core/display_cursor.hpp"
 #include "../../experiments/core/history_view.hpp"
@@ -504,17 +505,28 @@ class TerminalWidget final : public QWidget {
         return {1 + qFloor((position.x() - margin) / cell_width_),
                 1 + qFloor((position.y() - margin) / cell_height_)};
     }
-    // Unmodified left-button reporting uses live grid coordinates. History
-    // browsing, other buttons and modifiers retain their own widget actions.
-    bool report_mouse(QMouseEvent* event) {
+    bool mouse_reporting_active() const {
         const auto& mode = model_.mouse_reporting();
+        return model_.running() && mode.active() && (mode.sgr || model_.uses_host_resize_maps());
+    }
+    void send_mouse_report(int button, QPoint cell, bool release, bool move,
+                           Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+        const auto& mode = model_.mouse_reporting();
+        const auto bytes = mode.encode(button, cell.x(), cell.y(), release, move,
+                                       modifiers.testFlag(Qt::ShiftModifier), modifiers.testFlag(Qt::ControlModifier));
+        if (!bytes.empty()) model_.send(mode.sgr ? bytes : termforge::conpty::frame_legacy_mouse(bytes));
+    }
+    // The active application owns live left-button gestures. History
+    // browsing and a selection already in progress remain local.
+    bool report_mouse(QMouseEvent* event) {
         const bool move = event->type() == QEvent::MouseMove;
         const bool release = event->type() == QEvent::MouseButtonRelease;
         const bool left = !move || event->buttons().testFlag(Qt::LeftButton);
         const bool supported_button = move ? event->buttons() == Qt::NoButton || event->buttons() == Qt::LeftButton
                                            : event->button() == Qt::LeftButton;
-        if (!mode.sgr || !mode.active() || !model_.running() || !supported_button) return false;
-        if (!reporting_left_ && (event->modifiers() != Qt::NoModifier || !preedit_.isEmpty() ||
+        if (!mouse_reporting_active() || !supported_button) return false;
+        const auto supported = Qt::ShiftModifier | Qt::AltModifier | Qt::ControlModifier;
+        if (!reporting_left_ && ((event->modifiers() & ~supported) || !preedit_.isEmpty() ||
                                  !viewport_.following() || selection_anchor_ || release || (move && left)))
             return false;
         const auto& screen = model_.screen();
@@ -532,10 +544,8 @@ class TerminalWidget final : public QWidget {
             double_click_time_.reset();
             reporting_left_ = true;
         }
-        if (!move || last_mouse_cell_ != cell) {
-            const auto bytes = mode.encode(left ? 0 : 3, cell.x(), cell.y(), release, move);
-            if (!bytes.empty()) model_.send(bytes);
-        }
+        if (!move || last_mouse_cell_ != cell)
+            send_mouse_report(left ? 0 : 3, cell, release, move, event->modifiers());
         last_mouse_cell_ = cell;
         if (release) reporting_left_ = false;
         event->accept();
@@ -634,14 +644,13 @@ class TerminalWidget final : public QWidget {
         if (delta == 0) {
             QWidget::wheelEvent(event); return;
         }
-        const auto& mode = model_.mouse_reporting();
-        if (mode.sgr && mode.active() && viewport_.following() && preedit_.isEmpty() &&
+        if (mouse_reporting_active() && viewport_.following() && preedit_.isEmpty() &&
             event->modifiers() == Qt::NoModifier && event->buttons() == Qt::NoButton) {
             const auto cell = mouse_cell(event->position());
             const auto& screen = model_.screen();
             if (cell.x() >= 1 && cell.x() <= screen.width() && cell.y() >= 1 && cell.y() <= screen.height()) {
                 // The application receives one report per vertical wheel event, including a partial detent.
-                model_.send(mode.encode(delta > 0 ? 64 : 65, cell.x(), cell.y(), false, false));
+                send_mouse_report(delta > 0 ? 64 : 65, cell, false, false);
                 event->accept();
                 return;
             }
@@ -1244,9 +1253,9 @@ public:
     }
     void refresh_session() {
         const auto& mouse = model_.mouse_reporting();
-        const bool hover = mouse.sgr && mouse.any_motion;
+        const bool hover = mouse_reporting_active() && mouse.any_motion;
         if (hasMouseTracking() != hover) setMouseTracking(hover);
-        if (!mouse.sgr || !mouse.active() || !model_.running()) {
+        if (!mouse_reporting_active()) {
             last_mouse_cell_.reset();
             reporting_left_ = false;
         }

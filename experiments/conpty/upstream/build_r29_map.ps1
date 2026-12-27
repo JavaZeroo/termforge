@@ -111,6 +111,7 @@ try {
         'src/host/output.cpp' = '56dafa59711fe591b6bd6eaae934079252720621a41ccf775fd5a56731881cdd'
         'src/host/screenInfo.cpp' = 'fced7e15d63ce8e7cf791d09fd1ba57a46a7bf65430e8770a372340650b483b0'
         'src/host/screenInfo.hpp' = 'a6ea94d71190d758429a8684887d5a60809cee1b5da4c7364facebfe9cfb003c'
+        'src/host/stream.cpp' = '78c7275b5769a4462b9d4dcaf3466d1a5b9d4a28b7a860458b1cb0f3cecfe72d'
         'src/terminal/adapter/adaptDispatch.cpp' = '8a3efbcb63c1023dc138e49aed90eeb36ac75f67de1a348ab969440894813560'
         'src/terminal/adapter/adaptDispatch.hpp' = 'db406433e54c4b8857da7aa686ee4cc481e419b4f5b735b742dca5804e00939f'
         'src/terminal/parser/InputStateMachineEngine.cpp' = '08bb07a77eeead47dec9fbae36e315389446021255f5b0378a4f1fd014ffc621'

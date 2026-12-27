@@ -609,6 +609,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
     termforge_qt_smoke(qt_cpp_shell qt_cpp_shell_smoke 35)
 
     termforge_qt_test_target(qt_mouse_reporting_test mouse_reporting_test.cpp qt-mouse-bin)
+    termforge_qt_smoke(qt_mouse_octets qt_mouse_reporting_test 35 ARGS
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-mouse-octets.json")
     termforge_qt_smoke(qt_mouse_reporting qt_mouse_reporting_test 35 ARGS
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-mouse-reporting.json")
 

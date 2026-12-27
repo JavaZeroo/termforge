@@ -97,8 +97,16 @@ static void mouse_reporting_modes() {
         p.feed("\x1b[?1002l\x1b[?1000h");
         check(mouse.encode(0, 10, 3, false, true).empty(), "press/release tracking reported motion");
         p.feed("\x1b[?1006l");
-        check(mouse.encode(0, 7, 3, false, false).empty(), "tracking alone produced a legacy press");
-        check(mouse.encode(0, 100, 3, true, false).empty(), "SGR-off release reached the input stream");
+        check(mouse.encode(0, 7, 3, false, false) == "\x1b[M '#", "VT200 press differs");
+        check(mouse.encode(0, 100, 3, true, false) == "\x1b[M#\x84#", "legacy release is not one octet");
+        check(mouse.encode(0, 223, 500, true, false) == "\x1b[M#\xff\xff", "legacy edges did not saturate");
+        check(mouse.encode(0, 224, 95, false, true).empty(), "VT200 reported motion");
+        p.feed("\x1b[?1002h");
+        check(mouse.encode(0, 96, 100, false, true, true, true) == "\x1b[MT\x80\x84", "legacy modified motion");
+        check(mouse.encode(64, 7, 3, false, false) == "\x1b[M\x60'#", "legacy wheel up");
+        p.feed("\x1b[?1006h");
+        check(mouse.encode(0, 500, 200, false, true, true, true) == "\x1b[<52;500;200M", "SGR modified motion");
+        check(mouse.encode(0, 500, 200, true, false, false, true) == "\x1b[<16;500;200m", "SGR Ctrl release");
         p.feed("\x1b[?1006h\x1b" "c");
         check(!mouse.active() && !mouse.sgr, "RIS retained mouse mode");
         p.finish();

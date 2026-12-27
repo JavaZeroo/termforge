@@ -10,9 +10,12 @@ namespace {
 using namespace termforge::qt;
 using namespace termforge::qt::tui_test;
 
-int receive(bool native) {
+enum class ReadPath { wide, bytes, records };
+
+int receive(bool native, ReadPath path = ReadPath::wide) {
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE), output = GetStdHandle(STD_OUTPUT_HANDLE);
-    if (!SetConsoleMode(input, native ? ENABLE_MOUSE_INPUT | ENABLE_EXTENDED_FLAGS : ENABLE_VIRTUAL_TERMINAL_INPUT) ||
+    if (!SetConsoleCP(CP_UTF8) ||
+        !SetConsoleMode(input, native ? ENABLE_MOUSE_INPUT | ENABLE_EXTENDED_FLAGS : ENABLE_VIRTUAL_TERMINAL_INPUT) ||
         !SetConsoleMode(output, ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING)) return 2;
     std::ifstream requests("sources.hex");
     std::ofstream capture("received.txt", std::ios::binary);
@@ -35,9 +38,22 @@ int receive(bool native) {
                            QByteArray::number(static_cast<qulonglong>(m.dwEventFlags)) + '/';
                 }
                 if (rec.EventType == KEY_EVENT && rec.Event.KeyEvent.bKeyDown && rec.Event.KeyEvent.uChar.UnicodeChar == L'|') break;
+            } else if (path == ReadPath::bytes) {
+                char byte{};
+                if (!ReadFile(input, &byte, 1, &n, nullptr) || n != 1) return 9;
+                row += byte;
+                if (byte == '|') break;
+            } else if (path == ReadPath::records) {
+                INPUT_RECORD event{};
+                if (!ReadConsoleInputW(input, &event, 1, &n) || n != 1) return 10;
+                if (event.EventType != KEY_EVENT || !event.Event.KeyEvent.bKeyDown) continue;
+                const auto& key = event.Event.KeyEvent;
+                if (key.uChar.UnicodeChar > 255 || key.dwControlKeyState != 0 || key.wRepeatCount != 1) return 11;
+                row += static_cast<char>(key.uChar.UnicodeChar);
+                if (key.uChar.UnicodeChar == L'|') break;
             } else {
                 wchar_t key{};
-                if (!ReadConsoleW(input, &key, 1, &n, nullptr) || n != 1 || key > 127) return 6;
+                if (!ReadConsoleW(input, &key, 1, &n, nullptr) || n != 1 || key > 255) return 6;
                 row += static_cast<char>(key);
                 if (key == L'|') break;
             }
@@ -177,7 +193,8 @@ void wheel_events(TerminalWidget& terminal, const QJsonArray& deltas, QPoint fir
 }
 
 QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool hover = false,
-                   QSize grid = {91, 25}, QPoint end_cell = {10, 3}, QSize drag_resize = {}, bool pointer = true) {
+                   QSize grid = {91, 25}, QPoint end_cell = {10, 3}, QSize drag_resize = {}, bool pointer = true,
+                   ReadPath path = ReadPath::wide) {
     QTemporaryDir workspace;
     require(workspace.isValid(), "workspace unavailable");
     QByteArray sources;
@@ -197,8 +214,10 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
     QApplication::processEvents();
     require(model.screen().width() == grid.width() && model.screen().height() == grid.height(),
             "initial grid differs from the requested widget area");
+    const auto receiver = native ? L"--native-child" : path == ReadPath::bytes ? L"--byte-child" :
+                          path == ReadPath::records ? L"--record-child" : L"--vt-child";
     require(model.start(QCoreApplication::applicationFilePath().toStdWString(),
-                        native ? L"--native-child" : L"--vt-child", workspace.path().toStdWString(), observe_input),
+                        receiver, workspace.path().toStdWString(), observe_input),
             "could not start mouse receiver");
     require(model.uses_host_resize_maps(), "fixed source ConPTY required");
     const auto point = [&](int column, int row = 3) {
@@ -219,7 +238,16 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
             physical_drag(terminal, point(7), point(10));
             QTest::keyClicks(&terminal, "|");
         } else {
-            if (pointer) QTest::mousePress(&terminal, Qt::LeftButton, Qt::NoModifier, point(7));
+            const auto action = phases.at(i).toObject();
+            const auto from = action["start"].toArray(), to = action["end"].toArray();
+            const auto start = from.isEmpty() ? point(7) : point(from.at(0).toInt(), from.at(1).toInt());
+            const auto end = to.isEmpty() ? point(end_cell.x(), end_cell.y()) : point(to.at(0).toInt(), to.at(1).toInt());
+            const auto names = action["modifiers"].toString();
+            Qt::KeyboardModifiers mods;
+            if (names == "all" || names.contains("ctrl")) mods |= Qt::ControlModifier;
+            if (names == "all" || names.contains("shift")) mods |= Qt::ShiftModifier;
+            if (names == "all" || names.contains("alt")) mods |= Qt::AltModifier;
+            if (pointer) QTest::mousePress(&terminal, Qt::LeftButton, mods, start);
             if (drag_resize.isValid()) {
                 const auto before_resize = model.resize_state();
                 resize(terminal, drag_resize.width(), drag_resize.height());
@@ -242,16 +270,17 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
                                   {"acknowledged_revision", static_cast<qint64>(actual.transport_revision)}};
             }
             if (pointer) {
-                const auto end = point(end_cell.x(), end_cell.y());
-                QMouseEvent move(QEvent::MouseMove, end, terminal.mapToGlobal(end), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent move(QEvent::MouseMove, end, terminal.mapToGlobal(end), Qt::NoButton, Qt::LeftButton, mods);
                 QApplication::sendEvent(&terminal, &move);
-                QTest::mouseRelease(&terminal, Qt::LeftButton, Qt::NoModifier, end);
+                QTest::mouseRelease(&terminal, Qt::LeftButton, mods, end);
             }
             if (hover) {
                 QMouseEvent hover_event(QEvent::MouseMove, point(13), terminal.mapToGlobal(point(13)),
                                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
                 QApplication::sendEvent(&terminal, &hover_event);
             }
+            if (path == ReadPath::bytes)
+                require(model.send(std::string("\xc3\xa9\xc3\xbf")), "ordinary UTF-8 after mouse input rejected");
             QTest::keyClicks(&terminal, "|");
         }
         selections.append(terminal.has_selection());
@@ -285,12 +314,85 @@ QJsonObject stage(const QJsonObject& initial, const QByteArray& modes) {
     return phase;
 }
 
+// Decode the expected octets directly from the reference. Do not use the product
+// mouse encoder to construct the expected host-to-ConPTY stream.
+QByteArray host_input(const QByteArray& input) {
+    QByteArray out;
+    for (qsizetype i = 0; i < input.size();) {
+        if (input.mid(i, 3) == "\x1b[M") {
+            require(i + 6 <= input.size(), "truncated legacy reference");
+            out += "\x1b[>21574";
+            for (qsizetype j = 3; j < 6; ++j)
+                out += ';' + QByteArray::number(static_cast<unsigned char>(input.at(i + j)));
+            out += 'M';
+            i += 6;
+        } else out += input.at(i++);
+    }
+    return out;
+}
+
 void expect_single(const QJsonObject& observation, const QByteArray& bytes, bool local_selection) {
     const auto hex = QString::fromLatin1(bytes.toHex());
-    require(observation["child"].toArray() == QJsonArray{hex} && observation["transport_hex"].toString() == hex,
+    require(observation["child"].toArray() == QJsonArray{hex} &&
+            observation["transport_hex"].toString() == QString::fromLatin1(host_input(bytes).toHex()),
             "wide-grid transport or VT byte sequence differs");
     require(observation["selection_after"].toArray() == QJsonArray{local_selection},
             "application mouse and local selection ownership differ");
+}
+
+QJsonObject compare_octets(const QJsonObject& reference) {
+    int cases = 0;
+    const auto compare = [&](const char* group, QSize grid, QSize larger, ReadPath path) {
+        const auto stages = reference[group].toObject()["stages"].toArray();
+        const std::string_view name(group);
+        require(stages.size() == (name == "bounds" ? 12 : name == "grow" ? 1 : 8),
+                "incomplete original mouse coordinate references");
+        QJsonArray expected;
+        QByteArray transport;
+        for (qsizetype i = 0; i < stages.size(); ++i) {
+            const auto phase = stages.at(i).toObject();
+            auto bytes = QByteArray::fromHex(phase["received_hex"].toString().toLatin1());
+            require(bytes.endsWith('|'), "missing gesture delimiter");
+            if (name == "mods") {
+                // Keep the observed modifier bits and preserve the actual
+                // held button and release identity required by the SGR policy.
+                constexpr int flags[] = {0, 4, 16, 0, 20, 16, 4, 20};
+                const auto code = flags[i];
+                const auto prefix = "\x1b[<" + QByteArray::number(code) + ";7;3M\x1b[<" +
+                                    QByteArray::number(code + 32) + ";10;3";
+                require(bytes == prefix + "m\x1b[<" + QByteArray::number(code + 3) + ";10;3m|",
+                        "original SGR modifier bits differ");
+                bytes = prefix + "M\x1b[<" + QByteArray::number(code) + ";10;3m|";
+            } else if (phase["control"].toString() == "sgr") {
+                require(bytes == "\x1b[<0;498;199M\x1b[<32;500;200m\x1b[<3;500;200m|", "original SGR edge differs");
+                bytes = "\x1b[<0;498;199M\x1b[<32;500;200M\x1b[<0;500;200m|";
+            }
+            if (path == ReadPath::bytes)
+                bytes.insert(bytes.size() - 1, "\xc3\xa9\xc3\xbf");
+            expected.append(QString::fromLatin1(bytes.toHex()));
+            transport += host_input(bytes);
+        }
+        if (larger.isValid()) transport += "\x1b[12;1R";
+        const auto actual = sample(stages, false, false, false, grid, {}, larger, true, path);
+        if (actual["child"].toArray() != expected ||
+            actual["transport_hex"].toString() != QString::fromLatin1(transport.toHex())) {
+            std::cerr << group << " mouse read path=" << static_cast<int>(path) << " expected="
+                      << QJsonDocument(expected).toJson(QJsonDocument::Compact).constData() << " actual="
+                      << QJsonDocument(actual).toJson(QJsonDocument::Compact).constData() << '\n';
+            throw std::runtime_error("original mouse coordinates or surrounding bytes differ");
+        }
+        for (const auto selected : actual["selection_after"].toArray())
+            require(!selected.toBool(), "application drag started a local selection");
+        cases += static_cast<int>(stages.size());
+    };
+    for (const auto path : {ReadPath::wide, ReadPath::bytes, ReadPath::records}) {
+        compare("bounds", {500, 200}, {}, path);
+        compare("grow", {91, 25}, {134, 25}, path);
+    }
+    compare("oldmods", {134, 25}, {}, ReadPath::bytes);
+    compare("mods", {134, 25}, {}, ReadPath::bytes);
+    return {{"stages", cases}, {"legacy_max", 223}, {"high_row_and_column", true},
+            {"post_mouse_utf8", true}, {"read_file", true}, {"console_w", true}, {"input_records", true}};
 }
 
 QJsonObject compare_wheel(const QJsonObject& reference, QJsonArray phases, bool physical) {
@@ -305,10 +407,9 @@ QJsonObject compare_wheel(const QJsonObject& reference, QJsonArray phases, bool 
         auto phase = phases.at(i).toObject();
         phase["wheel_deltas"] = deltas;
         phases[i] = phase;
-        // Legacy (non-SGR) handling remains local, as in the drag contract.
-        const auto bytes = i == 1 ? peer.at(0).toString() : peer.at(i).toString();
+        const auto bytes = peer.at(i).toString();
         expected.append(bytes);
-        writes += bytes;
+        writes += QString::fromLatin1(host_input(QByteArray::fromHex(bytes.toLatin1())).toHex());
     }
     if (physical) {
         auto active = stage(phases.at(0).toObject(), "\x1b[?1000h\x1b[?1006h");
@@ -345,12 +446,19 @@ QJsonObject compare_wheel(const QJsonObject& reference, QJsonArray phases, bool 
 int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--native-child") return receive(true);
     if (argc == 2 && std::string_view(argv[1]) == "--vt-child") return receive(false);
+    if (argc == 2 && std::string_view(argv[1]) == "--byte-child") return receive(false, ReadPath::bytes);
+    if (argc == 2 && std::string_view(argv[1]) == "--record-child") return receive(false, ReadPath::records);
     if (argc != 2 || !owned_job_ready()) return 2;
     QApplication app(argc, argv);
     try {
         QFile reference(app.arguments()[1]);
         require(reference.open(QIODevice::ReadOnly), "missing reference");
         const auto record = QJsonDocument::fromJson(reference.readAll()).object();
+        if (record.contains("bounds")) {
+            const auto result = compare_octets(record);
+            std::cout << QJsonDocument(result).toJson(QJsonDocument::Compact).constData() << '\n';
+            return 0;
+        }
         const auto phases = record["stages"].toArray();
         require(phases.size() == 7, "incomplete WindTerm reference");
         // Baseline press/release bytes come from the original peer. The user
@@ -383,11 +491,11 @@ int main(int argc, char** argv) {
         QJsonArray expected;
         QString all_writes;
         for (qsizetype i = 0; i < phases.size(); ++i) {
-            auto bytes = i == 1 ? QStringLiteral("7c") : phases[i].toObject()["received_hex"].toString();
+            auto bytes = phases[i].toObject()["received_hex"].toString();
             if (i == 2) bytes = QString::fromLatin1((press + release + '|').toHex());
             if (i == 3 || i == 4) bytes = standard;
             expected.append(bytes);
-            all_writes += bytes;
+            all_writes += QString::fromLatin1(host_input(QByteArray::fromHex(bytes.toLatin1())).toHex());
         }
         require(result["child"].toArray() == expected && result["transport_hex"].toString() == all_writes,
                 "mouse-mode transport or VT receiver differs from the accepted seven stages");
@@ -396,26 +504,28 @@ int main(int argc, char** argv) {
         const auto hover = sample(phases, false, false, true);
         require(hover["child"].toArray() == hover_expected, "hover should only report a new cell in any-motion tracking");
         const auto initial = phases[0].toObject();
-        // A legacy press on a small grid can end on a newly exposed high-bit
-        // column after a resize. The product never starts such a report.
+        // A legacy gesture can cross the high-bit boundary while held.
         const auto legacy = stage(initial, "\x1b[?1002h\x1b[?1006h\x1b[?1006l");
         const auto narrow = sample(QJsonArray{legacy}, false, false);
-        expect_single(narrow, "|", true);
+        expect_single(narrow, "\x1b[M '#\x1b[M@*#\x1b[M#*#|", false);
         const auto wide = sample(QJsonArray{legacy}, false, false, false, {134,25}, {100,3});
-        expect_single(wide, "|", true);
+        const auto crossing = QByteArray::fromHex("1b5b4d2027231b5b4d4084231b5b4d2384237c");
+        expect_single(wide, crossing, false);
         const auto grow = sample(QJsonArray{legacy}, false, false, false, {91,25}, {100,3}, {134,25});
         const auto no_pointer = sample(QJsonArray{legacy}, false, false, false, {91,25}, {100,3}, {134,25}, false);
         // After it consumes '|', the real child asks for its new console grid.
         // ConPTY queries the host cursor during that API call and consumes the
         // returned CPR itself. Both samples must account for every input byte.
-        for (const auto& resized : {grow, no_pointer}) {
-            if (resized["child"].toArray() != QJsonArray{QStringLiteral("7c")} ||
-                resized["transport_hex"].toString() != QStringLiteral("7c1b5b31323b3152") ||
+        const auto verify_grow = [](const QJsonObject& resized, const QByteArray& keys) {
+            if (resized["child"].toArray() != QJsonArray{QString::fromLatin1(keys.toHex())} ||
+                resized["transport_hex"].toString() != QString::fromLatin1((host_input(keys) + "\x1b[12;1R").toHex()) ||
                 resized["output_hex"].toString().count(QStringLiteral("1b5b366e")) != 1) {
                 std::cerr << QJsonDocument(resized).toJson(QJsonDocument::Compact).constData() << '\n';
-                throw std::runtime_error("resized legacy grid expected only the delimiter and host cursor reply");
+                throw std::runtime_error("resized legacy gesture or host cursor reply differs");
             }
-        }
+        };
+        verify_grow(grow, crossing);
+        verify_grow(no_pointer, "|");
         const auto sgr = stage(initial, "\x1b[?1002h\x1b[?1006h");
         const auto edge = sample(QJsonArray{sgr}, false, false, false, {500,200}, {500,200});
         expect_single(edge, press + "\x1b[<32;500;200M\x1b[<0;500;200m|", false);

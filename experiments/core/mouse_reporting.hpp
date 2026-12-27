@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 
 namespace termforge {
@@ -20,12 +21,22 @@ struct MouseReporting {
         }
     }
 
-    // SGR mouse reports carry one-based coordinates and the actual button identity.
-    std::string encode(int button, int column, int row, bool release, bool move) const {
-        if (!sgr || !active() || column < 1 || row < 1 ||
+    // The original left-button reports carry Shift and Ctrl, with no Alt bit.
+    // Legacy reports use three octets, not UTF-8 characters.
+    std::string encode(int button, int column, int row, bool release, bool move,
+                       bool shift = false, bool control = false) const {
+        if (!active() || column < 1 || row < 1 ||
             (move && !any_motion && (!button_motion || button == 3)))
             return {};
-        const int code = button + (move ? 32 : 0);
+        const int code = ((!sgr && release) ? 3 : button) + (move ? 32 : 0) +
+                         (shift ? 4 : 0) + (control ? 16 : 0);
+        if (!sgr) {
+            std::string report = "\x1b[M";
+            report += static_cast<char>(32 + code);
+            report += static_cast<char>(32 + (std::min)(column, 223));
+            report += static_cast<char>(32 + (std::min)(row, 223));
+            return report;
+        }
         return "\x1b[<" + std::to_string(code) + ";" + std::to_string(column) + ";" +
                std::to_string(row) + (release ? "m" : "M");
     }

@@ -1,0 +1,433 @@
+{
+  "reference": "WindTerm 2.7.0 Windows x64",
+  "input": "Qt window events on a non-input desktop. Each fresh session uses only an owned synthetic loopback Telnet profile. A vertical bar follows each gesture.",
+  "matching_fresh_sessions_per_group": 2,
+  "grid_origin": 1,
+  "press_move_release": "Left down from start, move with left held, left up at end. All coordinates in live terminal cells.",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "bounds": {
+    "grid": [
+      612,
+      215
+    ],
+    "cell": [
+      3,
+      6
+    ],
+    "peer_sha256": "b17a9deffe925075fa9d63433e813088757046c33f2e9e536b2fb1addd962fbb",
+    "setup": "After opening the synthetic session zoom out six times, then resize to 2890 x 2120. The final row marker permits high row coordinates. The last control uses SGR.",
+    "wire": "Original octets before Telnet decoding. A literal ff is sent without Telnet doubling. Decoded Telnet text would discard it and the next coordinate.",
+    "stages": [
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f305f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d2027231b5b4d402a231b5b4d232a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f315f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d207e231b5b4d407f231b5b4d237f237c",
+        "start": [
+          94,
+          3
+        ],
+        "end": [
+          95,
+          3
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f325f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d207f231b5b4d4080231b5b4d2380237c",
+        "start": [
+          95,
+          3
+        ],
+        "end": [
+          96,
+          3
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f335f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d2080231b5b4d4084231b5b4d2384237c",
+        "start": [
+          96,
+          3
+        ],
+        "end": [
+          100,
+          3
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f345f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d20277f1b5b4d4027841b5b4d2327847c",
+        "start": [
+          7,
+          95
+        ],
+        "end": [
+          7,
+          100
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f355f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d20e7841b5b4d40e9851b5b4d23e9857c",
+        "start": [
+          199,
+          100
+        ],
+        "end": [
+          201,
+          101
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f365f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d20fd231b5b4d40fe231b5b4d23fe237c",
+        "start": [
+          221,
+          3
+        ],
+        "end": [
+          222,
+          3
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f375f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d20fe841b5b4d40ff851b5b4d23ff857c",
+        "start": [
+          222,
+          100
+        ],
+        "end": [
+          223,
+          101
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f385f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d20ff231b5b4d40ff231b5b4d23ff237c",
+        "start": [
+          223,
+          3
+        ],
+        "end": [
+          224,
+          3
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f395f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d20ff231b5b4d40ff231b5b4d23ff237c",
+        "start": [
+          255,
+          3
+        ],
+        "end": [
+          256,
+          3
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3230313b3148424f554e441b5b333b314854465f53544147455f31305f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d20ffe71b5b4d40ffe81b5b4d23ffe87c",
+        "start": [
+          498,
+          199
+        ],
+        "end": [
+          500,
+          200
+        ]
+      },
+      {
+        "sent_hex": "1b5b3f31303036681b5b3230313b3148424f554e441b5b333b314854465f53544147455f31315f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c303b3439383b3139394d1b5b3c33323b3530303b3230306d1b5b3c333b3530303b3230306d7c",
+        "control": "sgr",
+        "start": [
+          498,
+          199
+        ],
+        "end": [
+          500,
+          200
+        ]
+      }
+    ]
+  },
+  "grow": {
+    "grid": [
+      134,
+      25
+    ],
+    "cell": [
+      8,
+      18
+    ],
+    "peer_sha256": "15ba229e450a113a7c3c1502f9bd046db97759ef590973598bbb32819931bd4d",
+    "initial_grid": [
+      91,
+      25
+    ],
+    "setup": "Resize from 1360 x 860 to 1880 x 860 after the press. Wait for the new Telnet grid before moving.",
+    "stages": [
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f305f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d2027231b5b4d4084231b5b4d2384237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          100,
+          3
+        ]
+      }
+    ]
+  },
+  "mods": {
+    "grid": [
+      134,
+      25
+    ],
+    "cell": [
+      8,
+      18
+    ],
+    "peer_sha256": "8d7468eaeb46452e09ed9e05ebdeb79a58bc19e5dc159e5e59239c5f79e9da13",
+    "stages": [
+      {
+        "sent_hex": "1b5b3f31303032681b5b3f31303036681b5b333b314854465f53544147455f305f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c303b373b334d1b5b3c33323b31303b336d1b5b3c333b31303b336d7c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "none"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3f31303036681b5b333b314854465f53544147455f315f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c343b373b334d1b5b3c33363b31303b336d1b5b3c373b31303b336d7c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "shift"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3f31303036681b5b333b314854465f53544147455f325f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c31363b373b334d1b5b3c34383b31303b336d1b5b3c31393b31303b336d7c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "ctrl"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3f31303036681b5b333b314854465f53544147455f335f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c303b373b334d1b5b3c33323b31303b336d1b5b3c333b31303b336d7c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "alt"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3f31303036681b5b333b314854465f53544147455f345f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c32303b373b334d1b5b3c35323b31303b336d1b5b3c32333b31303b336d7c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "ctrl-shift"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3f31303036681b5b333b314854465f53544147455f355f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c31363b373b334d1b5b3c34383b31303b336d1b5b3c31393b31303b336d7c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "ctrl-alt"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3f31303036681b5b333b314854465f53544147455f365f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c343b373b334d1b5b3c33363b31303b336d1b5b3c373b31303b336d7c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "shift-alt"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b3f31303036681b5b333b314854465f53544147455f375f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b3c32303b373b334d1b5b3c35323b31303b336d1b5b3c32333b31303b336d7c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "all"
+      }
+    ]
+  },
+  "oldmods": {
+    "grid": [
+      134,
+      25
+    ],
+    "cell": [
+      8,
+      18
+    ],
+    "peer_sha256": "8f9f6ff2c167a6a4cfcf795cc88a7bd26a14f73ffa46e21555665ba1e83f7181",
+    "stages": [
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f305f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d2027231b5b4d402a231b5b4d232a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "none"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f315f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d2427231b5b4d442a231b5b4d272a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "shift"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f325f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d3027231b5b4d502a231b5b4d332a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "ctrl"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f335f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d2027231b5b4d402a231b5b4d232a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "alt"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f345f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d3427231b5b4d542a231b5b4d372a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "ctrl-shift"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f355f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d3027231b5b4d502a231b5b4d332a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "ctrl-alt"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f365f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d2427231b5b4d442a231b5b4d272a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "shift-alt"
+      },
+      {
+        "sent_hex": "1b5b3f31303032681b5b333b314854465f53544147455f375f4d4f5553451b5b31323b3148",
+        "received_hex": "1b5b4d3427231b5b4d542a231b5b4d372a237c",
+        "start": [
+          7,
+          3
+        ],
+        "end": [
+          10,
+          3
+        ],
+        "modifiers": "all"
+      }
+    ]
+  }
+}

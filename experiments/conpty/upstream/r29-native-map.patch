@@ -668,17 +668,41 @@ diff --git a/src/host/getset.cpp b/src/host/getset.cpp
 diff --git a/src/host/inputBuffer.cpp b/src/host/inputBuffer.cpp
 --- a/src/host/inputBuffer.cpp
 +++ b/src/host/inputBuffer.cpp
-@@ -284,0 +285 @@
+@@ -4,0 +5 @@
++#include "termforge_mouse_bytes.hpp"
+@@ -19,0 +21,9 @@
++// Synthetic octets have no physical key. Do not expose their internal tag
++// through ReadConsoleInput or re-encode them as ordinary typed text.
++static bool IsMouseOctet(const INPUT_RECORD& record) noexcept
++{
++    const auto& key = record.Event.KeyEvent;
++    return record.EventType == KEY_EVENT && key.bKeyDown && !key.wVirtualKeyCode && !key.wVirtualScanCode &&
++           key.dwControlKeyState == termforge::conpty::mouse_octet && key.uChar.UnicodeChar <= 255;
++}
++
+@@ -284,0 +295 @@
 +    MappedResizeRead.reset();
-@@ -334,0 +336 @@
+@@ -334,0 +346 @@
 +    MappedResizeRead.reset();
-@@ -348,0 +351 @@
+@@ -348,0 +361 @@
 +    MappedResizeRead.reset();
-@@ -380,0 +384,4 @@
+@@ -380,0 +394,4 @@
 +    if (Stream)
 +    {
 +        MappedResizeRead.reset();
 +    }
+@@ -400,0 +418,5 @@
++            const bool mouseOctet = IsMouseOctet(event);
++            if (mouseOctet && !Stream)
++            {
++                event.Event.KeyEvent.dwControlKeyState = 0;
++            }
+@@ -410 +432 @@
+-            if (Unicode)
++            if (Unicode || mouseOctet)
+@@ -706 +728 @@
+-        if (vtInputMode)
++        if (vtInputMode && !IsMouseOctet(inEvent))
 diff --git a/src/host/inputBuffer.hpp b/src/host/inputBuffer.hpp
 --- a/src/host/inputBuffer.hpp
 +++ b/src/host/inputBuffer.hpp
@@ -810,6 +834,30 @@ diff --git a/src/host/screenInfo.hpp b/src/host/screenInfo.hpp
 +    // A successful alternate-buffer map makes this exact position authoritative.
 +    // Access only while holding the console lock.
 +    std::optional<til::point> _mappedCursor;
+diff --git a/src/host/stream.cpp b/src/host/stream.cpp
+--- a/src/host/stream.cpp
++++ b/src/host/stream.cpp
+@@ -4,0 +5 @@
++#include "termforge_mouse_bytes.hpp"
+@@ -423 +424,2 @@
+-        status = GetChar(&inputBuffer, &wch, noDataReadYet, nullptr, nullptr, nullptr);
++        DWORD state{};
++        status = GetChar(&inputBuffer, &wch, noDataReadYet, nullptr, nullptr, &state);
+@@ -429,2 +431,12 @@
+-        std::wstring_view wchView{ &wch, 1 };
+-        inputBuffer.Consume(unicode, wchView, writer);
++        // Raw byte reads must not expand coordinates 128..255 into two
++        // UTF-8 bytes. Wide reads still receive the corresponding WCHAR.
++        if (!unicode && state == termforge::conpty::mouse_octet && wch <= 255)
++        {
++            writer.front() = static_cast<char>(wch);
++            writer = writer.subspan(1);
++        }
++        else
++        {
++            std::wstring_view wchView{ &wch, 1 };
++            inputBuffer.Consume(unicode, wchView, writer);
++        }
 diff --git a/src/terminal/adapter/adaptDispatch.cpp b/src/terminal/adapter/adaptDispatch.cpp
 --- a/src/terminal/adapter/adaptDispatch.cpp
 +++ b/src/terminal/adapter/adaptDispatch.cpp
@@ -1026,12 +1074,14 @@ diff --git a/src/terminal/adapter/adaptDispatch.hpp b/src/terminal/adapter/adapt
 diff --git a/src/terminal/parser/InputStateMachineEngine.cpp b/src/terminal/parser/InputStateMachineEngine.cpp
 --- a/src/terminal/parser/InputStateMachineEngine.cpp
 +++ b/src/terminal/parser/InputStateMachineEngine.cpp
-@@ -92 +92 @@
+@@ -4,0 +5 @@
++#include "termforge_mouse_bytes.hpp"
+@@ -92 +93 @@
 -InputStateMachineEngine::InputStateMachineEngine(std::unique_ptr<IInteractDispatch> pDispatch) :
 +InputStateMachineEngine::InputStateMachineEngine(std::unique_ptr<IInteractDispatch> pDispatch, const bool captureStartupDA1) :
-@@ -93,0 +94 @@
+@@ -93,0 +95 @@
 +    _captureStartupDA1{ captureStartupDA1 },
-@@ -98,0 +100,12 @@
+@@ -98,0 +101,12 @@
 +bool InputStateMachineEngine::CaptureMappedCursorReport(const til::point position) noexcept
 +{
 +    // Ordered writes and input dispatch both hold the console lock. At most
@@ -1044,27 +1094,61 @@ diff --git a/src/terminal/parser/InputStateMachineEngine.cpp b/src/terminal/pars
 +    return true;
 +}
 +
-@@ -426,0 +440,6 @@
+@@ -426,0 +441,6 @@
 +        if (_mappedCursorReport && parameters.size() == 2 &&
 +            _mappedCursorReport->y == parameters.at(0) - 1 && _mappedCursorReport->x == parameters.at(1) - 1)
 +        {
 +            _mappedCursorReport.reset();
 +            return true;
 +        }
-@@ -496 +515 @@
+@@ -496 +516 @@
 -        if (_deviceAttributes.load(std::memory_order_relaxed) == 0)
 +        if (_captureStartupDA1 && _deviceAttributes.load(std::memory_order_relaxed) == 0)
+@@ -520,0 +541,31 @@
++    case CsiActionCodes::LegacyMouseOctets:
++    {
++        // Ordinary ConPTY sessions retain Microsoft's original input protocol.
++        if (_captureStartupDA1 || parameters.size() != 4 || parameters.at(0).value_or(0) != termforge::conpty::mouse_frame)
++        {
++            return false;
++        }
++        // A raw VT reader may have exited while this host packet was in flight.
++        // In particular, never turn a stale mouse report into a shell command.
++        if (!vtInputEnabled)
++        {
++            return true;
++        }
++        std::array<wchar_t, 6> bytes{ L'\x1b', L'[', L'M' };
++        for (size_t i = 1; i <= 3; ++i)
++        {
++            const auto value = parameters.at(i).value_or(0);
++            if (value < (i == 1 ? 32 : 33) || value > (i == 1 ? 127 : 255))
++            {
++                return true;
++            }
++            bytes[i + 2] = static_cast<wchar_t>(value);
++        }
++        std::array<INPUT_RECORD, 6> records{};
++        for (size_t i = 0; i < records.size(); ++i)
++        {
++            records[i] = SynthesizeKeyEvent(true, 1, 0, 0, bytes[i], termforge::conpty::mouse_octet);
++        }
++        _pDispatch->WriteInput(records);
++        return true;
++    }
 diff --git a/src/terminal/parser/InputStateMachineEngine.hpp b/src/terminal/parser/InputStateMachineEngine.hpp
 --- a/src/terminal/parser/InputStateMachineEngine.hpp
 +++ b/src/terminal/parser/InputStateMachineEngine.hpp
-@@ -164 +164 @@
+@@ -93,0 +94 @@
++        LegacyMouseOctets = VTID(">M"),
+@@ -164 +165 @@
 -        InputStateMachineEngine(std::unique_ptr<IInteractDispatch> pDispatch);
 +        InputStateMachineEngine(std::unique_ptr<IInteractDispatch> pDispatch, bool captureStartupDA1 = true);
-@@ -166,0 +167 @@
+@@ -166,0 +168 @@
 +        bool CaptureMappedCursorReport(til::point position) noexcept;
-@@ -194,0 +196 @@
+@@ -194,0 +197 @@
 +        const bool _captureStartupDA1;
-@@ -196,0 +199 @@
+@@ -196,0 +200 @@
 +        std::optional<til::point> _mappedCursorReport;
 diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMachine.hpp
 --- a/src/terminal/parser/stateMachine.hpp
