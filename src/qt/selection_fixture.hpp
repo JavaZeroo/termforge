@@ -4,6 +4,7 @@
 #pragma once
 #include "../../experiments/conpty/session.hpp"
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -55,14 +56,18 @@ inline int selection_child(const std::wstring& record_path = {}) {
     selection_write(output.get(), "SEL>");
     std::ofstream received;
     if (!record_path.empty()) {
-        received.open(record_path, std::ios::binary | std::ios::trunc);
+        received.open(std::filesystem::path(record_path), std::ios::binary | std::ios::trunc);
         if (!received) tf_conpty::fail("selection child input record");
     }
     for (;;) {
         char key = 0; DWORD count = 0;
         if (!ReadFile(input.get(), &key, 1, &count, nullptr) || count != 1)
             tf_conpty::fail("ReadFile(selection child input)");
-        if (received) { received.put(key); received.flush(); }
+        if (received.is_open()) {
+            received.put(key);
+            received.flush();
+            if (!received) tf_conpty::fail("selection child input write");
+        }
         if (key == 'q') return 37;
         if (key == 'e') {
             selection_write(output.get(), "\r\nTF06|\xf0\x9f\x99\x82|Z\r\nSEL>");

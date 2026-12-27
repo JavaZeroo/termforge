@@ -1,6 +1,7 @@
 // Hosted-only system CF_UNICODETEXT verification for the formal Qt copy entry.
 // Locally this executable returns a bounded skip without touching the user CF.
 #include "tui_test_support.hpp"
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "selection_fixture.hpp"
@@ -30,6 +31,7 @@ using termforge::qt::SessionModel;
 using termforge::qt::TerminalWidget;
 using termforge::qt::test::selection_child;
 using termforge::qt::test::paste_child;
+using termforge::qt::test::PasteFixture;
 
 namespace {
 void require(bool condition, const std::string& message) {
@@ -275,7 +277,63 @@ void check_bracketed_paste(SessionModel& model, TerminalWidget& terminal, HWND h
               << "\",\"cf_verified\":true,\"transport_matches\":true,\"multichunk_verified\":true}\n";
 }
 
-void hosted_windows_paste(const QString& reference = {}) {
+void check_shortcuts(SessionModel& model, TerminalWidget& terminal, HWND hwnd, const QString& input_path,
+                     const QString& reference, QElapsedTimer& lifecycle) {
+    namespace trace = termforge::qt::tui_test;
+    const auto record = QJsonDocument::fromJson(QByteArray::fromStdString(read_input_file(reference))).object();
+    const auto rows = record.value("rows").toArray();
+    require(QGuiApplication::platformName() == "windows" && IsWindow(hwnd), "native terminal handle missing");
+    require(record.value("matching_sessions").toInt() == 2 && rows.size() == 6, "incomplete shortcut reference");
+    const struct { const char* id; Qt::Key key; Qt::KeyboardModifiers mods; } chords[] = {
+        {"ctrl-v", Qt::Key_V, Qt::ControlModifier},
+        {"shift-insert", Qt::Key_Insert, Qt::ShiftModifier},
+        {"ctrl-shift-v", Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier},
+        {"ctrl-insert", Qt::Key_Insert, Qt::ControlModifier},
+        {"shift-delete", Qt::Key_Delete, Qt::ShiftModifier},
+        {"ctrl-shift-c", Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier}
+    };
+    await([&] { return find_row(terminal, "TF-VT-END") >= 0; }, model, lifecycle, "copy text missing");
+    const int line = find_row(terminal, "TF-UNICODE:");
+    require(line >= 0, "shortcut source row missing");
+    std::string expected;
+    for (int i = 0; i < rows.size(); ++i) {
+        const auto item = rows.at(i).toObject();
+        const auto& chord = chords[i];
+        require(item.value("id").toString() == chord.id, "shortcut order changed");
+        if (i >= 3) {
+            drag(terminal, point(terminal, line, 0), point(terminal, line + 1, 0));
+        }
+        write_cf(hwnd, item.value("seed").toString().toStdU16String());
+        require(terminal.hasFocus(), "shortcut target lost focus");
+        QTest::keyClick(&terminal, chord.key, chord.mods);
+        expected += QByteArray::fromHex(item.value("received_hex").toString().toLatin1()).toStdString();
+        if (i == 1 || i == 2) {
+            await([&] { return terminal.paste_notice() == "Pasted" && read_input_file(input_path) == expected; },
+                  model, lifecycle, "shortcut paste was not received");
+        }
+        require(read_cf(hwnd) == item.value("clipboard").toString().toStdU16String(),
+                std::string(chord.id) + " clipboard differs from WindTerm");
+        if (i >= 3) {
+            require(terminal.last_copy().status == ClipboardWrite::Status::ok &&
+                    find_row(terminal, "TF-UNICODE:中文 e\xcc\x81") == line, "shortcut altered the source");
+        }
+        QTest::keyClicks(&terminal, "|");
+        expected += '|';
+        await([&] { return read_input_file(input_path) == expected; }, model, lifecycle, "shortcut input differs");
+        require(trace::input_bytes() == expected, std::string(chord.id) + " transport differs from WindTerm");
+    }
+    require(expected == "\x16|TF-INSERT|TF-SHIFT||||", "unexpected reference input");
+    require(model.send(std::string(1, '\x03')), "shortcut child quit rejected");
+    await([&] { return model.finished(); }, model, lifecycle, "shortcut child did not exit");
+    require(model.natural_exit() && model.exit_code() == 37 && model.output_eof() && model.error().isEmpty() &&
+            model.cleanup_verified() && model.active_processes_after() == 0 && read_input_file(input_path) == expected,
+            "shortcut child input or cleanup differs");
+    std::cout << "{\"scenario\":\"terminal-shortcuts\",\"child_received_hex\":\""
+              << QByteArray::fromStdString(expected).toHex().constData()
+              << "\",\"chords\":6,\"cf_verified\":true,\"transport_matches\":true,\"cleanup_verified\":true}\n";
+}
+
+void hosted_windows_paste(PasteFixture fixture, const QString& reference = {}) {
 #ifdef Q_OS_WIN
     QElapsedTimer lifecycle; lifecycle.start();
     QTemporaryDir workspace;
@@ -286,7 +344,8 @@ void hosted_windows_paste(const QString& reference = {}) {
     const QString input_path = workspace.path() + "/paste-input.bin";
     SessionModel model; QWidget window; TerminalWidget terminal(model, &window);
     window.resize(1200, 900); window.show(); terminal.setFocus();
-    const std::wstring child = reference.isEmpty() ? L"--paste-child" : L"--bracketed-paste-child";
+    const std::wstring child = fixture == PasteFixture::shortcuts ? L"--shortcut-child" :
+                               fixture == PasteFixture::bracketed ? L"--bracketed-paste-child" : L"--paste-child";
     require(model.start(executable, child + L" \"" + input_path.toStdWString() + L"\"",
                         workspace.path().toStdWString(), reference.isEmpty() ? nullptr : termforge::qt::tui_test::observe_input),
             "paste child did not start");
@@ -295,7 +354,11 @@ void hosted_windows_paste(const QString& reference = {}) {
     require(terminal.hasFocus(), "paste terminal lost focus");
     const HWND hwnd = reinterpret_cast<HWND>(terminal.winId());
     require(hwnd != nullptr, "Windows QPA widget has no native HWND");
-    if (!reference.isEmpty()) {
+    if (fixture == PasteFixture::shortcuts) {
+        check_shortcuts(model, terminal, hwnd, input_path, reference, lifecycle);
+        return;
+    }
+    if (fixture == PasteFixture::bracketed) {
         check_bracketed_paste(model, terminal, hwnd, input_path, reference, lifecycle);
         return;
     }
@@ -407,17 +470,21 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--selection-child") {
         try { return selection_child(); } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 3; }
     }
-    if (argc == 3 && (std::string_view(argv[1]) == "--paste-child" || std::string_view(argv[1]) == "--bracketed-paste-child")) {
-        try { return paste_child(QString::fromLocal8Bit(argv[2]).toStdWString(), std::string_view(argv[1]) == "--bracketed-paste-child"); }
+    const std::string_view argument = argc == 3 ? std::string_view(argv[1]) : std::string_view{};
+    if (argument == "--paste-child" || argument == "--bracketed-paste-child" || argument == "--shortcut-child") {
+        const auto fixture = argument == "--shortcut-child" ? PasteFixture::shortcuts :
+                             argument == "--bracketed-paste-child" ? PasteFixture::bracketed : PasteFixture::plain;
+        try { return paste_child(QString::fromLocal8Bit(argv[2]).toStdWString(), fixture); }
         catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 3; }
     }
     const std::string_view mode = argc == 2 ? std::string_view(argv[1]) : std::string_view{};
     const bool injected_owner = mode == "--hosted-copy";
     const bool windows_qpa = mode == "--hosted-windows-copy";
     const bool windows_paste = mode == "--hosted-windows-paste";
-    const bool bracketed = argc == 3 && std::string_view(argv[1]) == "--hosted-bracketed-paste";
-    if (!injected_owner && !windows_qpa && !windows_paste && !bracketed) {
-        std::cerr << "usage: qt_clipboard_system_test --hosted-copy|--hosted-windows-copy|--hosted-windows-paste|--hosted-bracketed-paste FILE|--selection-child|--paste-child <file>|--clipboard-holder <ready> <release>\n";
+    const bool bracketed = argument == "--hosted-bracketed-paste";
+    const bool shortcuts = argument == "--hosted-shortcuts";
+    if (!injected_owner && !windows_qpa && !windows_paste && !bracketed && !shortcuts) {
+        std::cerr << "usage: qt_clipboard_system_test --hosted-copy|--hosted-windows-copy|--hosted-windows-paste|--hosted-bracketed-paste FILE|--hosted-shortcuts FILE|--selection-child|--paste-child <file>|--clipboard-holder <ready> <release>\n";
         return 2;
     }
     if (!hosted()) {
@@ -434,8 +501,10 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QApplication::setQuitOnLastWindowClosed(false);
     try {
-        if (windows_paste || bracketed) {
-            hosted_windows_paste(bracketed ? QString::fromLocal8Bit(argv[2]) : QString{});
+        if (windows_paste || bracketed || shortcuts) {
+            const auto fixture = shortcuts ? PasteFixture::shortcuts :
+                                 bracketed ? PasteFixture::bracketed : PasteFixture::plain;
+            hosted_windows_paste(fixture, windows_paste ? QString{} : QString::fromLocal8Bit(argv[2]));
             return 0;
         }
         QElapsedTimer lifecycle; lifecycle.start();
@@ -492,6 +561,12 @@ int main(int argc, char** argv) {
         require(read_cf(hwnd) == expected, "Ctrl+Shift+C CF bytes differ");
         const auto kb_result = terminal.last_copy();
         require(kb_result.status == ClipboardWrite::Status::ok, "keyboard copy did not report success");
+        write_cf(hwnd, u"TF-COPY-SENTINEL");
+        QTest::keyClick(&terminal, Qt::Key_Insert, Qt::ControlModifier);
+        require(read_cf(hwnd) == expected, "Ctrl+Insert history CF bytes differ");
+        write_cf(hwnd, u"TF-COPY-SENTINEL");
+        QTest::keyClick(&terminal, Qt::Key_Delete, Qt::ShiftModifier);
+        require(read_cf(hwnd) == expected, "Shift+Delete history CF bytes differ");
 
         // Actual context-menu entry.
         write_cf(hwnd, u"TF-COPY-SENTINEL");
@@ -504,6 +579,10 @@ int main(int argc, char** argv) {
         const auto empty = terminal.copy_to_clipboard();
         require(empty.status == ClipboardWrite::Status::empty && read_cf(hwnd) == u"TF-COPY-SENTINEL",
                 "empty selection overwrote CF or reported success");
+        QTest::keyClick(&terminal, Qt::Key_Insert, Qt::ControlModifier);
+        QTest::keyClick(&terminal, Qt::Key_Delete, Qt::ShiftModifier);
+        require(terminal.last_copy().status == ClipboardWrite::Status::empty && read_cf(hwnd) == u"TF-COPY-SENTINEL",
+                "empty shortcut overwrote CF");
 
         // A dedicated holder process keeps a real CF owner; one retry is not unlimited.
         const QString ready = workspace.path() + "/hold-ready";

@@ -12,7 +12,9 @@
 
 namespace termforge::qt::test {
 
-inline int paste_child(const std::wstring& path, bool switch_paste_mode = false) {
+enum class PasteFixture { plain, bracketed, shortcuts };
+
+inline int paste_child(const std::wstring& path, PasteFixture fixture = PasteFixture::plain) {
     BOOL owned = FALSE;
     if (!IsProcessInJob(GetCurrentProcess(), nullptr, &owned) || !owned)
         throw std::runtime_error("paste child requires its owned Session Job");
@@ -28,10 +30,11 @@ inline int paste_child(const std::wstring& path, bool switch_paste_mode = false)
         tf_conpty::fail("SetConsoleMode(paste child)");
     std::ofstream file(std::filesystem::path(path), std::ios::binary | std::ios::trunc);
     if (!file) tf_conpty::fail("paste child input file");
-    const char ready[] = "PASTE_READY\r\n";
+    const std::string_view ready = fixture == PasteFixture::shortcuts ?
+        "PASTE_READY\r\nTF-UNICODE:中文 e\xcc\x81\r\nTF-VT-END\r\n" : "PASTE_READY\r\n";
     DWORD written = 0;
-    if (!WriteFile(output.get(), ready, sizeof(ready) - 1, &written, nullptr) ||
-        written != sizeof(ready) - 1)
+    if (!WriteFile(output.get(), ready.data(), static_cast<DWORD>(ready.size()), &written, nullptr) ||
+        written != ready.size())
         tf_conpty::fail("WriteFile(paste child prompt)");
     unsigned separators = 0;
     for (;;) {
@@ -42,7 +45,7 @@ inline int paste_child(const std::wstring& path, bool switch_paste_mode = false)
             file.flush();
             return 37;
         }
-        if (switch_paste_mode && byte == '|') {
+        if (fixture == PasteFixture::bracketed && byte == '|') {
             ++separators;
             if (separators == 2 || separators == 4 || separators == 6) {
                 const std::string mode = separators == 4 ? "\x1b[?2004l" : "\x1b[?2004h";

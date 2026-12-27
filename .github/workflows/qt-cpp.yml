@@ -323,6 +323,12 @@ jobs:
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows
         run: python src/qt/run_smoke.py build/qt-cpp/qt-clipboard-bin/Release/qt_clipboard_system_test.exe --hosted-windows-paste
+      - name: Compare six focused-terminal shortcuts with the WindTerm peer and Windows clipboard
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: >-
+          python src/qt/run_smoke.py build/qt-cpp/qt-clipboard-bin/Release/qt_clipboard_system_test.exe
+          --hosted-shortcuts research/ui/fixtures/2026-12-27-terminal-shortcuts.json
       - name: Compare bracketed clipboard paste with the fixed WindTerm peer
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows

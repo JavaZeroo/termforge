@@ -752,8 +752,10 @@ class TerminalWidget final : public QWidget {
         if (event->modifiers() == Qt::ShiftModifier && event->key() == Qt::Key_Insert) {
             initiate_paste(); event->accept(); return;
         }
-        if (event->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier) &&
-            event->key() == Qt::Key_C) {
+        // Shift+Delete copies a selection without editing the terminal.
+        if ((event->key() == Qt::Key_C && event->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier)) ||
+            (event->key() == Qt::Key_Insert && event->modifiers() == Qt::ControlModifier) ||
+            (event->key() == Qt::Key_Delete && event->modifiers() == Qt::ShiftModifier)) {
             copy_selection_to_clipboard();
             event->accept();
             return;
@@ -778,14 +780,11 @@ class TerminalWidget final : public QWidget {
         const auto virtual_key = navigation_virtual_key(key);
         const bool single_modifier = modifiers == Qt::ShiftModifier || modifiers == Qt::ControlModifier ||
                                      modifiers == Qt::AltModifier;
-        // Shift+Insert, Ctrl+Insert and Shift+Delete have reserved clipboard
-        // bindings. Never fall back to sending their editing sequences.
-        const bool navigation = virtual_key && (modifiers == Qt::NoModifier ||
-            (single_modifier && (virtual_key != VK_INSERT || modifiers == Qt::AltModifier) &&
-             (virtual_key != VK_DELETE || modifiers != Qt::ShiftModifier)));
+        // Clipboard bindings above take priority over modified editing keys.
+        const bool navigation = virtual_key && (modifiers == Qt::NoModifier || single_modifier);
         // These Ctrl-only letters reach the connected terminal in the default WindTerm profile.
         if (modifiers == Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z &&
-            key != Qt::Key_L && key != Qt::Key_T && key != Qt::Key_V) {
+            key != Qt::Key_L && key != Qt::Key_T) {
             bytes.assign(1, static_cast<char>(key - Qt::Key_A + 1));
         } else if (navigation) {
             bytes = tf_shell::KeyboardEncoder::key_down(virtual_key,
