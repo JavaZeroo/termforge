@@ -10,6 +10,7 @@
 | Vim 9.1 patches 1–532，Git for Windows 2.46.0，`vim -Nu NONE -n -i NONE`，固定原版 MSYS DLL、terminfo | 固定 80×24 进入备用屏，`i` 编辑，Esc 后 `:wq`。核对五次 CPR、一次 DA2、17 字节文件、退出码 0、主屏内容和历史、原 cmd 的 750。 | 正式 Qt 路径通过。[固定输入与重复实测](tui-vim-trajectory-2026-11-02.md#固定-8024-的正式-qt-用例) |
 | 同一 Vim 和 DLL，固定 80×24，UTF-8 编辑配置 | 在 Windows QPA 的备用屏输入正文，再按 Ctrl+Shift+V 从系统剪贴板粘贴“中-Z”。核对一对括号、UTF-8 实写、Vim 网格和绘制、Esc 与保存。精确文件 22 B，退出后主屏、回看、粘贴模式恢复，原 cmd 返回 750，监督 Job 的 5 个进程全部退出。 | 正式固定 ConPTY 通过。此 UTF-8 用例设置 LC_ALL=C.UTF-8 与 Vim 的 encoding/fileencoding，原有固定尺寸用例继续保留 LC_ALL=C。[真实粘贴、文件字节及回收](https://github.com/JavaZeroo/termforge/actions/runs/46856402715/job/143373985897) |
 | 同一 Vim 和 DLL，编辑中 80×24 → 60×12 | 首键、完整正文、精确保存、退出和主屏恢复须在同一轮连续完成。 | 限定修正后，原 DLL 在固定 CI 和本机各十轮通过。[先前失败、调用顺序与反例](r28-vim-resize-waits.md) · [正式失败样本](https://github.com/JavaZeroo/termforge/actions/runs/45829541052/job/139942396030) |
+| 同一 Vim 和 DLL，字号往返后再缩小窗口 | 插入过程中四次改变字号，在每次 VimResized 后核对首键及屏幕，再按上行流程到 60×12 后保存并返回 cmd。 | [原版对照、本机实测与用户确认的尺寸修正](r30-font-zoom.md) |
 
 另在同一轮用原 DLL 从 80×24 缩至 60×12，再输入、粘贴、拖选复制 `TUI中-Z`、保存并退出，逐项核对系统剪贴板、文件、主屏恢复和自有 Job。[首次组合用例](https://github.com/JavaZeroo/termforge/actions/runs/52054699839/job/160953653059)使用 `ae5e520`，固定后端为 `termforge.15`。
 
