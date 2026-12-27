@@ -61,3 +61,25 @@ class ReplacementTests(unittest.TestCase):
                 check.build_qt(archive, {"bytes": 4, "sha256": "1" * 64}, self.copy, ["Core"])
             extract.assert_not_called()
             run.assert_not_called()
+
+    def test_configure_and_build_share_the_resolved_temporary_directory(self):
+        archive = self.build / "source.tar.xz"
+        archive.write_bytes(b"test")
+        identity = {"bytes": 4, "sha256": product.sha256_path(archive)}
+        self.copy.mkdir()
+        source = self.copy / check.inventory.SOURCE_PREFIX
+        def extract(work, *, filter):
+            self.assertEqual(work, self.copy.resolve())
+            self.assertEqual(filter, "data")
+            source.mkdir()
+            for name in (".tag", ".cmake.conf"):
+                (source / name).write_bytes(b"test")
+
+        alias = self.build / ".." / self.copy.name
+        with patch.object(check.tarfile, "open") as tar, patch.object(check.inventory, "check_source_members"), \
+                patch.object(check.subprocess, "run") as run:
+            tar.return_value.__enter__.return_value.extractall.side_effect = extract
+            output = check.build_qt(archive, identity, alias, ["Core"])
+        self.assertEqual(output, self.copy.resolve() / "build")
+        self.assertEqual(run.call_args_list[0].args[0][2:5], [source.resolve(), "-B", output])
+        self.assertEqual(run.call_args_list[1].args[0][2], output)

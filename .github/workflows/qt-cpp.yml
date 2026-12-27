@@ -434,7 +434,8 @@ jobs:
           $vs = & $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw 'The selected Visual Studio x64 compiler is missing' }
           Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
-          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64 -winsdk=10.0.26100.0'
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64 -winsdk=10.0.26100.0 -vcvars_ver=14.44'
+          if ($env:VCToolsVersion -notlike '14.44.*') { throw 'Expected the v143 compiler used by the product' }
           python -m tools.qt_source_replacement `
             --staging local/qt-product-staging `
             --archive local/qt-downloads/qtbase-everywhere-src-6.10.3.tar.xz `

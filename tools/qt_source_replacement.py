@@ -28,6 +28,9 @@ def build_qt(archive: Path, source: dict, work: Path, targets: list[str]) -> Pat
         raise ValueError("invalid qtbase target list")
     if archive.stat().st_size != source["bytes"] or product.sha256_path(archive) != source["sha256"]:
         raise ValueError("qtbase source archive identity")
+    # CMake's Qt autogen rules use resolved filenames. Passing an 8.3 alias
+    # here would give Ninja a second name for the same generated moc.exe.
+    work = work.resolve(strict=True)
     src = work / inventory.SOURCE_PREFIX
     build = work / "build"
     if src.exists() or build.exists():
@@ -105,8 +108,8 @@ def run(stage: Path, archive: Path, observer: Path) -> dict:
     names = inventory.derive_deployed_files(product.read_json(ROOT / product.CONTRACT_PATH))
     targets = [bundled["deployed_files"][name]["module_package"] for name in names]
     source = bundled["source"]
-    with tempfile.TemporaryDirectory(prefix="tfqt-") as temp:
-        work = Path(temp)
+    with tempfile.TemporaryDirectory(prefix="tfqt-", dir=os.environ.get("RUNNER_TEMP")) as temp:
+        work = Path(temp).resolve(strict=True)
         build = build_qt(archive, source, work, targets)
         copy = work / "replacement"
         changes = replacement_copy(stage, copy, build, names)
