@@ -245,7 +245,7 @@ std::string native_style_grid(HANDLE output) {
     return result;
 }
 
-enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, native_text, streamed_writes, gated_grid, erase_grid, attributes, local_clear };
+enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, native_text, streamed_writes, gated_grid, cell_grid, attributes, local_clear };
 
 // Independent of the CPR channel (which comes from the Qt session). The
 // attribute and clear-screen samples are all single-unit ASCII.
@@ -322,7 +322,7 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                 const auto phase = std::to_string(count);
                 const bool gated = trace == CursorTrace::saved_resize || trace == CursorTrace::content ||
                                    trace == CursorTrace::style_grid || trace == CursorTrace::gated_grid ||
-                                   trace == CursorTrace::erase_grid;
+                                   trace == CursorTrace::cell_grid;
                 if (gated) {
                     const auto deadline = GetTickCount64() + child_reply_timeout_ms;
                     while (!std::filesystem::exists("release-" + phase) && GetTickCount64() < deadline) Sleep(2);
@@ -343,11 +343,11 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                 replies << hex(received) << std::endl;
                 require(bool(replies) && complete && !timed_out, "Cursor phase reply incomplete");
                 if (gated) {
-                    if (trace == CursorTrace::gated_grid || trace == CursorTrace::erase_grid) {
+                    if (trace == CursorTrace::gated_grid || trace == CursorTrace::cell_grid) {
                         CONSOLE_SCREEN_BUFFER_INFO info{};
                         require(GetConsoleScreenBufferInfo(output, &info), "child console dimensions unavailable");
-                        if (trace == CursorTrace::erase_grid)
-                            write_binary("erased-" + phase, erase_native_grid(output, info));
+                        if (trace == CursorTrace::cell_grid)
+                            write_binary("cells-" + phase, read_native_cells(output, info));
                         if (dense_marks) write_binary("dense-grid-" + phase, dense_native_grid(output, info));
                         write_binary("cursor-" + phase, std::to_string(info.dwCursorPosition.Y - info.srWindow.Top + 1) +
                                      ";" + std::to_string(info.dwCursorPosition.X - info.srWindow.Left + 1));
@@ -1393,8 +1393,8 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
     const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
-    if (argc == 2 && std::string_view(argv[1]) == "--erase-grid-child")
-        return query_child("replies.hex", CursorTrace::erase_grid);
+    if (argc == 2 && std::string_view(argv[1]) == "--cell-grid-child")
+        return query_child("replies.hex", CursorTrace::cell_grid);
     const bool erase = argc == 3 && std::string_view(argv[1]) == "--erase-display-reference";
     const bool selective = argc == 3 && std::string_view(argv[1]) == "--selective-erase-reference";
     const bool local_clear = argc == 3 && std::string_view(argv[1]) == "--clear-reference";

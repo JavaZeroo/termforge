@@ -57,6 +57,22 @@ void check_selective_erase(termforge::ParseMode mode) {
     send("\x1b[H\x1b[2K\xe4\xb8\xad!\x1b[2G\x1b[?K");
     require(row_text(p.screen, 0).empty() && row[0].width == 1 && row[1].width == 1,
             "selective erase left a half glyph");
+    for (const bool from_trail : {false, true}) {
+        Parser narrow(3, 12, 5, mode);
+        narrow.feed("P\xe4\xb8\xadZ");
+        narrow.screen.resize_columns_preserving(3);
+        narrow.feed(from_trail ? "\x1b[3G\x1b[?K" : "\x1b[2G\x1b[?1K");
+        const auto& line = narrow.screen.visible_lines().front();
+        require(project_line(line).text == (from_trail ? "P" : "") &&
+                line.content_columns == (from_trail ? 1u : 0u),
+                "selective erase left a phantom space at a clipped wide boundary");
+    }
+    Parser solid(3, 4, 5, mode);
+    solid.feed(protect + "ABCD");
+    const auto version = solid.screen.visible_lines().front().version;
+    solid.feed("\x1b[?2K");
+    require(solid.screen.visible_lines().front().version == version && row_text(solid.screen, 0) == "ABCD",
+            "selective erase invalidated a completely protected row");
     send("\x1b[H" + protect + "XY\x1b[?1049hXY\x1b[?2K");
     require(row_text(p.screen, 0).empty(), "primary protection escaped into alternate");
     send("\x1b[?1049lZ\x1b[?2K");

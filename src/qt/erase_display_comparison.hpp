@@ -1,50 +1,54 @@
 // Test helpers included by query_reply_test.cpp. Compare the original
 // Shell's native coordinates, the separate Telnet CPR, the actual Win32
 // buffer and Qt's current grid after each application command.
-std::string erase_native_grid(HANDLE output, const CONSOLE_SCREEN_BUFFER_INFO& info) {
+std::string read_native_cells(HANDLE output, const CONSOLE_SCREEN_BUFFER_INFO& info) {
     auto r = info.srWindow;
-    std::array<CHAR_INFO, 91 * 25> cells{};
-    require(r.Right - r.Left == 90 && r.Bottom - r.Top == 24 &&
-            ReadConsoleOutputW(output, cells.data(), {91, 25}, {}, &r) &&
-            r.Right - r.Left == 90 && r.Bottom - r.Top == 24, "incomplete native erase grid");
-    return {reinterpret_cast<const char*>(cells.data()), sizeof(cells)};
+    const int columns = r.Right - r.Left + 1, rows = r.Bottom - r.Top + 1;
+    require(columns > 0 && columns <= 91 && rows > 0 && rows <= 25, "unexpected native test grid");
+    const COORD size{static_cast<SHORT>(columns), static_cast<SHORT>(rows)};
+    std::vector<CHAR_INFO> cells(columns * rows);
+    require(ReadConsoleOutputW(output, cells.data(), size, {}, &r) &&
+            r.Right - r.Left + 1 == columns && r.Bottom - r.Top + 1 == rows, "incomplete native grid");
+    return {reinterpret_cast<const char*>(cells.data()), cells.size() * sizeof(CHAR_INFO)};
 }
 
-void check_erased_page(const termforge::Screen& screen, const termforge::ViewSnapshot& page,
+void check_native_page(const termforge::Screen& screen, const termforge::ViewSnapshot& page,
                        const std::string& bytes, const QJsonArray& expected) {
-    std::array<CHAR_INFO, 91 * 25> cells{};
-    require(bytes.size() == sizeof(cells) && page.lines.size() == 25, "missing erase snapshot");
+    const int columns = screen.width();
+    std::vector<CHAR_INFO> cells(columns * screen.height());
+    require(bytes.size() == cells.size() * sizeof(CHAR_INFO) && page.lines.size() == static_cast<size_t>(screen.height()),
+            "incomplete grid snapshot");
     std::memcpy(cells.data(), bytes.data(), bytes.size());
     QJsonArray rows;
-    for (int r = 0; r < 25; ++r) {
+    for (int r = 0; r < screen.height(); ++r) {
         const auto& line = screen.visible_lines().at(r);
         const auto& painted = page.lines.at(r);
         const auto text = QString::fromStdString(termforge::qt::tui_test::row_text(line));
         if (!text.isEmpty()) rows.append(QJsonArray{r, text.left(32)});
-        for (int c = 0; c < 91; ++c) {
+        for (int c = 0; c < columns; ++c) {
             const auto& cell = line.at(c);
-            const auto& native = cells[r * 91 + c];
+            const auto& native = cells[r * columns + c];
             require(painted.at(c).text == cell.text && painted.at(c).width == cell.width &&
-                    painted.at(c).style.bg == cell.style.bg, "painted erase cell differs from the model");
+                    painted.at(c).style.bg == cell.style.bg, "painted cell differs from the model");
             const auto flags = native.Attributes & (COMMON_LVB_LEADING_BYTE | COMMON_LVB_TRAILING_BYTE);
             const auto expected_flags = cell.width == 2 ? COMMON_LVB_LEADING_BYTE :
                                         cell.width == 0 ? COMMON_LVB_TRAILING_BYTE : 0;
-            require(flags == expected_flags, "erase changed a wide glyph boundary");
+            require(flags == expected_flags, "native wide glyph boundary differs");
             // The controlled strings contain BMP bases only. A trailing
             // WCHAR repeats the lead. Combining marks stay in the Qt text.
             const auto& value = cell.width == 0 ? line.at(c - 1) : cell;
             const auto base = QString::fromStdString(value.text);
             require(!base.isEmpty() && base.front().unicode() == native.Char.UnicodeChar,
-                    "erase changed a native base cell");
+                    "native base cell differs");
             require((native.Attributes & 0xf0) == (cell.style.bg == 2 ? BACKGROUND_GREEN :
                     cell.style.bg == 4 ? BACKGROUND_BLUE : 0),
-                    "selective erase dropped the background");
+                    "native background differs");
         }
     }
     if (rows != expected) {
         std::cerr << "expected " << QJsonDocument(expected).toJson(QJsonDocument::Compact).constData()
                   << " observed " << QJsonDocument(rows).toJson(QJsonDocument::Compact).constData() << '\n';
-        throw std::runtime_error("erase changed the original Shell text");
+        throw std::runtime_error("visible text differs from the expected rows");
     }
 }
 
@@ -78,7 +82,7 @@ int compare_erase(const std::filesystem::path& exe, const std::filesystem::path&
         const int m = terminal.content_margin();
         terminal.resize(m * 2 + 91 * terminal.cell_width(), m * 3 + 26 * terminal.cell_height());
         terminal.show();
-        require(model.resize(91, 25) && model.start(exe.wstring(), L"--erase-grid-child", workspace.wstring()),
+        require(model.resize(91, 25) && model.start(exe.wstring(), L"--cell-grid-child", workspace.wstring()),
                 "cannot start erase receiver");
         for (int k = 0; k < steps.size(); ++k) {
             const auto step = steps.at(k).toArray();
@@ -124,7 +128,7 @@ int compare_erase(const std::filesystem::path& exe, const std::filesystem::path&
             terminal.refresh_session();
             terminal.grab();
             require(terminal.painted_page() && !terminal.painted_row_offset(), "erase did not paint the entire grid");
-            check_erased_page(screen, *terminal.painted_page(), read_binary(workspace / ("erased-" + id)), rows);
+            check_native_page(screen, *terminal.painted_page(), read_binary(workspace / ("cells-" + id)), rows);
             // ED3 explicitly discards scrollback. A 1049 page and its
             // return never add application text to primary history.
             const bool isolated = name == "alt" || name == "tabs" || (name == "purge" && k >= 3) ||

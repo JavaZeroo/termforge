@@ -23,6 +23,81 @@ void finish_find_receiver(SessionModel& model, const std::filesystem::path& work
     require(read_binary(workspace / "replies.hex") == replies, "Find leaked input or sent an incorrect application CPR");
 }
 
+// A native consistency check, independent of the original character-only
+// fixture. Include trailing blanks, an empty row below all the text, and
+// an empty row below the cursor. A plain-text-only map loses those runs.
+void check_find_attributes(const std::filesystem::path& exe, const std::filesystem::path& workspace) {
+    using termforge::qt::TerminalWidget;
+    require(std::filesystem::create_directory(workspace), "cannot create attribute test workspace");
+    const std::string source =
+        "\x1b[3;4HPrefix\x1b[42m    \x1b[0m"
+        "\x1b[5;12H\x1b[44m     \x1b[0m"
+        "\x1b[7;31H\x1b[42m    \x1b[0m"
+        "\x1b[20;3H\x1b[44m    \x1b[0m\x1b[8;12H";
+    write_binary(workspace / "sources.hex", hex(source) + "\n\n\n\n\n");
+    SessionModel model;
+    TerminalWidget terminal(model);
+    const int margin = terminal.content_margin(), w = terminal.cell_width(), h = terminal.cell_height();
+    const auto size = [&](int columns) {
+        terminal.resize(2 * margin + columns * w, 3 * margin + 26 * h);
+    };
+    size(91);
+    terminal.show();
+    terminal.activateWindow();
+    terminal.setFocus();
+    auto* field = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
+    require(field && QTest::qWaitFor([&] { return terminal.hasFocus(); }, child_reply_timeout_ms),
+            "attribute test requires terminal focus");
+    require(model.start(exe.wstring(), L"--cell-grid-child", workspace.wstring()) && model.uses_host_resize_maps(),
+            "cannot start native attribute receiver");
+    std::string replies;
+    for (int step = 0; step < 5; ++step) {
+        const int columns = step == 2 ? 61 : 91;
+        const int rows = (step == 0 || step == 4) ? 25 : 23;
+        const auto id = std::to_string(step);
+        std::cerr << "Find attribute grid " << id << ' ' << columns << 'x' << rows << '\n';
+        if (step == 1) QTest::keyClick(&terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
+        if (step == 2 || step == 3) size(columns);
+        if (step == 4) QTest::keyClick(field, Qt::Key_Escape);
+        const bool settled = QTest::qWaitFor([&] {
+            const auto state = model.resize_state();
+            return !state.pending && state.transport_columns == columns && state.transport_rows == rows &&
+                   model.screen().width() == columns && model.screen().height() == rows &&
+                   (rows == 25 ? terminal.hasFocus() : field->hasFocus());
+        }, child_reply_timeout_ms);
+        if (!settled) {
+            const auto state = model.resize_state();
+            std::cerr << "requested " << state.requested_columns << 'x' << state.requested_rows
+                      << " transport " << state.transport_columns << 'x' << state.transport_rows
+                      << " model " << model.screen().width() << 'x' << model.screen().height()
+                      << " history " << model.screen().scrollback_lines()
+                      << " field focus " << field->hasFocus() << '\n';
+            throw std::runtime_error("attribute grid resize or focus did not settle");
+        }
+        check_find_receiver(model, workspace, "attributes", id,
+                            std::to_string(columns) + "x" + std::to_string(rows), "8;12", replies);
+        terminal.refresh_session();
+        terminal.grab();
+        const auto& screen = model.screen();
+        require(terminal.painted_page() && !terminal.painted_row_offset() && !screen.scrollback_lines(),
+                "Find created a spurious history row or hid the native grid");
+        check_native_page(screen, *terminal.painted_page(), read_binary(workspace / ("cells-" + id)),
+                          QJsonArray{QJsonArray{2, "   Prefix"}});
+        for (int r = 0; r < rows; ++r) {
+            const auto& line = screen.visible_lines().at(r);
+            for (int c = 0; c < columns; ++c) {
+                const bool green = (r == 2 && c >= 9 && c < 13) || (r == 6 && c >= 30 && c < 34);
+                const bool blue = (r == 4 && c >= 11 && c < 16) || (r == 19 && c >= 2 && c < 6);
+                if (line.at(c).style.bg != (green ? 2 : blue ? 4 : -1)) {
+                    std::cerr << "unexpected color at " << r + 1 << ',' << c + 1 << '\n';
+                    throw std::runtime_error("blank attribute run changed during Find");
+                }
+            }
+        }
+    }
+    finish_find_receiver(model, workspace, replies);
+}
+
 // The original local Shell's Win32 viewport is the oracle for the application.
 // Telnet DSR is recorded separately, including cases where the two differ.
 int compare_find_grid(const std::filesystem::path& exe, const std::filesystem::path& directory,
@@ -148,7 +223,9 @@ int compare_find_grid(const std::filesystem::path& exe, const std::filesystem::p
         finish_find_receiver(model, workspace, replies);
     }
     require(queries == 1 && checked == 74, "missing Find query and close control");
+    TerminalWidget::setHistoryScrollbarEnabledForTest(true);
+    check_find_attributes(exe, directory / "attributes");
     std::cout << "{\"scenario\":\"find-grid\",\"cases\":" << cases.size() << ",\"steps\":" << checked
-              << ",\"cleanup_verified\":true}\n";
+              << ",\"attribute_steps\":5,\"cleanup_verified\":true}\n";
     return 0;
 }

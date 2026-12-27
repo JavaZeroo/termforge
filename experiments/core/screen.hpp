@@ -405,14 +405,21 @@ class Screen {
     // DECSEL/DECSED replace unprotected glyphs with blanks but keep their
     // own rendition. Either half of a wide glyph names the entire glyph.
     void selective_range(Line& line, int first, int last) {
-        changed(line);
-        materialize_columns(line);
-        int erased_from = first;
-        for (int c = glyph_start(line, first); c < last;) {
+        bool edited = false;
+        int c = glyph_start(line, first);
+        int erased_from = c;
+        while (c < last) {
             const int end = (std::min)(width(), c + (line[c].width == 2 ? 2 : 1));
             if (line[c].style.protected_text) {
                 erased_from = end;
             } else {
+                // A protected-only range leaves the retained row and its
+                // version intact, including any content beyond the viewport.
+                if (!edited) {
+                    changed(line);
+                    materialize_columns(line);
+                    edited = true;
+                }
                 for (int i = c; i < end; ++i) {
                     if (line[i].marks > Line::reserved_marks_per_cell) line.invalidate_mark_usage();
                     replace_cell(line[i], Cell{" ", 1, line[i].style});
@@ -420,9 +427,11 @@ class Screen {
             }
             c = end;
         }
-        if (last == width() && erased_from < last) {
+        // The physical span may extend past either requested half of a
+        // wide glyph. Trim the same span from selection and Find text.
+        if (c == width() && erased_from < c) {
             line.content_columns = (std::min)(line.content_columns, static_cast<size_t>(erased_from));
-            finish_erasure(line, erased_from, last);
+            finish_erasure(line, erased_from, c);
         }
     }
     void clear_shift_gap(Line& line, int first, int last) {
