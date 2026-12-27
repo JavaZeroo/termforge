@@ -66,8 +66,9 @@ def hidden_grid(display, number):
 
 def exercise(display: ArchiveDisplay, kernel, job, process, initial, initial_hosts, tab_processes,
              open_process, expect_exit, images):
-    if display.dpi != 96 or len(display.monitors) != 1:
-        raise RuntimeError("session cycles require the single-monitor 96 DPI control")
+    if display.dpi not in (96, 144) or len(display.monitors) != 1:
+        raise RuntimeError("session cycles require a single 96 or 144 DPI monitor")
+    scale = display.dpi / 96
     home = display.home
     (home / "tfflow.cmd").write_bytes(FLOW.replace("\n", "\r\n").encode("ascii"))
     observer = home / "tfgrid.exe"
@@ -85,7 +86,7 @@ def exercise(display: ArchiveDisplay, kernel, job, process, initial, initial_hos
             raise RuntimeError("session cycle deadline")
         display.enter(f"TFFLOW.CMD {number}")
         width, _ = _rect(display.user, display.window, "GetClientRect")
-        display.click(width - 12, 12)
+        display.click(width - round(12 * scale), round(12 * scale))
         shells, hosts = display.until(lambda: tab_processes(2), "second cmd did not start")
         if not initial < shells or not initial_hosts < hosts:
             raise RuntimeError("new cmd replaced the original tab")
@@ -97,8 +98,8 @@ def exercise(display: ArchiveDisplay, kernel, job, process, initial, initial_hos
             both = display.until(observers, "expected two distinct grid clients")
             clients = {pid: open_process(pid, handles) for pid in both}
             first, hidden = hidden_grid(display, number)
-            # The second live cmd's close button in the 96 DPI default layout.
-            display.click(115, 12)
+            # Close the second live cmd using the default tab layout.
+            display.click(round(115 * scale), round(12 * scale))
             expect_exit(second, 91)
             if display.until(lambda: tab_processes(1), "second cmd or host survived") != (initial, initial_hosts):
                 raise RuntimeError("original cmd or host lost while retiring the second tab")

@@ -88,7 +88,7 @@ class HostedInteractionTest(unittest.TestCase):
 
     def test_find_receiver_checks_both_dimensions_focus_and_selection(self):
         sample = {"marker_px": (55, 99), "cell_px": (9, 22), "child_grid_and_cpr": (80, 24)}
-        display = Mock(steps={2: 8})
+        display = Mock(steps={2: 8}, dpi=96)
         def until(predicate, message):
             if not (value := predicate()):
                 raise RuntimeError(message)
@@ -168,7 +168,7 @@ class HostedInteractionTest(unittest.TestCase):
     @patch.object(hosted, "exercise_zoom", return_value={})
     @patch.object(hosted, "exercise_find", return_value={})
     def test_paste_failure_prevents_followup_keys_and_success(self, _find, _zoom):
-        display = Mock()
+        display = Mock(dpi=96)
         display.result = {"client_samples": [{"tab": 2, "marker_px": [45, 88], "cell_px": [9, 22]}]}
         display.steps = {1: 4, 2: 7}
         display.request.side_effect = ["7 cursor 11 6 1b5b373b313252", "7 cursor 0 0 1b5b313b3152",

@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import shutil
 
-from tools.qt_archive_display import _checked, _client, _focus, _rect, _win32
+from tools.qt_archive_display import _checked, _client, _focus, _rect, _win32, cell_box
 
 
 VIM = {
@@ -63,34 +63,37 @@ def page(first, percent):
 
 class CellReader:
     """Identify the small fixed alphabet by cell masks on the product's own client surface."""
-    def __init__(self, frame, sample):
-        x, y = sample["marker_px"]
-        self.cw, self.ch = (int(v) for v in sample["cell_px"])
-        self.left, self.top = x - 5 * self.cw, y - 3 * self.ch
+    def __init__(self, frame, sample, *, dpi=96):
+        self.sample, self.dpi = sample, dpi
+        self.cw, self.ch = sample["cell_px"]
+        self.phases = 2 if dpi == 144 else 1
         self.masks = {}
-        for column, char in enumerate(REFERENCE):
-            mask = self.mask(frame, 9, column)
-            if mask is None or self.masks.setdefault(mask, char) != char:
-                raise RuntimeError(f"ambiguous reference cell {column}")
-        if set(self.masks.values()) != set(REFERENCE):
-            raise RuntimeError("incomplete glyph calibration")
+        # A half-pixel advance can change both the cell span and glyph
+        # placement. Never compare a mask against the other column phase.
+        for shift in range(self.phases):
+            for column, char in enumerate(REFERENCE, shift):
+                mask = self.mask(frame, 9 + shift, column)
+                if mask is None or self.masks.setdefault(mask, char) != char:
+                    raise RuntimeError(f"ambiguous reference cell {column}")
+        for phase in range(self.phases):
+            if {char for (at, _), char in self.masks.items() if at == phase} != set(REFERENCE):
+                raise RuntimeError("incomplete glyph calibration")
 
     def mask(self, frame, row, column):
         width, height, pixels = frame
-        x, y = self.left + column * self.cw, self.top + row * self.ch
-        if min(x, y) < 0 or x + self.cw > width or y + self.ch > height:
+        x, y, cw, ch = cell_box(self.sample, column, row, dpi=self.dpi)
+        if min(x, y) < 0 or x + cw > width or y + ch > height or len(pixels) != width * height * 4:
             return None
-        # The same neutral foreground is drawn over the same background.
-        # Only compare ink positions, ignoring subpixel RGB intensity.
+        # Compare ink positions in the same foreground and background,
+        # ignoring subpixel intensity changes.
         bits = bytearray()
-        for j in range(y, y + self.ch):
+        for j in range(y, y + ch):
             start = (j * width + x) * 4 + 1
-            bits.extend(p > 100 for p in pixels[start:start + 4 * self.cw:4])
-        return bytes(bits)
+            bits.extend(p > 100 for p in pixels[start:start + 4 * cw:4])
+        return column % self.phases, bytes(bits)
 
     def line(self, frame, row, length):
         return "".join(self.masks.get(self.mask(frame, row, i), "?") for i in range(length))
-
 
 class Applications:
     def __init__(self, display, fixture, hosted_pid):
@@ -98,11 +101,11 @@ class Applications:
         self.user, self.window = display.user, display.window
         self.until = display.until
         last = display.result["client_samples"][-1]
-        if (display.dpi != 96 or tuple(last["child_grid_and_cpr"]) != (80, 24) or
-                tuple(last["cell_px"]) != (9, 22)):
-            raise RuntimeError("packaged TUI controls require the 96 DPI 80x24 grid")
+        if (display.dpi not in (96, 144) or tuple(last["child_grid_and_cpr"]) != (80, 24) or
+                tuple(last["cell_px"]) != (9 * display.dpi / 96, 22 * display.dpi / 96)):
+            raise RuntimeError("packaged TUI controls require the calibrated 96 or 144 DPI 80x24 grid")
         self.width, self.height = _rect(self.user, self.window, "GetWindowRect")
-        self.reader = CellReader(self.frame(), last)
+        self.reader = CellReader(self.frame(), last, dpi=display.dpi)
         self.native = None
         if hosted_pid is not None:
             from tools.qt_archive_hosted import Foreground
@@ -115,8 +118,8 @@ class Applications:
     def resize(self, columns, rows, *, original_columns=80):
         move = _win32(self.user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int,
                       c.c_int, w.UINT)
-        _checked(move(self.window, None, 0, 0, self.width + 9 * (columns - original_columns),
-                      self.height + 22 * (rows - 24), 0x16))
+        _checked(move(self.window, None, 0, 0, self.width + round(self.reader.cw * (columns - original_columns)),
+                      self.height + round(self.reader.ch * (rows - 24)), 0x16))
 
     def pager_history_columns(self):
         # Scrolling a page creates history. Its scrollbar occupies part of

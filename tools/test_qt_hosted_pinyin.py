@@ -135,6 +135,32 @@ class PinyinChecks(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "preedit grid"):
             packaged.preview_ink(frame, sample, (20, 9))
 
+    def test_actual_144_dpi_uses_six_cells_and_excludes_the_caret(self):
+        width, height = 450, 600
+        pixels = bytearray(width * height * 4)
+        frame = width, height, pixels
+        sample = {"marker_px": [83, 149], "cell_px": [13.5, 33]}
+        # Six cells from (10, 9) span [150, 231) at this scale.
+        for x, y in ((149, 347), (231, 350), (160, 377), (150, 346)):
+            pixels[(y * width + x) * 4 + 1] = 255
+        self.assertEqual(packaged.preview_ink(frame, sample, (10, 9), dpi=144), 0)
+        for x, y in ((150, 347), (230, 376)):
+            pixels[(y * width + x) * 4 + 1] = 255
+        self.assertEqual(packaged.preview_ink(frame, sample, (10, 9), dpi=144), 2)
+        with self.assertRaisesRegex(RuntimeError, "preedit grid"):
+            packaged.preview_ink(frame, sample, (10, 9), dpi=96)
+
+    def test_physical_resize_preserves_the_requested_ten_columns_two_rows(self):
+        self.assertEqual(ime.resize_delta([88, 21], [87, 21], 96), (99, 44))
+        self.assertEqual(ime.resize_delta([88, 21], [87, 21], 144), (148, 66))
+        self.assertEqual(ime.resize_delta([88, 21], [86, 21], 144), (162, 66))
+
+    def test_qt_global_points_on_the_single_hosted_display(self):
+        self.assertEqual(ime.physical_point([100, 82], 96), (100, 82))
+        self.assertEqual(ime.physical_point([100, 82], 144), (150, 123))
+        with self.assertRaises(ValueError):
+            ime.physical_point([100, 82], 192)
+
     def test_packaged_profile_requires_exact_events_and_receiver(self):
         event = dict(kind="preedit", utf8=ime.LATIN, caret_w=9, caret_h=22, row=9, column=10)
         packaged.trace_state([event], [], True, (10, 9))

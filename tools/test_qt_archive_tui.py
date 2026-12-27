@@ -18,6 +18,7 @@ class ApplicationChecks(unittest.TestCase):
         self.assertIn(f'digest == "{tui.MORE}"', more)
         observer = (root / "tools/qt_archive_grid.cpp").read_text("utf-8")
         self.assertIn(r'\x1b[10;1H' + tui.REFERENCE + '"', observer)
+        self.assertIn(r'\x1b[11;2H' + tui.REFERENCE + '"', observer)
 
     def setUp(self):
         self.width, self.height = 80 * 9 + 12, 24 * 22 + 16
@@ -45,6 +46,32 @@ class ApplicationChecks(unittest.TestCase):
         self.write(0, "@")
         self.assertEqual(reader.line(self.frame, 0, 1), "?")
         self.assertEqual(reader.line(self.frame, 24, 1), "?")
+
+    def test_fractional_columns_need_independent_calibration(self):
+        width, height = 1113, 906
+        pixels = bytearray(width * height * 4)
+        frame = width, height, pixels
+        sample = {"marker_px": (83, 149), "cell_px": (13.5, 33)}
+
+        def write(row, offset, text):
+            for col, char in enumerate(text, offset):
+                # Independent integer boundaries for the alternating 14/13 columns.
+                left = 15 + 27 * (col // 2) + 14 * (col % 2)
+                top = 50 + row * 33
+                for bit in range(8):
+                    i = ((top + col % 2) * width + left + bit) * 4 + 1
+                    pixels[i] = 200 if ord(char) & (1 << bit) else 0
+
+        write(9, 0, tui.REFERENCE)
+        with self.assertRaisesRegex(RuntimeError, "ambiguous|incomplete"):
+            tui.CellReader(frame, sample, dpi=144)
+        write(10, 1, tui.REFERENCE)
+        reader = tui.CellReader(frame, sample, dpi=144)
+        for row, text in tui.page(25, 46):
+            write(row, 0, text)
+            self.assertEqual(reader.line(frame, row, len(text)), text)
+        write(0, 0, "TF_PAGE_26")
+        self.assertNotEqual(reader.line(frame, 0, 10), "TF_PAGE_25")
 
     def test_ambiguous_glyph_and_cropped_calibration_fail_closed(self):
         with self.assertRaisesRegex(RuntimeError, "ambiguous"):

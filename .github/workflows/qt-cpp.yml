@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       windows_verification:
-        description: Keep project and fixed ConPTY binaries for one day and verify the same ZIP on a fresh Windows runner
+        description: Keep project and fixed ConPTY binaries for one day and verify the same ZIP on fresh single-monitor Windows runners at 96 and 144 DPI
         type: boolean
         default: false
       qt_source_replacement:
@@ -500,16 +500,46 @@ jobs:
           python -m tools.qt_hosted_pinyin
           --exe build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
           --environment local/qt-hosted-pinyin/environment.json
+      - name: Set and verify actual 144 DPI after the ordinary build and input checks
+        if: inputs.windows_verification
+        id: display_144
+        timeout-minutes: 2
+        env:
+          TERMFORGE_HOSTED_DISPLAY: '144'
+        shell: powershell
+        run: ./tools/prepare_hosted_display.ps1
+      - name: Check the same Windows glyph layouts and source bytes at 144 DPI
+        if: steps.display_144.outcome == 'success'
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: |
+          $probe = "build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe"
+          foreach ($attempt in 1..2) {
+            python src/qt/run_smoke.py $probe --native-glyph-reference research/ui/fixtures/2026-12-02-native-glyphs.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          python src/qt/check_keycap_cells.py $probe research/ui/fixtures/2026-12-02-keycap-base-set.json
+      - name: Verify the same eight Qt receivers at 144 DPI
+        if: ${{ !cancelled() && steps.pinyin.outcome == 'success' && steps.display_144.outcome == 'success' }}
+        timeout-minutes: 3
+        run: >-
+          python -m tools.qt_hosted_pinyin
+          --exe build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
+          --environment local/qt-hosted-pinyin/environment.json --expected-dpi 144
       # Keep this configuration independent from the default/system-backend and
       # Alacritty reference jobs. The opt-in Windows test subset is incomplete
       # by design. No SDK, complete runtime folder or release package is published.
 
   verify-relocated-archive:
-    # A separate VM with no build outputs. The hosted image still includes
-    # development tools, so this cannot stand in for a clean Windows 11 run.
+    # Use a fresh VM per actual monitor scale. The runner includes development
+    # tools, so neither arm establishes deployment on a clean Windows 11 system.
     needs: qt-cpp-windows
     if: ${{ !cancelled() && inputs.windows_verification && needs.qt-cpp-windows.outputs.archive_sha256 != '' }}
     runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        dpi: [96, 144]
     timeout-minutes: 15
     permissions:
       contents: read
@@ -538,6 +568,13 @@ jobs:
           --commit $env:GITHUB_SHA --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
       - name: Prepare the same standalone Vim fixture
         run: ./tools/prepare_vim_test.ps1
+      - name: Set and verify actual 144 DPI on this disposable runner
+        if: matrix.dpi == 144
+        timeout-minutes: 2
+        env:
+          TERMFORGE_HOSTED_DISPLAY: '144'
+        shell: powershell
+        run: ./tools/prepare_hosted_display.ps1
       - name: Require identical archive and observer hashes and exercise the relocated entry
         timeout-minutes: 4
         env:
@@ -554,7 +591,7 @@ jobs:
           }
           python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 $env:EXPECTED_ARCHIVE `
             --observer $observer --grid-observer $grid --hosted-interaction --vim-fixture local/r28-vim/fixture `
-            --session-cycles --save-archive local/relocated.zip
+            --session-cycles --expected-dpi ${{ matrix.dpi }} --save-archive local/relocated.zip
       - name: Prepare the existing Pinyin provider after all private desktops were released
         if: inputs.qt_pinyin
         timeout-minutes: 5
@@ -573,4 +610,4 @@ jobs:
           python -m tools.qt_archive_pinyin --archive local/relocated.zip
           --grid-observer local/verification/build/qt-cpp/bin/Release/qt_archive_grid.exe
           --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256 $env:EXPECTED_GRID
-          --environment local/qt-hosted-pinyin/environment.json
+          --environment local/qt-hosted-pinyin/environment.json --expected-dpi ${{ matrix.dpi }}

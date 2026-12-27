@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock
 
-from tools.qt_archive_display import ArchiveDisplay, marker, painted_cells
+from tools.qt_archive_display import ArchiveDisplay, cell_box, marker, painted_cells, require_monitor, tab_point
 
 
 class ArchiveDisplayTests(unittest.TestCase):
@@ -14,6 +14,26 @@ class ArchiveDisplayTests(unittest.TestCase):
         for row in range(y, y + h):
             offset = 4 * (row * self.width + x)
             self.data[offset:offset + w * 4] = (color + b"\xff") * w
+
+    def test_fractional_edges_are_adjacent_and_do_not_accumulate_rounding(self):
+        sample = {"marker_px": (83, 149), "cell_px": (13.5, 33)}
+        cells = [cell_box(sample, i, 6, dpi=144) for i in range(80)]
+        self.assertEqual(cells[8], (123, 248, 14, 33))
+        self.assertEqual(cells[9], (137, 248, 13, 33))
+        self.assertEqual(cell_box(sample, 5, 3, span=4, dpi=144), (83, 149, 54, 33))
+        self.assertEqual(cell_box(sample, 10, 9, span=6, dpi=144), (150, 347, 81, 33))
+        self.assertEqual(sum(v[2] for v in cells), 1080)
+        self.assertTrue(all(a[0] + a[2] == b[0] for a, b in zip(cells, cells[1:])))
+        self.assertEqual(tab_point(144, 2), (147, 18))
+        self.assertEqual(tab_point(96, 2), (98, 12))
+        with self.assertRaises(ValueError):
+            cell_box(sample, 0, 0, dpi=120)
+
+    def test_single_screen_mismatch_is_rejected_before_any_secondary_check(self):
+        screen = [[0, 0, 1920, 1080]]
+        for dpi, monitors in ((96, screen), (144, []), (144, screen * 2)):
+            with self.assertRaisesRegex(RuntimeError, "single-monitor"):
+                require_monitor(None, None, dpi, monitors, 144)
 
     def test_marker_matches_the_selected_tab_and_four_cell_span(self):
         for width in (36, 54):

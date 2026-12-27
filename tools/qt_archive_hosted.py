@@ -3,7 +3,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import os
 
-from tools.qt_archive_display import _checked, _client, _focus, _win32, marker
+from tools.qt_archive_display import _checked, _client, _focus, _win32, cell_box, marker, tab_point
 from research.ime.inventory_hosted import require_hosted as check_runner
 
 
@@ -164,7 +164,7 @@ def exercise_find(display, native, sample):
     cw, ch = sample["cell_px"]
     # The marker in the primary buffer is one row below the calibration
     # marker. Two rows below that, A and the wide Han cell precede e + acute.
-    cell = round(x + 3 * cw), round(y + 3 * ch), round(cw), round(ch)
+    cell = cell_box(sample, 8, 6, dpi=display.dpi)
     columns, rows = sample["child_grid_and_cpr"]
 
     def grid(action="d"):
@@ -273,7 +273,8 @@ def exercise_hosted(display, pid):
     copied = native.owned_clipboard()
     native.chord(control, shift, 0x23)  # End
     display.until(lambda: locate() is None, "tab 2 did not return to the live page")
-    native.drag((18, 12), (18, 12))
+    first_tab = tab_point(display.dpi, 1)
+    native.drag(first_tab, first_tab)
     display.until(lambda: locate(1), "tab 1 did not regain its painted grid")
     expect("b", "bracketed")
     native.owned_clipboard(copied)
@@ -281,7 +282,8 @@ def exercise_hosted(display, pid):
     expect("v", "pasted")
     native.chord(0xBE)  # First ordinary key following the paste, US period.
     expect("k", "resumed")
-    native.drag((98, 12), (98, 12))
+    second_tab = tab_point(display.dpi, 2)
+    native.drag(second_tab, second_tab)
     display.until(lambda: locate(1) is None, "tab 2 did not regain its live page")
     restored = cursor("c", 1, 1)
     display.hosted_clipboard_sequence = native.owned_clipboard(copied)

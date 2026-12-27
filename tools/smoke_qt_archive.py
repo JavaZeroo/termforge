@@ -92,7 +92,7 @@ def entry_window(user, desktop, pid, title_text="TermForge — local shells"):
 
 
 def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer, hosted_pid=None,
-                  vim_fixture=None, pinyin=False, cycle_process=None):
+                  vim_fixture=None, pinyin=False, cycle_process=None, expected_dpi=None):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -152,8 +152,11 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
         enter("SET TFPRIMARY=YES")
         display = None
         if grid_observer:
-            from tools.qt_archive_display import ArchiveDisplay
+            from tools.qt_archive_display import ArchiveDisplay, require_monitor
             display = ArchiveDisplay(user, window, home, grid_observer, click, enter, until)
+            if expected_dpi is not None:
+                display.result["monitor_dpi"] = require_monitor(
+                    user, window, display.dpi, display.monitors, expected_dpi)
             if cycle_process is not None:
                 from tools.qt_archive_cycles import exercise
                 cycles = exercise(display, kernel, job, cycle_process, initial, initial_hosts, tab_processes,
@@ -319,7 +322,7 @@ def verify_failure_text(kernel, desktop, home, system, window, pid, expected, ob
 
 
 def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None,
-           qt_candidates=None, hosted=False, vim_fixture=None, pinyin=False, session_cycles=False):
+           qt_candidates=None, hosted=False, vim_fixture=None, pinyin=False, session_cycles=False, expected_dpi=None):
     if session_cycles and (not grid_observer or hosted or failure or close_window or qt_candidates or vim_fixture):
         raise ValueError("session cycles require the intact product on a private desktop and a grid observer")
     if pinyin and not hosted:
@@ -440,7 +443,7 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
             return exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window,
                                  home=home, grid_observer=grid_observer, hosted_pid=info.pid if hosted else None,
                                  vim_fixture=vim_fixture, pinyin=pinyin,
-                                 cycle_process=info.process if session_cycles else None)
+                                 cycle_process=info.process if session_cycles else None, expected_dpi=expected_dpi)
         if grid_observer:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(max_workers=1) as worker:
@@ -466,12 +469,14 @@ def main():
     parser.add_argument("staging", type=Path)
     parser.add_argument("--observer", type=Path, help="Use the separately built native UI Automation test client")
     parser.add_argument("--grid-observer", type=Path, help="Check painted cell hits, CPR and real cmd child grids")
+    parser.add_argument("--expected-dpi", type=int, choices=(96, 144),
+                        help="Require a single actual monitor and matching top-level window DPI")
     parser.add_argument("--session-cycles", action="store_true",
-                        help="Check repeated output, tab retirement and resources at single-monitor 96 DPI")
+                        help="Check repeated output, tab retirement and resource reclamation")
     parser.add_argument("--hosted-interaction", action="store_true",
                         help="Also check foreground clear, history, drag and paste on a disposable GitHub VM")
     parser.add_argument("--vim-fixture", type=Path,
-                        help="Exercise the pinned Vim and More in a real cmd tab at 96 DPI")
+                        help="Exercise the pinned Vim and More in a real cmd tab at 96 or 144 DPI")
     parser.add_argument("--save-archive", type=Path, help="Keep the verified local ZIP at a new path outside staging")
     parser.add_argument("--expected-archive-sha256", help="Require a byte-for-byte match before any test launch")
     args = parser.parse_args()
@@ -481,6 +486,8 @@ def main():
     vim_fixture = args.vim_fixture.resolve(strict=True) if args.vim_fixture else None
     if vim_fixture and (not grid_observer or not vim_fixture.is_dir() or vim_fixture.is_relative_to(stage)):
         parser.error("application checks require --grid-observer and a separate frozen Vim fixture")
+    if args.expected_dpi and not grid_observer:
+        parser.error("--expected-dpi requires --grid-observer")
     if args.session_cycles and not grid_observer:
         parser.error("--session-cycles requires --grid-observer")
     if args.hosted_interaction:
@@ -511,17 +518,20 @@ def main():
         if grid_observer:
             display_home = work / "grid home"
             display_home.mkdir()
-            display = launch(product, display_home, grid_observer=grid_observer, vim_fixture=vim_fixture)
+            display = launch(product, display_home, grid_observer=grid_observer, vim_fixture=vim_fixture,
+                             expected_dpi=args.expected_dpi)
         extra = {}
         if args.session_cycles:
             cycles_home = work / "session cycles"
             cycles_home.mkdir()
-            extra["session_cycles"] = launch(product, cycles_home, grid_observer=grid_observer, session_cycles=True)
+            extra["session_cycles"] = launch(product, cycles_home, grid_observer=grid_observer,
+                                             session_cycles=True, expected_dpi=args.expected_dpi)
         hosted = None
         if args.hosted_interaction:
             hosted_home = work / "hosted interaction"
             hosted_home.mkdir()
-            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True, vim_fixture=vim_fixture)
+            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True, vim_fixture=vim_fixture,
+                            expected_dpi=args.expected_dpi)
         cancel_home = work / "cancel home"
         cancel_home.mkdir()
         closed = launch(product, cancel_home, close_window=True)

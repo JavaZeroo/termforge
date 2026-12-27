@@ -8,27 +8,24 @@ import shutil
 import tempfile
 import time
 
-from tools.qt_archive_display import _checked, _client, _focus, _rect, _win32, marker
+from tools.qt_archive_display import _checked, _client, _focus, _rect, _win32, cell_box, marker, tab_point
 from tools.qt_archive_hosted import Foreground, require_hosted
 from tools.qt_hosted_pinyin import LATIN, COMMIT, candidate_rectangles, check, prepared_profile
 from tools.stage_qt_product import sha256_path, verify_staging
 
 
-def preview_ink(frame, sample, xy):
-    """Count foreground inside the six synthetic cells, excluding the two-pixel caret."""
+def preview_ink(frame, sample, xy, *, dpi=96):
+    """Observe the six composing cells, excluding the two-DIP underline."""
     width, height, pixels = frame
-    x, y = sample["marker_px"]
-    cw, ch = map(int, sample["cell_px"])
-    left = x + (xy[0] - 5) * cw
-    top = y + (xy[1] - 3) * ch
-    check((cw, ch) == (9, 22) and left >= 0 and top >= 0 and left + 6 * cw <= width and top + ch <= height,
-          "unexpected preedit grid")
+    left, top, extent, ch = cell_box(sample, *xy, dpi=dpi, span=6)
+    check(tuple(sample["cell_px"]) == (9 * dpi / 96, 22 * dpi / 96) and
+          left >= 0 and top >= 0 and left + extent <= width and top + ch <= height and
+          len(pixels) == 4 * width * height, "unexpected preedit grid")
     count = 0
-    for row in range(top, top + ch - 2):
+    for row in range(top, top + ch - round(2 * dpi / 96)):
         start = 4 * (row * width + left) + 1
-        count += sum(value > 100 for value in pixels[start:start + 24 * cw:4])
+        count += sum(value > 100 for value in pixels[start:start + 4 * extent:4])
     return count
-
 
 def console(display, action, xy):
     # ReadConsoleW in this tab verifies the expected UTF-16 units before a
@@ -59,7 +56,8 @@ def exercise(display, pid):
     user, window = display.user, display.window
     native = Foreground(display, pid)
     sample = display.result["client_samples"][-1]
-    check(display.dpi == 96 and sample["tab"] == 2, "expected the 96 DPI second tab")
+    check(display.dpi in (96, 144) and sample["tab"] == 2, "expected the 96 or 144 DPI second tab")
+    cw, ch = sample["cell_px"]
     path = display.home / "pinyin.jsonl"
     thread = _checked(native.owner(window, None))
     layout = _win32(user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
@@ -84,7 +82,7 @@ def exercise(display, pid):
         return [json.loads(line) for line in path.read_bytes().split(b"\n")[:-1]] if path.exists() else []
 
     def ink(xy):
-        return preview_ink(_client(user, window), sample, xy)
+        return preview_ink(_client(user, window), sample, xy, dpi=display.dpi)
 
     def observe(name, xy, composing):
         check(language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
@@ -111,7 +109,7 @@ def exercise(display, pid):
         time.sleep(0.55)
 
     def resize(dx, dy, target, xy):
-        _checked(move(window, None, 0, 0, width + 9 * dx, height + 22 * dy, 0x16))
+        _checked(move(window, None, 0, 0, width + round(cw * dx), height + round(ch * dy), 0x16))
         display.until(lambda: console(display, "q", xy) == target, "Pinyin child grid did not follow the window")
 
     start = console(display, "p", first)
@@ -140,13 +138,15 @@ def exercise(display, pid):
 
     compose(moved, [COMMIT])
     observe("before-switch", moved, True)
-    native.drag((18, 12), (18, 12))
+    first_tab = tab_point(display.dpi, 1)
+    native.drag(first_tab, first_tab)
     display.until(lambda: marker(*_client(user, window), 1), "first tab did not reactivate during preedit")
     console(display, "n", moved)
     trace_state(trace(), [COMMIT, LATIN])
     switch(0x804, 0x409)
     check(display.grid(1) == (80, 24), "unexpected input or grid in the reactivated first tab")
-    native.drag((98, 12), (98, 12))
+    second_tab = tab_point(display.dpi, 2)
+    native.drag(second_tab, second_tab)
     display.until(lambda: marker(*_client(user, window), 1) is None, "second tab did not reactivate after Pinyin")
     check(console(display, "q", moved) == start and ink(moved) == 0, "Pinyin survived the focus change")
     native.owned_clipboard(display.hosted_clipboard_sequence)
@@ -156,7 +156,7 @@ def exercise(display, pid):
     return result
 
 
-def run(archive, grid, environment, expected_archive, expected_grid):
+def run(archive, grid, environment, expected_archive, expected_grid, expected_dpi=96):
     # Run only after the ordinary ZIP checks, including all private desktop
     # creation and release, have completed on the same VM.
     require_hosted()
@@ -170,7 +170,7 @@ def run(archive, grid, environment, expected_archive, expected_grid):
         home.mkdir()
         shutil.unpack_archive(archive, product)
         verified = verify_staging(product)
-        hosted = launch(product, home, grid_observer=grid, hosted=True, pinyin=True)
+        hosted = launch(product, home, grid_observer=grid, hosted=True, pinyin=True, expected_dpi=expected_dpi)
         return {"schema": "termforge-qt-archive-pinyin-v1", "archive_sha256": expected_archive,
                 "manifest_sha256": verified["manifest_sha256"], "ime_binary": profile["ime_binary"],
                 "hosted_interaction": hosted}
@@ -183,9 +183,10 @@ def main():
     parser.add_argument("--environment", type=Path, required=True)
     parser.add_argument("--expected-archive-sha256", required=True)
     parser.add_argument("--expected-grid-sha256", required=True)
+    parser.add_argument("--expected-dpi", type=int, choices=(96, 144), default=96)
     args = parser.parse_args()
     print(json.dumps(run(args.archive.resolve(strict=True), args.grid_observer.resolve(strict=True),
-                         args.environment, args.expected_archive_sha256, args.expected_grid_sha256)))
+                         args.environment, args.expected_archive_sha256, args.expected_grid_sha256, args.expected_dpi)))
 
 
 if __name__ == "__main__":
