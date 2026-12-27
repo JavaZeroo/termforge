@@ -24,7 +24,7 @@
 复合用例混有两个行为，因此另跑 `ed1_only` 与 `ed2_only`，公开[最小报告](https://github.com/JavaZeroo/termforge/tree/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/differential/results/2026-10-25-erase-display)如下：
 
 - **ED1 是候选实现错误。** ECMA-48 8.3.39 明确规定参数 1 将页首至当前位置（包含当前位置）置为 erased。pyte 与 TermForge 都清除这些位置，Alacritty 却保留前序行；保留 TermForge，不把候选行为当成规范差异。
-- **ED2 的历史迁移是参考策略差异。** 同一节参数 2 只要求活动页全部置为 erased，不要求创建、迁移或清空终端历史；xterm 还把 saved lines 单独列为 ED3。TermForge 与 pyte 清屏但不新增历史，Alacritty 将三行可见内容迁入历史。保留 TermForge 当前“清屏但不新增/清空历史”的策略；候选策略可供 #26 适配成本分析，但不是必须照搬的目标。
+- **ED2 的历史迁移是参考策略差异。** 同一节参数 2 只要求活动页全部置为 erased，不要求创建、迁移或清空终端历史；xterm 还把 saved lines 单独列为 ED3。TermForge 与 pyte 清屏但不新增历史，Alacritty 将三行可见内容迁入历史。保留 TermForge 当前“清屏但不新增/清空历史”的策略；候选策略可供 #26 适配成本分析，但不是必须照搬的目标。 这条裁决保留于原差分和候选配置。自主 Qt 产品按后来[本地 Shell 的清屏观察](../../docs/research/r30-terminal-keys.md#ctrll-与主屏历史)单独保留主屏正文。
 
 旧 `candidate-known-differences.json` 对复合 `erase_display` 的五种分块分别固定输入哈希、最早差异和双方最终状态哈希，状态改为 `reference_difference`。当时矩阵因此为 90 次一致、5 次已裁决参考差异；`differences_adjudicated=true` 只覆盖这批旧差异，`semantic_acceptance=false` 仍表示它们不是兼容一致。
 

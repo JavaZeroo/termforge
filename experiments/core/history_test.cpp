@@ -240,6 +240,60 @@ static void boundaries() {
     bool rejected = false; try { bounded.screen.resize(0, 1); } catch (const std::invalid_argument&) { rejected = true; }
     check(rejected && before == metadata(bounded.screen), "invalid resize leaves metadata unchanged");
 }
+static void application_clear() {
+    const std::string sparse = "A\x1b[5;4HHello\x1b[11;2HTail\x1b[4;3H";
+    const std::string action = sparse + "\x1b[2J\x1b[6nZ\x1b[2JY\x1b[6n";
+    Parser whole(25, 91, 100, ParseMode::recovery, EraseHistory::archive_primary);
+    whole.feed(action);
+    const auto& screen = whole.screen;
+    const auto& saved = screen.history_lines();
+    check(saved.size() == 15 && text(saved.front()) == "A" && text(saved[4]) == "   Hello" &&
+          text(saved[10]) == " Tail" && text(saved[14]) == "  Z" &&
+          text(screen.visible_lines()[3]) == "   Y" && screen.discarded == 0,
+          "ED2 lost text below the cursor or changed the caret");
+    const auto replies = whole.take_replies();
+    check(replies == std::vector<std::string>{"\x1b[4;3R", "\x1b[4;5R"}, "ED2 changed CPR");
+    const auto expected = metadata(screen);
+    for (size_t i = 0; i <= action.size(); ++i) {
+        Parser p(25, 91, 100, ParseMode::recovery, EraseHistory::archive_primary);
+        p.feed(action.substr(0, i));
+        p.feed(action.substr(i));
+        check(metadata(p.screen) == expected && p.take_replies() == replies, "ED2 split changed the page");
+    }
+    whole.feed("\x1b[3J");
+    check(saved.empty() && text(screen.visible_lines()[3]) == "   Y", "ED3 discarded live text");
+    whole.feed("\x1b[2J\x1b[2J\x1b[10;1H   \x1b[44m  \x1b[2J");
+    check(saved.size() == 4 && text(saved.back()) == "   Y" && screen.visible_lines()[0][0].style.bg == 4,
+          "ED2 archived a space-only page or lost the erase background");
+    whole.feed("\x1b[HMain\x1b[?1049hAlt\x1b[2J!\x1b[?1049l");
+    check(saved.size() == 4 && text(screen.visible_lines()[0]) == "Main", "ED2 escaped the alternate frame");
+    whole.feed("\x1b[3;8r\x1b[?6h\x1b[2;2HX\x1b[2J\x1b[6nZ");
+    check(whole.take_replies() == std::vector<std::string>{"\x1b[2;3R"} && screen.row == 3 &&
+          screen.region_top() == 2 && screen.region_bottom() == 7 && text(screen.visible_lines()[3]) == "  Z",
+          "ED2 lost the margins or origin mode");
+
+    for (const size_t limit : {0u, 1u, 2u, 3u}) {
+        Parser p(3, 6, limit, ParseMode::recovery, EraseHistory::archive_primary);
+        p.feed("One\r\nTwo\r\nThree\r\nX");
+        const auto key = p.screen.visible_lines()[2].id;
+        p.feed("\x1b[2J\x1b[2J");
+        check(p.screen.scrollback_lines() == limit && p.screen.discarded == 4 - limit &&
+              (limit ? p.screen.history_lines().back().id == key : !p.screen.find_line(key)),
+              "ED2 failed to bound retained identities");
+        p.feed("\x1b[3J");
+        check(!p.screen.scrollback_lines() && !p.screen.discarded, "ED3 did not reset bounded history");
+    }
+    Parser wrap(4, 6, 6, ParseMode::recovery, EraseHistory::archive_primary);
+    wrap.feed("abcdefg\x1b[2J");
+    const auto& pair = wrap.screen.history_lines();
+    check(pair.size() == 2 && pair.front().ending == LineEnding::soft_wrap &&
+          pair.front().next_id == pair.back().id && text(pair.back()) == "g", "ED2 split a wrapped row");
+    Parser legacy;
+    legacy.feed(action);
+    check(!legacy.screen.scrollback_lines() && legacy.take_replies() == replies,
+          "ED2 changed the strict differential configuration");
+}
+
 static void clear_to_history() {
     Parser p(4, 6, 5);
     p.feed("A\x1b[4;3H  \x1b[1;1H");
@@ -335,6 +389,7 @@ int main() {
     try {
         display_growth();
         clear_to_history();
+        application_clear();
         identity_and_versions(); endings_and_projection(); overwritten_wrap_gap();
         wrap_projection_across_chunks(); resized_wrap_projection(); viewport_content(); boundaries();
         std::cout << "history identity, versions, line endings, projection, anchors and bounds passed\n";

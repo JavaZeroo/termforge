@@ -26,6 +26,7 @@ class Parser {
     enum class State { ground, escape, escape_ignore, csi, csi_ignore, string_body, string_escape };
     State state = State::ground;
     const ParseMode mode;
+    const EraseHistory erase_history_;
     RecoveryDiagnostics stats;
     bool osc = false;
     std::string_view color_query; // Candidate literal; never stores incoming string data.
@@ -111,7 +112,7 @@ class Parser {
         case 'G': screen.move(screen.row, n - 1); break;
         case 'd': screen.move(screen.position_row(n), screen.column); break;
         case 'H': case 'f': screen.move(screen.position_row(n), params.size() < 2 || params[1] == 0 ? 0 : params[1] - 1); break;
-        case 'J': screen.erase_display(params[0]); break;
+        case 'J': screen.erase_display(params[0], erase_history_); break;
         case 'K': screen.erase_line(params[0]); break;
         case 'L': screen.insert_lines(n); break;
         case 'r':
@@ -382,8 +383,9 @@ class Parser {
     }
 public:
     Screen screen;
-    Parser(int rows = 24, int columns = 80, size_t history = 100, ParseMode selected = ParseMode::strict)
-        : mode(selected), screen(rows, columns, history) {}
+    Parser(int rows = 24, int columns = 80, size_t history = 100, ParseMode selected = ParseMode::strict,
+           EraseHistory erase_history = EraseHistory::leave_unchanged)
+        : mode(selected), erase_history_(erase_history), screen(rows, columns, history) {}
     const RecoveryDiagnostics& diagnostics() const { return stats; }
     std::vector<std::string> take_replies() { return std::exchange(pending_replies, {}); }
     uint32_t mode_bits() const { return mode_bits_; }

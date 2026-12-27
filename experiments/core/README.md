@@ -38,7 +38,7 @@
 | `CSI ?1004h/l`、`CSI ?9001h/l`；单参数 `CSI 1/2/3 t` | strict/recovery 接受并忽略，不保存模式或执行窗口动作；不提供焦点上报、Win32 输入编码或窗口控制。其余 `CSI t` 仍未支持，见 [private_mode_test.cpp](private_mode_test.cpp) |
 | `ESC c` | RIS 调用屏幕复位并恢复 parser 的模式初值；有限模型验证见 [edit_csi_test.cpp](edit_csi_test.cpp) 和 [decom_origin_test.cpp](decom_origin_test.cpp)，不代表完整终端复位行为已对齐 |
 
-状态 JSON 使用 0 起始 `row/column`，每行保留尾部空格，记录 `wrap_pending`、完整可见行、保留的历史行和已淘汰行数。全屏滚动按物理行保存历史，默认 24×80、最多 100 行历史；没有逻辑行重排。搜索由独立只读投影模块执行，解析器不持有查询。ED0/1/2 不清历史，ED3 单独清历史。
+状态 JSON 使用 0 起始 `row/column`，每行保留尾部空格，记录 `wrap_pending`、完整可见行、保留的历史行和已淘汰行数。全屏滚动按物理行保存历史，默认 24×80、最多 100 行历史；没有逻辑行重排。搜索由独立只读投影模块执行，解析器不持有查询。ED0/1/2 不清除已有历史，ED3 单独清历史。默认差分配置的 ED2 只擦除活动页。Qt 产品显式选择 `EraseHistory::archive_primary`，主屏的 ED2 另将有正文的页面前缀移入有界历史，光标不动。[应用清屏与 Ctrl+L](../../docs/research/r30-terminal-keys.md#ctrll-与主屏历史)
 
 解析器在 `feed` 调用之间保留 ESC/CSI 和 UTF-8 状态。SGR 参数最多 16 个，其他命令按语义限制为 1 或 2 个；数值最多 99,999、CSI 参数到终止字符最多 32 字节。尺寸限制为 1–200 行、1–500 列，历史容量 0–10,000；容量为零时只累计淘汰数。
 

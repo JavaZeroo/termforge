@@ -64,6 +64,7 @@ struct Cell {
 };
 enum class LineEnding { none, hard_break, soft_wrap };
 enum class ScreenBuffer { primary, alternate };
+enum class EraseHistory { leave_unchanged, archive_primary };
 // A value container: moving/copying a row preserves its identity and metadata.
 // Screen alone creates identities; callers must mutate through Screen.
 struct Line : std::vector<Cell> {
@@ -222,6 +223,48 @@ class Screen {
                 return count;
         }
         return 0;
+    }
+    // The local Shell's ED2 drops trailing space-only rows, including
+    // painted spaces. A user's Clear Screen counts explicit spaces instead.
+    static size_t text_rows(const std::vector<Line>& page) {
+        for (size_t count = page.size(); count; --count) {
+            const auto& line = page[count - 1];
+            if (std::any_of(line.begin(), line.end(), [](const Cell& cell) {
+                    return cell.width > 0 && cell.text != " ";
+                })) return count;
+        }
+        return 0;
+    }
+    void replace_primary_page(size_t count, const Cell& fill) {
+        const size_t keep = (std::min)(count, history_limit);
+        const size_t excess = history.size() + keep > history_limit ? history.size() + keep - history_limit : 0;
+        if (count - keep + excess > (std::numeric_limits<size_t>::max)() - discarded ||
+            order_revision_ == (std::numeric_limits<uint64_t>::max)())
+            throw std::overflow_error("screen clear revision exhausted");
+        require_content_revision();
+        auto identity = next_id_;
+        std::vector<Line> blank;
+        blank.reserve(lines.size());
+        for (int r = 0; r < height(); ++r) blank.push_back(make_line(width(), fill, identity));
+        // Reserve deque nodes before moving any live identity. All joins
+        // inside the retained prefix survive. The new page starts a fresh row.
+        const auto previous = history.size();
+        try {
+            for (size_t i = 0; i < keep; ++i) history.emplace_back();
+        } catch (...) {
+            while (history.size() > previous) history.pop_back();
+            throw;
+        }
+        for (size_t i = 0; i < keep; ++i)
+            std::swap(history[previous + i], lines[count - keep + i]);
+        for (size_t i = 0; i < excess; ++i) history.pop_front();
+        discarded += count - keep + excess;
+        lines.swap(blank);
+        next_id_ = identity;
+        wrap_pending = false;
+        invalidate_attachment();
+        advance_order(ordered_);
+        ++content_revision_;
     }
     void retain_alternate_reset_rows() {
         // The primary document's used height bounds the alternate prefix
@@ -1221,36 +1264,8 @@ public:
         if (active_buffer_ != ScreenBuffer::primary) return;
         const size_t count = used_rows(lines);
         if (!count && !row && !column && !wrap_pending) return;
-        const size_t keep = (std::min)(count, history_limit);
-        const size_t excess = history.size() + keep > history_limit ? history.size() + keep - history_limit : 0;
-        if (count - keep + excess > (std::numeric_limits<size_t>::max)() - discarded ||
-            order_revision_ == (std::numeric_limits<uint64_t>::max)())
-            throw std::overflow_error("screen clear revision exhausted");
-        require_content_revision();
-        auto identity = next_id_;
-        std::vector<Line> blank;
-        blank.reserve(lines.size());
-        for (int r = 0; r < height(); ++r) blank.push_back(make_line(width(), Cell{}, identity));
-        // Reserve deque nodes before moving any live identity. All joins
-        // inside the retained prefix survive. The new page starts a fresh row.
-        const auto previous = history.size();
-        try {
-            for (size_t i = 0; i < keep; ++i) history.emplace_back();
-        } catch (...) {
-            while (history.size() > previous) history.pop_back();
-            throw;
-        }
-        for (size_t i = 0; i < keep; ++i)
-            std::swap(history[previous + i], lines[count - keep + i]);
-        for (size_t i = 0; i < excess; ++i) history.pop_front();
-        discarded += count - keep + excess;
-        lines.swap(blank);
-        next_id_ = identity;
+        replace_primary_page(count, Cell{});
         row = column = 0;
-        wrap_pending = false;
-        invalidate_attachment();
-        advance_order(ordered_);
-        ++content_revision_;
     }
     void erase_scrollback() {
         // ED3 drops scrollback only; the visible screen is untouched.
@@ -1260,8 +1275,15 @@ public:
         }
         discarded = 0;
     }
-    void erase_display(int mode) {
+    void erase_display(int mode, EraseHistory policy = EraseHistory::leave_unchanged) {
         if (mode == 3) { erase_scrollback(); return; }
+        if (mode == 2 && policy == EraseHistory::archive_primary && active_buffer_ == ScreenBuffer::primary) {
+            // ED2 keeps the cursor, margins and pen. Preserve old identities
+            // in scrollback and start a clean page, even for repeated ED2.
+            replace_primary_page(text_rows(lines), blank());
+            finish_cell_edit();
+            return;
+        }
         if (mode > 2) throw InputError("unsupported erase mode");
         for (int r = 0; r < height(); ++r)
             if (mode == 2 || (mode == 0 && r > row) || (mode == 1 && r < row)) erase_range(lines[r], 0, width());

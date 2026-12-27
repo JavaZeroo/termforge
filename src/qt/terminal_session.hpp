@@ -35,7 +35,7 @@ public:
     std::function<void()> on_changed;
 
 private:
-    Parser parser_{initial_rows, initial_columns, 100, ParseMode::recovery};
+    Parser parser_{initial_rows, initial_columns, 100, ParseMode::recovery, EraseHistory::archive_primary};
     OutputQueue output_;
     std::unique_ptr<tf_conpty::Session> session_;
     std::unique_ptr<InputQueue> input_;

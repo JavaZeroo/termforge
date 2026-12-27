@@ -3,10 +3,8 @@
 void check_clear_history(const termforge::Screen& screen, const QJsonObject& sample) {
     const auto name = sample.value("id").toString();
     const auto count = screen.history_lines().size();
-    if (name == "alt" || name == "empty") {
-        // Alternate has no scrollback. In the empty control the product's
-        // existing ED2 policy had already discarded the initial marker.
-        require(!count, "clearing an empty or alternate page added history");
+    if (name == "alt") {
+        require(!count, "clearing an alternate page added history");
         return;
     }
     const auto expected_rows = sample.value("after_scroll").toInt(-1);

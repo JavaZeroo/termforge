@@ -139,7 +139,9 @@ void observe(const char* tab) {
             // the cursor, both before and after the user's Clear Screen.
             check(id == "2" && alternate == (action == 'm'));
             if (alternate) {
-                write(output, L"\x1b[?1006l\x1b[?1000l\x1b[?1049l\x1b[2J\x1b[H");
+                // ED2 retains the launching cmd prompt. Start this fixed
+                // no-history calibration with an explicit scrollback erase.
+                write(output, L"\x1b[?1006l\x1b[?1000l\x1b[?1049l\x1b[2J\x1b[H\x1b[3J");
                 alternate = false;
                 write(output, L"\x1b[5;6H\x1b[42m    \x1b[0m\x1b[7;6HA\u4e2de\u0301|Z");
             }
