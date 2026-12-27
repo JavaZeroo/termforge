@@ -134,27 +134,29 @@ void observe(const char* tab) {
             if(overlap && step == 1) initial_frame();
             CONSOLE_SCREEN_BUFFER_INFO info{};
             check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
+            const bool controlled = overlap && step == 1 && info.dwSize.X==78;
+            const bool early = GetFileAttributesA("cycle-6")==INVALID_FILE_ATTRIBUTES;
+            if (controlled && early) Sleep(180);
             write(output, L"\x1b[500;500H");
             const auto reply = cpr();
-            if (overlap && step == 1 && info.dwSize.X==78) Sleep(180);
+            if (controlled && !early) Sleep(180);
             const auto& r = info.srWindow;
             CONSOLE_SCREEN_BUFFER_INFO placed{};
-            const auto after = GetConsoleScreenBufferInfo(output, &placed);
-            if (!after || placed.dwSize.X != info.dwSize.X || placed.dwSize.Y != info.dwSize.Y ||
-                placed.dwCursorPosition.X != r.Right || placed.dwCursorPosition.Y != r.Bottom) {
-                std::fprintf(file, "mismatch step=%d before=%dx%d window=%d,%d,%d,%d after=%ld,%dx%d window=%d,%d,%d,%d cursor=%d,%d cpr=",
-                             step, info.dwSize.X, info.dwSize.Y, r.Left,r.Top,r.Right,r.Bottom, (long)after,
-                             placed.dwSize.X, placed.dwSize.Y, placed.srWindow.Left, placed.srWindow.Top,
-                             placed.srWindow.Right, placed.srWindow.Bottom, placed.dwCursorPosition.X, placed.dwCursorPosition.Y);
-                for (unsigned char byte : reply) std::fprintf(file,"%02x",static_cast<unsigned>(byte));
-                std::fputc('\n',file);
-                std::fflush(file);
-            }
-            check(after &&
-                  placed.dwSize.X == info.dwSize.X && placed.dwSize.Y == info.dwSize.Y &&
-                  placed.dwCursorPosition.X == r.Right && placed.dwCursorPosition.Y == r.Bottom);
-            std::fprintf(file, "%d grid %d %d %d %d %d %d ", step, info.dwSize.X, info.dwSize.Y,
-                        r.Left, r.Top, r.Right, r.Bottom);
+            check(GetConsoleScreenBufferInfo(output, &placed) != FALSE);
+            // CUP, CPR and the two native reads do not form one atomic operation.
+            // Preserve both endpoints for the driver instead of exiting without
+            // a line when a pending resize crosses this observation.
+            const auto& end = placed.srWindow;
+            const bool stable = placed.dwSize.X == info.dwSize.X && placed.dwSize.Y == info.dwSize.Y &&
+                                end.Left == r.Left && end.Top == r.Top && end.Right == r.Right &&
+                                end.Bottom == r.Bottom && placed.dwCursorPosition.X == r.Right &&
+                                placed.dwCursorPosition.Y == r.Bottom;
+            std::fprintf(file, "%d %s %d %d %d %d %d %d ", step, stable ? "grid" : "grid-change",
+                         info.dwSize.X, info.dwSize.Y, r.Left, r.Top, r.Right, r.Bottom);
+            if (!stable)
+                std::fprintf(file, "%d %d %d %d %d %d %d %d ", placed.dwSize.X, placed.dwSize.Y,
+                             end.Left, end.Top, end.Right, end.Bottom,
+                             placed.dwCursorPosition.X, placed.dwCursorPosition.Y);
             for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));
             std::fputc('\n', file);
         } else if (action == 'm' || action == 'c') {

@@ -8,6 +8,46 @@ import shutil
 import struct
 
 
+class GridChange(RuntimeError):
+    """A CUP/CPR fence crossed two different, complete Win32 viewports."""
+
+    def __init__(self, before, after, corner):
+        self.before, self.after, self.corner = before, after, corner
+        super().__init__(f"grid changed from {before} to {after} around CPR {corner}")
+
+
+def grid_response(response, step, tab):
+    fields = response.split()
+    error = f"buffer, viewport or bottom-right CPR differed in tab {tab}: {response}"
+
+    def viewport(six):
+        width, height, left, top, right, bottom = map(int, six)
+        if min(width, height) < 12 or (left, top, right + 1, bottom + 1) != (0, 0, width, height):
+            raise RuntimeError(error)
+        return width, height
+
+    if len(fields) not in (9, 17) or fields[0] != str(step):
+        raise RuntimeError(error)
+    try:
+        before = viewport(fields[2:8])
+        if len(fields) == 9 and fields[1] == "grid":
+            after = corner = before
+        elif len(fields) == 17 and fields[1] == "grid-change":
+            after = viewport(fields[8:14])
+            corner = int(fields[14]) + 1, int(fields[15]) + 1
+            if before == after or corner not in (before, after):
+                raise RuntimeError(error)
+        else:
+            raise RuntimeError(error)
+    except ValueError as exc:
+        raise RuntimeError(error) from exc
+    if fields[-1] != f"\x1b[{corner[1]};{corner[0]}R".encode().hex():
+        raise RuntimeError(error)
+    if before != after:
+        raise GridChange(before, after, corner)
+    return before
+
+
 def _checked(value):
     if not value:
         raise c.WinError(c.get_last_error())
@@ -220,14 +260,7 @@ class ArchiveDisplay:
 
     def grid(self, tab):
         response = self.request(tab, "g")
-        print(f"observed {tab} result {response}", flush=True)
-        index, kind, columns, rows, left, top, right, bottom, reply = response.split()
-        size = int(columns), int(rows)
-        if (int(index) != self.steps[tab] or kind != "grid" or min(size) < 12 or
-                [int(s) for s in (left, top, right, bottom)] != [0, 0, size[0] - 1, size[1] - 1] or
-                bytes.fromhex(reply) != f"\x1b[{rows};{columns}R".encode()):
-            raise RuntimeError(f"buffer, viewport or bottom-right CPR differed in tab {tab}: {response}")
-        return size
+        return grid_response(response, self.steps[tab], tab)
 
     def sample(self, tab, phase, expected=None, *, samples=None, grid_ready=None):
         def region():

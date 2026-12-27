@@ -6,7 +6,7 @@ import os
 import sys
 import time
 
-from tools.qt_archive_display import ArchiveDisplay, _checked, _rect, _win32
+from tools.qt_archive_display import ArchiveDisplay, GridChange, _checked, _rect, _win32
 
 ROUNDS = 12
 LINES = 2048
@@ -52,15 +52,34 @@ def settled(state, number):
 
 
 def hidden_grid(display, number):
-    # A child can enter the alternate page while the 78-column
-    # primary page still reserves space for the scrollbar. Require
-    # 80 columns before reactivation, not just after the tab click.
-    first = display.grid(1)
-    if first not in ((78, 24), (80, 24)):
-        raise RuntimeError(f"unexpected grid after the output loop {first}")
-    display.sample(2, f"secondary-{number}", (80, 24))
-    hidden = (80, 24)
-    display.until(lambda: display.grid(1) == hidden, "hidden tab kept the primary grid")
+    # The alternate page releases the two columns previously reserved by
+    # the primary scrollbar. All three checkpoints require a complete CUP
+    # and CPR on a stable viewport, including the one before reactivation.
+    old, hidden = (78, 24), (80, 24)
+    prior = None
+    crossed = False
+
+    def read():
+        nonlocal prior, crossed
+        try:
+            size = display.grid(1)
+        except GridChange as change:
+            # Preserve a single observation that straddled this transition.
+            # It never counts as a complete check or resets the poll budget.
+            if crossed or prior == hidden or (change.before, change.after) != (old, hidden):
+                raise
+            crossed = True
+            display.result.setdefault("hidden_grid_changes", []).append(
+                {"round": number, "before": old, "after": hidden, "corner": change.corner})
+            size = display.grid(1)
+        if size not in (old, hidden) or (size == old and (crossed or prior == hidden)):
+            raise RuntimeError(f"unexpected grid in hidden tab after the output loop {size}")
+        prior = size
+        return size
+
+    first = read()
+    display.sample(2, f"secondary-{number}", hidden)
+    display.until(lambda: read() == hidden, "hidden tab kept the primary grid")
     return first, hidden
 
 

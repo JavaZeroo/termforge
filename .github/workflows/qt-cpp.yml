@@ -11,7 +11,6 @@ jobs:
       fail-fast: false
       matrix:
         dpi: [96, 144]
-        observe: [delayed]
     runs-on: windows-2025
     timeout-minutes: 10
     env:
@@ -38,7 +37,6 @@ jobs:
           --commit 05845d8e2f37d63bdfa6bf80f09ee8024e89474c --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
       - name: Build an independent two-row calibration probe and stage the matching Vim
         run: |
-          if ("${{ matrix.observe }}" -eq "delayed") { $env:CL = '/DOBSERVE_IN_FLIGHT_GRID' }
           cmake -S . -B local/display-tools -A x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build local/display-tools --config Release --target qt_archive_grid
@@ -46,7 +44,7 @@ jobs:
           $hash = (Get-FileHash -LiteralPath local/display-tools/bin/Release/qt_archive_grid.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "New calibration observer $hash"
           "CALIBRATION_GRID=$hash" >> $env:GITHUB_ENV
-
+          ./tools/prepare_vim_test.ps1
       - name: Select 150 percent in Windows display settings on the disposable runner
         if: matrix.dpi == 144
         env:
@@ -57,7 +55,7 @@ jobs:
         if: always()
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
-      - name: Run the first read directly after entering the alternate page and place the CPR later
+      - name: Verify twelve controlled hidden transitions and the observed default entry
         timeout-minutes: 4
         run: |
           $bin = "local/verification/build/qt-cpp/bin/Release"
@@ -65,4 +63,21 @@ jobs:
           $observer = "$bin/qt_archive_observer.exe"
           if ((Get-FileHash -LiteralPath $grid -Algorithm SHA256).Hash -ne $env:CALIBRATION_GRID -or
               (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne "2ffd9bf394707026bfaacd7ed1f137349af8a90fbef5faff582701da58595c0b") {throw "Archive observer identity differs"}
-          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --session-cycles --expected-dpi ${{ matrix.dpi }}
+          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --hosted-interaction --session-cycles --expected-dpi ${{ matrix.dpi }} --vim-fixture local/r28-vim/fixture --save-archive local/relocated.zip
+      - name: Prepare the existing Pinyin provider after all private desktops were released
+        timeout-minutes: 5
+        run: >-
+          & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe"
+          -NoProfile -NonInteractive -ExecutionPolicy Bypass
+          -File ./research/ime/prepare_hosted.ps1
+          -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
+      - name: Check Pinyin on the foreground desktop using the same verified archive
+        timeout-minutes: 3
+        env:
+          EXPECTED_ARCHIVE: 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4
+
+        run: >-
+          python -m tools.qt_archive_pinyin --archive local/relocated.zip
+          --grid-observer local/display-tools/bin/Release/qt_archive_grid.exe
+          --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256  $env:CALIBRATION_GRID --expected-dpi ${{ matrix.dpi }}
+          --environment local/qt-hosted-pinyin/environment.json
