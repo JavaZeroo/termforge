@@ -362,8 +362,11 @@ static void keyboard_context_menu(TerminalWidget& terminal, bool physical) {
     require(expected && escape_sent, "unexpected keyboard menu or failed Escape");
 }
 
+enum class ScrollbarTiming { automatic, panel_open, panel_closed };
+
 static QJsonObject shell_chords(const QString& receiver, const QString& directory, const QJsonObject& record,
-                                const QJsonObject& sequence, bool physical, bool delayed_scrollbar = false) {
+                                const QJsonObject& sequence, bool physical,
+                                ScrollbarTiming scrollbar = ScrollbarTiming::automatic) {
     const auto id = sequence.value("id").toString();
     const auto keys = sequence.value("keys").toArray();
     const auto events = record.value("events").toObject();
@@ -371,6 +374,7 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     const auto positions = sequence.value("anchor_offsets_before_and_after").toArray();
     require((id == "prefix" && keys.size() == 17) || (id == "empty" && keys.size() == 5) ||
             (find && keys.size() == 7 && positions.size() == 6), "incomplete shell chord sequence");
+    const bool delayed_scrollbar = scrollbar != ScrollbarTiming::automatic;
     require(!delayed_scrollbar || (find && !physical), "invalid delayed scrollbar case");
     // Force the same resize that is normally triggered by the first line
     // of history, but hold it until the first match is selected.
@@ -378,7 +382,8 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     const auto restore = qScopeGuard([&] {
         if (delayed_scrollbar) TerminalWidget::setHistoryScrollbarEnabledForTest(true);
     });
-    const auto name = delayed_scrollbar ? QStringLiteral("find-resize") : id;
+    const auto name = scrollbar == ScrollbarTiming::panel_open ? QStringLiteral("find-open-resize")
+                    : delayed_scrollbar ? QStringLiteral("find-resize") : id;
     const QString path = directory + QLatin1Char('/') + name + QStringLiteral(".bin");
     size_t trace_start;
     { std::lock_guard lock(cursor_trace_mutex); trace_start = cursor_writes.size(); }
@@ -389,21 +394,24 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
     require(model.start(receiver.toStdWString(), args.toStdWString(), directory.toStdWString(), trace_cursor_write),
             "shell chord receiver could not start");
     await([&] { return has_text(model.screen(), "TF_KEY_READY"); }, "shell chord fixture not ready");
+    const auto show_scrollbar = [&] {
+        const auto& screen = model.screen();
+        const auto initial = screen.width();
+        require(screen.retained_size() == 82 && model.uses_host_resize_maps(),
+                "expected a complete history page before host resize");
+        TerminalWidget::setHistoryScrollbarEnabledForTest(true);
+        terminal.refresh_session();
+        await([&] { return screen.width() < initial && !model.resize_state().pending; },
+              "delayed history scrollbar did not shrink the grid");
+    };
     for (int i = 0; i < keys.size(); ++i) {
         const auto key = keys.at(i).toString();
         if (id == "empty" && i == 3) keyboard_context_menu(terminal, physical);
-        if (delayed_scrollbar && i == 1) {
-            const auto& screen = model.screen();
-            const auto initial = screen.width();
+        if (scrollbar == ScrollbarTiming::panel_closed && i == 1) {
             const auto original = terminal.selection_range_for_test();
-            require(original && screen.retained_size() == 82 && model.uses_host_resize_maps(),
-                    "expected a complete selected history page before host resize");
-            TerminalWidget::setHistoryScrollbarEnabledForTest(true);
-            terminal.refresh_session();
-            await([&] { return screen.width() < initial && !model.resize_state().pending; },
-                  "delayed history scrollbar did not shrink the grid");
+            show_scrollbar();
             const auto current = terminal.selection_range_for_test();
-            require(current && original->begin.line_id == current->begin.line_id &&
+            require(original && current && original->begin.line_id == current->begin.line_id &&
                     original->begin.column == current->begin.column && terminal.copy_selection().text == "needle",
                     "the scrollbar resize lost the selected hit before the next key");
         }
@@ -433,6 +441,22 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
                 QTest::keyClick(query, Qt::Key_F3);
             require(terminal.find_current_index_for_test() == 78 && terminal.find_current_range_for_test(),
                     "Find did not reach the reference position before Escape");
+            if (scrollbar == ScrollbarTiming::panel_open) {
+                const auto original = *terminal.find_current_range_for_test();
+                show_scrollbar();
+                await([&] { return terminal.find_search_status_for_test() == termforge::SearchStatus::complete; },
+                      "Find did not finish auditing the resized grid");
+                const auto current = terminal.find_current_range_for_test();
+                const termforge::TextDocument document(model.screen());
+                require(current && original.begin.line_id == current->begin.line_id &&
+                        original.begin.column == current->begin.column && document.valid(current->begin) &&
+                        document.valid(current->end) && terminal.find_current_index_for_test() == 78,
+                        "the scrollbar resize left an expired or unrelated Find anchor");
+                QTest::keyClick(query, Qt::Key_F3);
+                require(terminal.find_current_index_for_test() == 79, "F3 stalled after the grid audit");
+                QTest::keyClick(query, Qt::Key_F3, Qt::ShiftModifier);
+                require(terminal.find_current_index_for_test() == 78, "reverse navigation lost the resized hit");
+            }
             QTest::keyClick(query, Qt::Key_Escape);
             require(terminal.has_selection(), "closing Find lost the reference hit");
         }
@@ -665,8 +689,10 @@ int main(int argc, char** argv) {
                         "incomplete Shell reference");
                 for (const auto& sequence : sequences) {
                     runs.append(shell_chords(receiver, workspace.path(), record, sequence.toObject(), physical_keys));
-                    if (!physical_keys && sequence.toObject().value("id") == "find")
-                        runs.append(shell_chords(receiver, workspace.path(), record, sequence.toObject(), false, true));
+                    if (!physical_keys && sequence.toObject().value("id") == "find") {
+                        for (const auto timing : {ScrollbarTiming::panel_open, ScrollbarTiming::panel_closed})
+                            runs.append(shell_chords(receiver, workspace.path(), record, sequence.toObject(), false, timing));
+                    }
                 }
             } else if (schema == "termforge-r30-function-keys-v1") {
                 const auto groups = record.value("groups").toArray();

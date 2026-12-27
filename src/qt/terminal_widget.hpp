@@ -1010,6 +1010,35 @@ class TerminalWidget final : public QWidget {
     void set_find_status(const QString& text) {
         if (find_status_) find_status_->setText(text);
     }
+    // A completed rescan can keep the same hit at a different index or
+    // with new row versions after a host resize. Never navigate from an
+    // expired snapshot, or transfer a highlight to a reused result slot.
+    bool reconcile_find_hit(const TextDocument& document) {
+        if (!find_current_) return false;
+        const auto same_cell = [](TextPosition a, TextPosition b) {
+            return a.epoch == b.epoch && a.line_id == b.line_id && a.column == b.column;
+        };
+        const auto& matches = find_search_.matches();
+        const auto same_source = [&](size_t index) {
+            return index < matches.size() &&
+                   same_cell(matches[index].range.begin, find_current_->range.begin) &&
+                   same_cell(matches[index].range.end, find_current_->range.end);
+        };
+        auto index = find_current_index_;
+        if (!same_source(index)) {
+            index = 0;
+            while (index < matches.size() && !same_source(index)) ++index;
+        }
+        if (const auto live = find_search_.match(document, index)) {
+            find_current_ = *live;
+            find_current_index_ = index;
+            return true;
+        }
+        // A bounded audit may still be rebuilding this part of the results.
+        // Retain only the identity for the next step, with no visible range.
+        if (find_search_.status() != SearchStatus::running) find_current_.reset();
+        return false;
+    }
     TextPosition find_anchor() {
         const auto& screen = model_.screen();
         const auto state = viewport_.reconcile(screen);
@@ -1093,7 +1122,7 @@ class TerminalWidget final : public QWidget {
             if (progress.status == SearchStatus::complete || progress.status == SearchStatus::capped)
                 finish_repeat_find(document);
             cancel_repeat_find();
-        } else if (!find_current_ && !find_search_.matches().empty()) {
+        } else if (!reconcile_find_hit(document) && !find_search_.matches().empty()) {
             if (const auto nav = find_search_.navigate(document, SearchDirection::next, find_anchor(), true)) {
                 find_current_ = nav->match; find_current_index_ = nav->index;
                 viewport_.reveal(model_.screen(), nav->match.range.begin.line_id);
@@ -1104,7 +1133,7 @@ class TerminalWidget final : public QWidget {
     }
     void navigate_find(SearchDirection direction) {
         const TextDocument document(model_.screen());
-        const std::optional<TextPosition> anchor = find_current_
+        const std::optional<TextPosition> anchor = reconcile_find_hit(document)
             ? std::optional<TextPosition>{find_current_->range.begin} : std::optional<TextPosition>{find_anchor()};
         const bool allow_wrap = find_search_.status() == SearchStatus::complete ||
             find_search_.status() == SearchStatus::capped;
@@ -1117,7 +1146,7 @@ class TerminalWidget final : public QWidget {
         find_current_ = nav->match; find_current_index_ = nav->index;
         find_last_wrapped_ = nav->wrapped;
         viewport_.reveal(model_.screen(), nav->match.range.begin.line_id);
-                update_scrollbar();
+        update_scrollbar();
         set_find_status(QStringLiteral("%1 / %2%3").arg(nav->index + 1)
             .arg(find_search_.matches().size()).arg(nav->wrapped ? QStringLiteral(" (wrapped)") : QString()));
         update();
@@ -1133,10 +1162,7 @@ class TerminalWidget final : public QWidget {
     void close_find() {
         find_timer_.stop();
         const TextDocument document(model_.screen());
-        if (find_current_) {
-            if (const auto hit = find_search_.match(document, find_current_index_))
-                selection_.set(document, hit->range);
-        }
+        if (reconcile_find_hit(document)) selection_.set(document, find_current_->range);
         find_search_.close();
         find_current_.reset();
         if (find_panel_) find_panel_->hide();
@@ -1201,7 +1227,7 @@ class TerminalWidget final : public QWidget {
         selection_.reconcile(document);
         refresh_painted_page(screen);
         auto& page = *painted_page_;
-        if (find_current_ && find_search_.match(document, find_current_index_)) {
+        if (reconcile_find_hit(document)) {
             for (const auto& span : page.mapping.project(document, find_current_->range,
                                                           page.mapping.layout_revision())) {
                 if (span.row < painted_row_offset_) continue;
@@ -1212,8 +1238,6 @@ class TerminalWidget final : public QWidget {
                     style.bg = 3; style.fg = 15; style.reverse = false;
                 }
             }
-        } else if (find_current_) {
-            find_current_.reset();
         }
         const size_t columns = page.mapping.columns() ? page.mapping.columns() : static_cast<size_t>(screen.width());
         const size_t visible_rows = (std::min)(static_cast<size_t>(screen.height()),
