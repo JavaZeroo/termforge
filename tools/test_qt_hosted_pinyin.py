@@ -3,8 +3,9 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from tools import qt_archive_pinyin as packaged
 from tools import qt_hosted_pinyin as ime
 
 
@@ -78,6 +79,44 @@ class PinyinChecks(unittest.TestCase):
         with patch.dict(ime.os.environ, {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "disposable"):
                 ime.candidate_rectangles(None)
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                packaged.exercise(None, None)
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                ime.prepared_profile(None)
+
+    def test_packaged_preedit_uses_the_measured_grid_and_excludes_the_caret(self):
+        sample = {"marker_px": [51, 74], "cell_px": [9, 22]}
+        frame = 200, 300, bytearray(200 * 300 * 4)
+        for x in range(96, 105):
+            frame[2][(226 * 200 + x) * 4 + 1] = 250
+        self.assertEqual(packaged.preview_ink(frame, sample, (10, 9)), 0)
+        frame[2][(216 * 200 + 114) * 4 + 1] = 200
+        self.assertEqual(packaged.preview_ink(frame, sample, (10, 9)), 1)
+        self.assertEqual(packaged.preview_ink(frame, sample, (10, 10)), 0)
+        with self.assertRaisesRegex(RuntimeError, "preedit grid"):
+            packaged.preview_ink(frame, sample, (20, 9))
+
+    def test_packaged_profile_requires_exact_events_and_receiver(self):
+        event = dict(kind="preedit", utf8=ime.LATIN, caret_w=9, caret_h=22, row=9, column=10)
+        packaged.trace_state([event], [], True, (10, 9))
+        committed = dict(event, kind="commit", utf8=ime.COMMIT)
+        cancelled = dict(event, kind="cancel", utf8="")
+        events = [event, committed, event, cancelled]
+        packaged.trace_state(events, [ime.COMMIT], False, (10, 9))
+        with self.assertRaisesRegex(RuntimeError, "caret"):
+            packaged.trace_state([event], [], True, (10, 8))
+        with self.assertRaisesRegex(RuntimeError, "commit"):
+            packaged.trace_state(events + [committed], [ime.COMMIT])
+        with self.assertRaisesRegex(RuntimeError, "composition"):
+            packaged.trace_state(events[:-1], [ime.COMMIT], False)
+        display = Mock(steps={2: 7})
+        display.request.return_value = "7 ime 78 24 10 9"
+        self.assertEqual(packaged.console(display, "p", (10, 9)), (78, 24))
+        display.request.assert_called_once_with(2, "p")
+        for line in ("8 ime 78 24 10 9", "7 ime 78 24 10 10", "7 grid 78 24 10 9"):
+            display.request.return_value = line
+            with self.assertRaisesRegex(RuntimeError, "receiver"):
+                packaged.console(display, "p", (10, 9))
 
     def test_stops_before_opening_a_process_on_a_personal_desktop(self):
         with patch.object(ime.os, "environ", {}), patch.object(ime.subprocess, "Popen") as launch:

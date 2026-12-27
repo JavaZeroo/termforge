@@ -79,6 +79,14 @@ void observe(const char* tab) {
               ReadConsoleW(input, &key, 1, &count, nullptr) && count == 1 && key < 128);
         return static_cast<char>(key);
     };
+    const auto expect_input = [&](std::wstring_view expected) {
+        for (const wchar_t unit : expected) {
+            wchar_t key{};
+            DWORD count{};
+            check(GetTickCount64() < deadline &&
+                  ReadConsoleW(input, &key, 1, &count, nullptr) && count == 1 && key == unit);
+        }
+    };
     const auto cpr = [&] {
         write(output, L"\x1b[6n");
         std::string reply;
@@ -141,6 +149,23 @@ void observe(const char* tab) {
             std::fprintf(file, "%d cursor %d %d ", step, info.dwCursorPosition.X, info.dwCursorPosition.Y);
             for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));
             std::fputc('\n', file);
+        } else if (action == 'p' || action == 's' || action == 'q' || action == 'j' || action == 'n') {
+            // The unmodified product has a main-page caret in the second tab.
+            // A CPR below is also an input fence: preedit, extra commits, or
+            // Escape leaking to the child would precede that exact response.
+            check(id == "2" && !alternate);
+            if (action == 'p') write(output, L"\x1b[10;11H");
+            if (action == 's') write(output, L"\x1b[14;19H");
+            if (action == 'j') expect_input(L"\u4f60\u597d");
+            if (action == 'n') expect_input(L"ni'hao");
+            const auto reply = cpr();
+            CONSOLE_SCREEN_BUFFER_INFO info{};
+            check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
+            const auto& r = info.srWindow;
+            check(r.Left == 0 && r.Top == 0 && r.Right + 1 == info.dwSize.X && r.Bottom + 1 == info.dwSize.Y);
+            const auto& pos = info.dwCursorPosition;
+            check(reply == "\x1b[" + std::to_string(pos.Y + 1) + ";" + std::to_string(pos.X + 1) + "R");
+            std::fprintf(file, "%d ime %d %d %d %d\n", step, info.dwSize.X, info.dwSize.Y, pos.X, pos.Y);
         } else if (action == 'b') {
             check(id == "1" && alternate);
             write(output, L"\x1b[?2004h\x1b[8;1H");
@@ -150,13 +175,7 @@ void observe(const char* tab) {
             // Retain only a strict match against the synthetic selection. An
             // unexpected clipboard value must never appear in a log or file.
             check(id == "1" && alternate);
-            constexpr std::wstring_view expected = L"\x1b[200~A\u4e2de\u0301|Z\x1b[201~";
-            for (const wchar_t unit : expected) {
-                wchar_t key{};
-                DWORD count{};
-                check(GetTickCount64() < deadline &&
-                      ReadConsoleW(input, &key, 1, &count, nullptr) && count == 1 && key == unit);
-            }
+            expect_input(L"\x1b[200~A\u4e2de\u0301|Z\x1b[201~");
             write(output, L"\x1b[?2004l");
             check(cpr() == "\x1b[8;1R");
             std::fprintf(file, "%d pasted\n", step);

@@ -53,11 +53,12 @@ def check_grid(row):
     return expected
 
 
-def candidate_rectangles(user):
-    """Observe only local, physically hit TextInputHost CoreWindows. Never read other window contents."""
+def candidate_rectangles(user, *, input_windows=None):
+    """Sample only physically hit input windows. Never read titles or window contents."""
     require_hosted()
     kernel = c.WinDLL("kernel32", use_last_error=True)
     hit = _win32(user, "WindowFromPhysicalPoint", w.HWND, w.POINT)
+    root_window = _win32(user, "GetAncestor", w.HWND, w.HWND, w.UINT)
     name = _win32(user, "GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
     query = _win32(kernel, "QueryFullProcessImageNameW", w.BOOL, w.HANDLE, w.DWORD,
                    w.LPWSTR, c.POINTER(w.DWORD))
@@ -68,17 +69,21 @@ def candidate_rectangles(user):
     if not (0 < right - left <= 2048 and 0 < bottom - top <= 1536):
         return []
     system = (Path(os.environ["SystemRoot"]) / "SystemApps").resolve()
+    pinyin_path = (Path(os.environ["SystemRoot"]) / "System32/InputMethod/CHS/ChsIME.exe").resolve()
     seen, results = set(), []
-    for y in range(top + 12, bottom, 24):
+    for y in range(top + 8, bottom, 16):
         for x in range(left + 12, right, 24):
             point = w.POINT(x, y)
-            hwnd = hit(point)
+            # Newer hosts can put an input site below the CoreWindow.
+            child = hit(point)
+            hwnd = root_window(child, 2) if child else None
             if not hwnd or hwnd in seen:
                 continue
             seen.add(hwnd)
             buffer = c.create_unicode_buffer(512)
-            if not name(hwnd, buffer, len(buffer)) or buffer.value != "Windows.UI.Core.CoreWindow":
+            if not name(hwnd, buffer, len(buffer)):
                 continue
+            window_class = buffer.value
             pid = w.DWORD()
             if not _win32(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))(hwnd, c.byref(pid)):
                 continue
@@ -90,15 +95,23 @@ def candidate_rectangles(user):
                 if not query(handle, 0, buffer, c.byref(size)):
                     continue
                 path = Path(buffer.value)
-                if path.name.lower() != "textinputhost.exe" or not path.resolve().is_relative_to(system):
+                text_host = path.name.lower() == "textinputhost.exe" and path.resolve().is_relative_to(system)
+                if not text_host and not (path.name.lower() == "chsime.exe" and path.resolve() == pinyin_path):
                     continue
             finally:
                 _checked(_win32(kernel, "CloseHandle", w.BOOL, w.HANDLE)(handle))
             rect = w.RECT()
-            if (hit(point) == hwnd and _win32(user, "GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))(
-                    hwnd, c.byref(rect)) and left <= rect.left <= x < rect.right <= right and
-                    top <= rect.top <= y < rect.bottom <= bottom and rect.bottom - rect.top < (bottom - top) // 2):
-                results.append([rect.left, rect.top, rect.right, rect.bottom])
+            if (hit(point) == child and _win32(user, "GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))(
+                    hwnd, c.byref(rect)) and rect.left <= x < rect.right and rect.top <= y < rect.bottom):
+                bounds = [rect.left, rect.top, rect.right, rect.bottom]
+                # Keep other input-provider windows separate from the specific
+                # CoreWindow criterion used by the Windows 11 measurements.
+                if input_windows is not None:
+                    input_windows.append({"host": path.name, "class": window_class, "rect": bounds})
+                if (text_host and window_class == "Windows.UI.Core.CoreWindow" and
+                        left <= rect.left and rect.right <= right and top <= rect.top and rect.bottom <= bottom and
+                        rect.bottom - rect.top < (bottom - top) // 2):
+                    results.append(bounds)
     return sorted(results)
 
 
@@ -323,16 +336,21 @@ def run(binary, directory):
             job.close()
 
 
+def prepared_profile(path):
+    require_hosted()
+    environment = json.loads(path.read_text(encoding="utf-8-sig"))
+    check(environment["status"] == "prepared-not-verified" and environment["machine_tip_registered"] and
+          environment["user_tip_listed"] and environment["input_profile"] == "0804:" + PROVIDER + PROFILE,
+          "fixed hosted profile setup incomplete")
+    return environment
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--environment", type=Path, required=True)
     args = parser.parse_args()
-    require_hosted()
-    environment = json.loads(args.environment.read_text(encoding="utf-8-sig"))
-    check(environment["status"] == "prepared-not-verified" and environment["machine_tip_registered"] and
-          environment["user_tip_listed"] and environment["input_profile"] == "0804:" + PROVIDER + PROFILE,
-          "fixed hosted profile setup incomplete")
+    environment = prepared_profile(args.environment)
     binary = args.exe.resolve(strict=True)
     check(binary.name == "qt_native_ime_tabs_test.exe" and binary.is_relative_to(Path.cwd() / "build"),
           "unexpected native observer")

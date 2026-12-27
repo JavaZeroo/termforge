@@ -1,0 +1,151 @@
+"""Opt-in Microsoft Pinyin observation of the unpacked entry on a disposable CI desktop."""
+import ctypes as c
+from ctypes import wintypes as w
+import json
+import time
+
+from tools.qt_archive_display import _checked, _client, _focus, _rect, _win32, marker
+from tools.qt_archive_hosted import Foreground, require_hosted
+from tools.qt_hosted_pinyin import LATIN, COMMIT, candidate_rectangles, check
+
+
+def preview_ink(frame, sample, xy):
+    """Count foreground inside the six synthetic cells, excluding the two-pixel caret."""
+    width, height, pixels = frame
+    x, y = sample["marker_px"]
+    cw, ch = map(int, sample["cell_px"])
+    left = x + (xy[0] - 5) * cw
+    top = y + (xy[1] - 3) * ch
+    check((cw, ch) == (9, 22) and left >= 0 and top >= 0 and left + 6 * cw <= width and top + ch <= height,
+          "unexpected preedit grid")
+    count = 0
+    for row in range(top, top + ch - 2):
+        start = 4 * (row * width + left) + 1
+        count += sum(value > 100 for value in pixels[start:start + 24 * cw:4])
+    return count
+
+
+def console(display, action, xy):
+    # ReadConsoleW in this tab verifies the expected UTF-16 units before a
+    # fresh CPR. No other input, including a preedit prefix, may precede it.
+    response = display.request(2, action)
+    step, kind, columns, rows, x, y = response.split()
+    check(kind == "ime" and int(step) == display.steps[2] and [int(x), int(y)] == list(xy),
+          "incorrect Pinyin receiver or console position")
+    return int(columns), int(rows)
+
+
+def trace_state(events, commits, composition=None, xy=None):
+    check([e["utf8"] for e in events if e["kind"] == "commit"] == commits,
+          "unexpected Pinyin commit in the extracted product")
+    if composition is not None:
+        check(events and events[-1]["kind"] == ("preedit" if composition else "cancel") and
+              events[-1]["utf8"] == (LATIN if composition else ""),
+              "unexpected Pinyin composition in the extracted product")
+    if xy is not None:
+        event = events[-1]
+        check([event["column"], event["row"]] == list(xy) and
+              [event["caret_w"], event["caret_h"]] == [9, 22],
+              "Pinyin event caret did not match the console")
+
+
+def exercise(display, pid):
+    require_hosted()
+    user, window = display.user, display.window
+    native = Foreground(display, pid)
+    sample = display.result["client_samples"][-1]
+    check(display.dpi == 96 and sample["tab"] == 2, "expected the 96 DPI second tab")
+    path = display.home / "pinyin.jsonl"
+    thread = _checked(native.owner(window, None))
+    layout = _win32(user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
+    first, moved = (10, 9), (18, 13)
+    width, height = _rect(user, window, "GetWindowRect")
+    move = _win32(user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT)
+    result = {"input": "SendInput", "events": [], "source_tab": 2, "next_tab": 1}
+
+    def language():
+        native.check_owner()
+        return _checked(layout(thread)) & 0xffff
+
+    def switch(expected, target):
+        check(language() == expected, "unexpected input language before Windows+Space")
+        native.chord(0x5B, 0x20)
+        display.until(lambda: language() == target and native.foreground() == window and all(_focus(user, window).values()),
+                      "Windows+Space did not select the prepared language on the product thread")
+        # Let the system language switcher close before sending the first key.
+        time.sleep(1.5)
+
+    def trace():
+        return [json.loads(line) for line in path.read_bytes().split(b"\n")[:-1]] if path.exists() else []
+
+    def ink(xy):
+        return preview_ink(_client(user, window), sample, xy)
+
+    def observe(name, xy, composing):
+        check(language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
+              "product Pinyin focus lost at " + name)
+        display.until(lambda: bool(ink(xy)) == composing, "product preedit ink differs at " + name)
+        windows = []
+        event = {"phase": name, "xy": xy, "ink_px": ink(xy),
+                 "text_input_rects": candidate_rectangles(user, input_windows=windows),
+                 "input_provider_windows": windows}
+        check(bool(event["ink_px"]) == composing, "unstable Pinyin ink at " + name)
+        result["events"].append(event)
+        print("product Pinyin", json.dumps(event), flush=True)
+
+    def compose(xy, commits):
+        for key in b"NIHAO":
+            native.chord(key)
+            time.sleep(0.09)
+        def ready():
+            events = trace()
+            return events if events and events[-1]["kind"] == "preedit" and events[-1]["utf8"] == LATIN else None
+        events = display.until(ready, "product did not receive the expected Pinyin preedit")
+        trace_state(events, commits, True, xy)
+        console(display, "q", xy)
+        time.sleep(0.55)
+
+    def resize(dx, dy, target, xy):
+        _checked(move(window, None, 0, 0, width + 9 * dx, height + 22 * dy, 0x16))
+        display.until(lambda: console(display, "q", xy) == target, "Pinyin child grid did not follow the window")
+
+    start = console(display, "p", first)
+    check(60 < start[0] < 80 and start[1] == 24, "Pinyin tab did not have a history scrollbar")
+    switch(0x409, 0x804)
+    observe("initial", first, False)
+    compose(first, [])
+    observe("composing", first, True)
+    check(console(display, "s", moved) == start, "output unexpectedly resized the terminal")
+    observe("moved", moved, True)
+    check(ink(first) == 0, "preedit was left at the old position")
+    narrow = start[0] - 4, start[1] - 2
+    resize(-4, -2, narrow, moved)
+    observe("resized", moved, True)
+    native.chord(0x20)
+    check(console(display, "j", moved) == narrow, "unexpected grid at Pinyin commit")
+    trace_state(trace(), [COMMIT])
+    observe("committed", moved, False)
+    resize(0, 0, start, moved)
+    compose(moved, [COMMIT])
+    observe("before-cancel", moved, True)
+    native.chord(0x1B)
+    observe("cancelled", moved, False)
+    console(display, "q", moved)
+    trace_state(trace(), [COMMIT], False, moved)
+
+    compose(moved, [COMMIT])
+    observe("before-switch", moved, True)
+    native.drag((18, 12), (18, 12))
+    display.until(lambda: marker(*_client(user, window), 1), "first tab did not reactivate during preedit")
+    console(display, "n", moved)
+    trace_state(trace(), [COMMIT, LATIN])
+    switch(0x804, 0x409)
+    check(display.grid(1) == (80, 24), "unexpected input or grid in the reactivated first tab")
+    native.drag((98, 12), (98, 12))
+    display.until(lambda: marker(*_client(user, window), 1) is None, "second tab did not reactivate after Pinyin")
+    check(console(display, "q", moved) == start and ink(moved) == 0, "Pinyin survived the focus change")
+    native.owned_clipboard(display.hosted_clipboard_sequence)
+    trace_state(trace(), [COMMIT, LATIN])
+    result.update(grids=[start, narrow, start], received_hex=[COMMIT, LATIN], cancelled=True,
+                  first_tab_no_extra_input=True, language_restored=True)
+    return result

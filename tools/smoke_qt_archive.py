@@ -92,7 +92,7 @@ def entry_window(user, desktop, pid, title_text="TermForge — local shells"):
 
 
 def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer, hosted_pid=None,
-                  vim_fixture=None):
+                  vim_fixture=None, pinyin=False):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -181,7 +181,7 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
             return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 91, "first_exit": 91}
         if display:
             display.start(2)
-            display.exercise(hosted_pid=hosted_pid, vim_fixture=vim_fixture)
+            display.exercise(hosted_pid=hosted_pid, vim_fixture=vim_fixture, pinyin=pinyin)
         enter("IF DEFINED TFPRIMARY EXIT 91")
         enter("EXIT 23")
         expect_exit(second, 23)
@@ -311,7 +311,9 @@ def verify_failure_text(kernel, desktop, home, system, window, pid, expected, ob
 
 
 def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None,
-           qt_candidates=None, hosted=False, vim_fixture=None):
+           qt_candidates=None, hosted=False, vim_fixture=None, pinyin=False):
+    if pinyin and not hosted:
+        raise ValueError("Pinyin requires the disposable hosted desktop")
     if hosted:
         from tools.qt_archive_hosted import HostedDesktop, require_hosted
         require_hosted()
@@ -332,6 +334,10 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
         # Search only the private tools directory and System32 for the fixture.
         environment["PATH"] = str(home) + os.pathsep + str(system)
         environment["NoDefaultCurrentDirectoryInExePath"] = "1"
+    if pinyin:
+        # Only this hosted process, launched in a newly created private home,
+        # logs Qt events from the synthetic keys. Never enable on a personal PC.
+        environment["TERMFORGE_QT_IME_LOG"] = "pinyin.jsonl"
     env = c.create_unicode_buffer("\0".join(f"{k}={v}" for k, v in sorted(environment.items())) + "\0")
     entry = product / ENTRY
     host = product / "conpty-backend/OpenConsole.exe"
@@ -419,7 +425,7 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
                 job.check(win32(user, "SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4))
             return exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window,
                                  home=home, grid_observer=grid_observer, hosted_pid=info.pid if hosted else None,
-                                 vim_fixture=vim_fixture)
+                                 vim_fixture=vim_fixture, pinyin=pinyin)
         if grid_observer:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(max_workers=1) as worker:
@@ -445,6 +451,7 @@ def main():
     parser.add_argument("--grid-observer", type=Path, help="Check painted cell hits, CPR and real cmd child grids")
     parser.add_argument("--hosted-interaction", action="store_true",
                         help="Also check foreground clear, history, drag and paste on a disposable GitHub VM")
+    parser.add_argument("--hosted-pinyin", type=Path, help="Prepared IME identity on that same disposable VM")
     parser.add_argument("--vim-fixture", type=Path,
                         help="Exercise the pinned Vim and More in a real cmd tab at 96 DPI")
     parser.add_argument("--save-archive", type=Path, help="Keep the verified local ZIP at a new path outside staging")
@@ -461,6 +468,12 @@ def main():
         require_hosted()
         if not grid_observer:
             parser.error("--hosted-interaction requires --grid-observer")
+    if args.hosted_pinyin:
+        if not args.hosted_interaction:
+            parser.error("--hosted-pinyin requires --hosted-interaction")
+        from tools.qt_hosted_pinyin import prepared_profile
+        profile = prepared_profile(args.hosted_pinyin)
+        print("Microsoft Pinyin", profile["ime_binary"], flush=True)
     if grid_observer and (not grid_observer.is_file() or grid_observer.is_relative_to(stage)):
         parser.error("the grid observer must be a separate test executable")
     if observer_program and (not observer_program.is_file() or observer_program.is_relative_to(stage)):
@@ -489,7 +502,8 @@ def main():
         if args.hosted_interaction:
             hosted_home = work / "hosted interaction"
             hosted_home.mkdir()
-            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True, vim_fixture=vim_fixture)
+            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True, vim_fixture=vim_fixture,
+                            pinyin=bool(args.hosted_pinyin))
         cancel_home = work / "cancel home"
         cancel_home.mkdir()
         closed = launch(product, cancel_home, close_window=True)

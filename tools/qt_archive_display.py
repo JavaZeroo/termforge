@@ -224,7 +224,7 @@ class ArchiveDisplay:
             "before_click": before, "after_key": after})
         return size, (cw, ch)
 
-    def exercise(self, *, hosted_pid=None, vim_fixture=None):
+    def exercise(self, *, hosted_pid=None, vim_fixture=None, pinyin=False):
         initial, (cw, ch) = self.sample(2, "second")
         if initial != self.result["client_samples"][0]["child_grid_and_cpr"]:
             raise RuntimeError("independent cmd tabs started with different grids")
@@ -251,6 +251,9 @@ class ArchiveDisplay:
         if hosted_pid is not None:
             from tools.qt_archive_hosted import exercise_hosted
             self.result["hosted_input"] = exercise_hosted(self, hosted_pid)
+            if pinyin:
+                from tools.qt_archive_pinyin import exercise
+                self.result["ime"] = exercise(self, hosted_pid)
         if _monitors(self.user) != self.monitors or self.user.GetDpiForWindow(self.window) != self.dpi:
             raise RuntimeError("monitor topology or window DPI changed during the observation")
         for tab in (1, 2):
