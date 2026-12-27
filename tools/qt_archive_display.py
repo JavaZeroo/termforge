@@ -260,7 +260,10 @@ class ArchiveDisplay:
         tmp = name.with_suffix(".tmp")
         tmp.write_bytes(action.encode("ascii"))
         tmp.rename(name)
-        return self.until(lambda: self._line(tab, step), f"no reply in tab {tab}, step {step} ({action})")
+        reply = self.until(lambda: self._line(tab, step), f"no reply in tab {tab}, step {step} ({action})")
+        if reply.startswith(f"{step} request-error "):
+            raise RuntimeError(f"observer could not read request for tab {tab}: {reply}")
+        return reply
 
     def grid(self, tab):
         response = self.request(tab, "g")

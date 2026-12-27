@@ -162,7 +162,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/msvc_runtime.py manifest --directory build/qt-cpp/qt-mouse-bin/Release --executable qt_mouse_reporting_test.exe
       - name: Build the two archive observers separately from the product
-        run: cmake --build build/qt-cpp --config Release --target qt_archive_observer qt_archive_grid
+        run: cmake --build build/qt-cpp --config Release --target qt_archive_observer qt_archive_grid qt_archive_request_test
+      - name: Check publication under a live rename handle and rejected files
+        run: ./build/qt-cpp/bin/Release/qt_archive_request_test.exe local/archive-request-check
       - name: Reconstruct and verify the original staged bytes without transmitting the Qt or CRT runtimes
         if: inputs.windows_verification
         run: |

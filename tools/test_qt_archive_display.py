@@ -1,6 +1,6 @@
 """Negative controls for pixel and child observations, independent of a display."""
 import unittest
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 from tools.qt_archive_display import ArchiveDisplay, GridChange, grid_response, cell_box, marker, painted_cells, require_monitor, tab_point
 
@@ -12,6 +12,16 @@ class ArchiveDisplayTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "48-command observer limit"):
             display.request(2, "q")
         self.assertEqual(display.steps, {1: 16, 2: 48})
+
+    def test_published_request_error_is_distinct_from_a_console_reply_timeout(self):
+        display = ArchiveDisplay.__new__(ArchiveDisplay)
+        display.home = MagicMock()
+        display.steps = {1: 13}
+        display.until = Mock(return_value="14 request-error request-open-32")
+        with self.assertRaisesRegex(RuntimeError, "tab 1: 14 request-error request-open-32"):
+            display.request(1, "k")
+        display.until.assert_called_once()
+        self.assertEqual(display.steps, {1: 14})
 
     def setUp(self):
         self.width, self.height = 130, 150

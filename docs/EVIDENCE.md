@@ -8,7 +8,7 @@
 
 | 配置 | 证据定位 | 覆盖边界 |
 |---|---|---|
-| 同一 ZIP 的单屏显示与标签回收（#35） | [两档 DPI](research/r35-single-display.md) · [默认入口与独立程序](research/data/r35-single-display.json) · [切换期间两种时序与原失败](research/data/r35-grid-transition.json) · [激活标签时的原生尺寸与回复](research/r35-engineering-archive.md#激活标签时先核对原生尺寸) | 两台新托管机分别测单屏 96 和 144 DPI。本机单屏 96 DPI 的非输入桌面单列。两种受控读取顺序不进入产品。 |
+| 同一 ZIP 的单屏显示与标签回收（#35） | [两档 DPI](research/r35-single-display.md) · [默认入口与独立程序](research/data/r35-single-display.json) · [切换期间两种时序与原失败](research/data/r35-grid-transition.json) · [激活标签时的原生尺寸与回复](research/r35-engineering-archive.md#激活标签时先核对原生尺寸) · [请求发布和读取反例](research/r35-engineering-archive.md#请求文件发布与控制台输入分开验收) | 两台新托管机分别测单屏 96 和 144 DPI。本机单屏 96 DPI 的非输入桌面单列。两种受控读取顺序不进入产品。 |
 | Windows x64 工程 ZIP（#35） | [同包校验、应用及保留项](research/r35-engineering-archive.md) · [各组 ZIP 身份与分环境记录](research/data/r35-same-archive.json) · [对应源码、替换和原 EXE](research/data/r35-qt-replacement.json) | 恢复 Qt 和 CRT 后核对文件、ZIP、进程加载、子进程网格、真实应用和错误提示。托管 Windows 不代替干净 Windows 11。 |
 | 终端字号与备用屏尺寸（#28、#30、#35） | [原版、用户确认与真实应用](research/r30-font-zoom.md) | 两轮 Shell、回环 Telnet 和双句柄控制，核对 73 个动作、字号下限、菜单、真实 Vim 连续重绘及首键。分别记录窗口、网格、光标及隐藏标签 |
 | 主屏清空、历史与保护字形（#28、#30） | [清屏及选择性擦除](research/r30-display-erase.md) | 原版 Shell 和 Telnet 各两轮，普通擦除 16 组 84 阶段、选择性擦除 14 组 77 阶段。区分编辑器顶行、原生网格、CPR、历史和 Qt 绘制快照 |

@@ -1,5 +1,6 @@
 // A console client launched from each of the unpacked product's own cmd tabs.
 // Commands come from the private home, never from the input under observation.
+#include "qt_archive_request.hpp"
 #include <windows.h>
 #include <cstdio>
 #include <stdexcept>
@@ -114,15 +115,15 @@ void observe(const char* tab) {
             check(GetTickCount64() < deadline);
             Sleep(10);
         }
-        const auto cmd = std::fopen(name.c_str(), "rb");
-        check(cmd != nullptr);
-        const auto action = std::fgetc(cmd);
-        int target_columns = 0, target_rows = 0;
-        if (action == 'G') {
-            check(std::fscanf(cmd, "%d%d", &target_columns, &target_rows) == 2 && std::fgetc(cmd) == EOF &&
-                  target_columns >= 12 && target_columns <= 500 && target_rows >= 12 && target_rows <= 500);
+        termforge::archive::GridRequest command;
+        try {
+            command = termforge::archive::read_request(name);
+        } catch (const std::runtime_error& error) {
+            std::fprintf(file, "%d request-error %s\n", step, error.what());
+            std::fflush(file);
+            throw;
         }
-        std::fclose(cmd);
+        const auto [action, target_columns, target_rows] = command;
         if (action == 'x') {
             write(output, L"\x1b[?1006l\x1b[?1000l");
             if (alternate) write(output, L"\x1b[?1049l");
