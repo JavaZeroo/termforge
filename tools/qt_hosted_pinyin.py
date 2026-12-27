@@ -101,11 +101,17 @@ class Observer:
         temp.rename(self.directory / (stem + ".request"))
         state = self.read(stem)
         obs, target = state["profile"], state["focused"]
+        source = state["targets"][0]
+        clicks = [(e["kind"], e.get("plain")) for e in state["events"]
+                  if e.get("target") == 0 and e["kind"] in ("press", "double", "release", "copy-key")]
         # Only sizes, fixed state and attribution are reported before validation.
         print(json.dumps({"phase": label, "focus": target, "foreground": state["foreground"],
                           "pinyin": pinyin(state), "open": obs.get("ime_open"),
                           "native": bool(obs.get("conversion_mode", 0) & 1),
                           "language": int(obs["thread_hkl"], 16) & 0xffff,
+                          "source_input": clicks, "source_selected": source["selected"],
+                          "source_emoji": source["selected_emoji"], "source_copied": source["copied"],
+                          "top_focus": int(obs["focus_hwnd"], 16) == self.window,
                           "preedit_bytes": len(preedit(state, target)) // 2,
                           "commit_counts": [len(commits(state, n)) for n in range(8)],
                           "bytes": [len(row["received_hex"]) // 2 for row in state["targets"]]}), flush=True)
@@ -144,16 +150,24 @@ class Observer:
         if obs.get("conversion_query_succeeded") and not obs["conversion_mode"] & 1:
             native.chord(0x10)
             state = self.focused("native-mode", 0)
+        emoji = state["targets"][0]["emoji"]
+        native.click_screen(emoji)
+        time.sleep(0.065)
+        native.click_screen(emoji)
+        state = self.focused("A-double-click", 0)
+        check(state["targets"][0]["selected_emoji"], "emoji double-click did not select the synthetic glyph")
         previous = native.sequence()
-        for _ in range(2):
-            native.click_screen(state["targets"][0]["emoji"])
         native.chord(0x11, 0x10, ord("C"))
+        state = self.focused("A-copy", 0)
+        check(state["targets"][0]["copied"], "emoji copy command failed")
         self.until(lambda: native.sequence() not in (previous, 0), "emoji copy did not change the clipboard")
+        copied = native.owned_clipboard()
         state = self.compose(0, "A")
         native.click_screen(state["targets"][1]["tab"])
         state = self.focused("A-to-B", 1)
         check(commits(state, 0) == [LATIN] and state["targets"][0]["received_hex"] == LATIN,
               "focus change failed to commit to A alone")
+        native.owned_clipboard(copied)
         native.chord(0x11, 0x10, ord("V"))
         state = self.focused("B-paste", 1, delay=0.6)
         check(state["targets"][1]["received_hex"] == EMOJI, "B did not receive only the selected emoji")

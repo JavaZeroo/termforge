@@ -85,6 +85,16 @@ class Foreground:
         if actual.value != self.pid:
             raise RuntimeError("product window changed owner")
 
+    def owned_clipboard(self, expected=None):
+        """Keep a runner's unrelated clipboard out of the synthetic input stream."""
+        sequence = self.sequence()
+        owner = _win32(self.user, "GetClipboardOwner", w.HWND)()
+        actual = w.DWORD()
+        if (not sequence or (expected is not None and sequence != expected) or not owner or
+                not self.owner(owner, c.byref(actual)) or actual.value != self.pid or self.sequence() != sequence):
+            raise RuntimeError("the product no longer owns the expected clipboard")
+        return sequence
+
     def submit(self, entries):
         require_hosted()
         self.check_owner()
@@ -125,8 +135,10 @@ class Foreground:
             x, y = normalized(point.x, left, width), normalized(point.y, top, height)
             return _Input(0, _Payload(mouse=_Mouse(x, y, 0, 0xE001)))  # Absolute, virtual desk, no coalescing.
 
-        self.submit([move(start), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 2))),
-                     move(end), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))])
+        entries = [move(start), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 2)))]
+        if end != start:
+            entries.append(move(end))
+        self.submit([*entries, _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))])
 
 
 def exercise_hosted(display, pid):
@@ -163,11 +175,13 @@ def exercise_hosted(display, pid):
     previous = native.sequence()
     native.chord(control, shift, ord("C"))
     display.until(lambda: native.sequence() not in (0, previous), "history copy did not change the clipboard")
+    copied = native.owned_clipboard()
     native.chord(control, shift, 0x23)  # End
     display.until(lambda: locate() is None, "tab 2 did not return to the live page")
     native.drag((18, 12), (18, 12))
     display.until(lambda: locate(1), "tab 1 did not regain its painted grid")
     expect("b", "bracketed")
+    native.owned_clipboard(copied)
     native.chord(control, shift, ord("V"))
     expect("v", "pasted")
     native.chord(0xBE)  # First ordinary key following the paste, US period.

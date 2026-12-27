@@ -10,6 +10,8 @@
 #include <QInputMethodEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -51,6 +53,20 @@ public:
         }
         QJsonObject row{{"target", owners.value(object, -1)}};
         switch (event->type()) {
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::MouseButtonRelease:
+            row["kind"] = event->type() == QEvent::MouseButtonPress ? "press" :
+                         event->type() == QEvent::MouseButtonDblClick ? "double" : "release";
+            row["plain"] = static_cast<QMouseEvent*>(event)->modifiers() == Qt::NoModifier;
+            break;
+        case QEvent::KeyPress: {
+            const auto& key = *static_cast<QKeyEvent*>(event);
+            if (key.key() != Qt::Key_C || key.modifiers() != (Qt::ControlModifier | Qt::ShiftModifier))
+                return false;
+            row["kind"] = "copy-key";
+            break;
+        }
         case QEvent::InputMethod: {
             const auto& input = *static_cast<QInputMethodEvent*>(event);
             row["kind"] = "ime";
@@ -159,6 +175,10 @@ int observe(QApplication& app, const QString& directory, bool fail_receiver_laun
                 row["transport_consumed"] = static_cast<qint64>(model.transport_consumed());
                 row["visible"] = term.isVisible();
                 row["terminal_focus"] = term.hasFocus();
+                row["selected"] = term.has_selection();
+                row["selected_emoji"] = term.has_selection() &&
+                    term.copy_selection(64).text == "\xf0\x9f\x99\x82";
+                row["copied"] = term.copy_notice() == QStringLiteral("Copied");
                 if (term.hasFocus()) focused = i;
                 const int index = tabs->indexOf(page);
                 if (index >= 0) {

@@ -33,6 +33,24 @@ class HostedInteractionTest(unittest.TestCase):
                 native.chord(0x11, 0x4C)
         native.send.assert_not_called()
 
+    def test_paste_requires_stable_product_ownership(self):
+        native = hosted.Foreground.__new__(hosted.Foreground)
+        native.pid, native.user = 42, Mock()
+
+        def owned(window, pid):
+            pid._obj.value = 42 if window == 3 else 25
+            return 1
+
+        native.owner = owned
+        with patch.object(hosted, "_win32") as api:
+            for sequence, owner in [((0,), 3), ((18,), 3), ((17,), 0), ((17,), 2), ((17, 18), 3)]:
+                api.return_value.return_value = owner
+                native.sequence = Mock(side_effect=sequence)
+                with self.assertRaisesRegex(RuntimeError, "clipboard"):
+                    native.owned_clipboard(17)
+            native.sequence = Mock(side_effect=(17, 17))
+            self.assertEqual(native.owned_clipboard(17), 17)
+
     def test_extended_home_and_end_release_flags(self):
         for vk in (0x23, 0x24):
             self.assertEqual(hosted.keyboard(vk).data.key.flags, 1)
