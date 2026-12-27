@@ -19,7 +19,7 @@ void check_attribute_grid(SessionModel& model, const std::string& native, const 
         const int row = record.value("row").toInt() - 1;
         const auto line = attribute_bytes(record, "line_hex");
         const auto selection = attribute_bytes(record, "selection_hex");
-        require(row >= 0 && row < 25 && line.size() < 91 && selection == line + "\n",
+        require(row >= 0 && row < 24 && line.size() < 91 && selection == line + "\n",
                 "unexpected WindTerm attribute row");
         const auto offset = static_cast<size_t>(row);
         const auto actual = native.substr(offset * 91, 91);
@@ -37,9 +37,21 @@ void check_attribute_grid(SessionModel& model, const std::string& native, const 
         mouse_click(terminal, QEvent::MouseButtonPress, point, time);
         mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 5);
         mouse_click(terminal, QEvent::MouseButtonPress, point, time + 10);
-        const auto copy = terminal.copy_selection();
-        require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == selection,
-                "attribute selection or its line boundary differs");
+        // WindTerm's mouse triple-click omits LF. Its selectLine() API
+        // includes LF, so exercise that range by dragging to the next row.
+        const auto clicked = terminal.copy_selection();
+        require(clicked.status == termforge::SelectionCopyStatus::ok && clicked.text == line,
+                "attribute triple-click differs from the physical row");
+        const auto next = point + QPointF(0, height);
+        QMouseEvent press(QEvent::MouseButtonPress, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent move(QEvent::MouseMove, next, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, next, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&terminal, &press);
+        QApplication::sendEvent(&terminal, &move);
+        QApplication::sendEvent(&terminal, &release);
+        const auto dragged = terminal.copy_selection();
+        require(dragged.status == termforge::SelectionCopyStatus::ok && dragged.text == selection,
+                "attribute drag through the line ending differs from selectLine");
         time += static_cast<quint64>(QApplication::doubleClickInterval()) + 100;
     }
 }
@@ -88,7 +100,7 @@ int compare_attribute_forms(const std::filesystem::path& exe, const std::filesys
     run_ordered_queries(exe, directory, writes, expected_rows, expected_transport, rows);
     std::cout << "{\"scenario\":\"device-attribute-forms\",\"rows\":" << rows.size()
               << ",\"bytewise\":" << (paired ? cases.size() : 0)
-              << ",\"native_grid\":true,\"triple_click\":true,\"child_input_hex\":\""
+              << ",\"native_grid\":true,\"triple_click\":true,\"drag_through_lf\":true,\"child_input_hex\":\""
               << hex(expected_transport) << "\",\"cleanup_verified\":true}\n";
     return 0;
 }
