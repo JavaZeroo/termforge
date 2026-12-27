@@ -1,0 +1,28 @@
+{
+  "test": "WorkerContract.test_failed_final_progress_cannot_return_complete",
+  "plan": "https://github.com/JavaZeroo/termforge/issues/40#issuecomment-8113960816",
+  "worker_git_blob": "8966db1912329d69dcac102f84588530507cf2eb",
+  "test_git_blobs": {"before": "aed18a8e315bbd2787cb15d326d0ce6aee0febb5", "after": "57f1e7c9b054f98fa5ac12cf3ad4383b817b8fa8"},
+  "timeout_s": 10,
+  "shared_cleanup_s": 5,
+  "checkpoint_order": ["fixture-ready", "go-received", "ast-started", "ast-ended", "worker-entered", "progress-started", "progress-ended", "progress-failed", "worker-returned", "report-built", "report-command-ready", "report-serialized", "report-emitted", "writer-returned"],
+  "missing_checkpoint": null,
+  "all_reaped_and_drained": true,
+  "cleanup_errors": [],
+  "observed_timeout": {"commit": "b39e215a9147c6136f956bd7e4943052ef531873", "job": "https://github.com/JavaZeroo/termforge/actions/runs/52067811125/job/160995416968", "ready_s": 0.312, "elapsed_s": 10.093, "checkpoint_ms": [6, 233, 234, 317, 376, 597, 616, 715, 716, 720, null, null, null, null], "timed_out": true, "returncode": 99, "drained_stdout_bytes": 0, "active_before_after": [2, 0], "job_total": 2, "outcome": null, "error": "TimeoutExpired", "exit_at_timeout": null, "partial_stdout_bytes": null},
+  "local_before": [
+    {"commit": "a1cdeabcce9d36b1ec3bb917b5d63e9ba12ef738", "ready_s": 0.203, "elapsed_s": 0.328, "checkpoint_ms": [2, 15, 15, 25, 39, 47, 59, 66, 66, 69, null, 116, 125, 125], "timed_out": false, "returncode": 0, "drained_stdout_bytes": 298, "active_before_after": [0, 0], "job_total": 2, "outcome": "failed"},
+    {"commit": "a1cdeabcce9d36b1ec3bb917b5d63e9ba12ef738", "ready_s": 0.188, "elapsed_s": 0.313, "checkpoint_ms": [3, 11, 12, 20, 34, 42, 55, 62, 62, 65, null, 111, 120, 120], "timed_out": false, "returncode": 0, "drained_stdout_bytes": 298, "active_before_after": [0, 0], "job_total": 2, "outcome": "failed"},
+    {"commit": "a1cdeabcce9d36b1ec3bb917b5d63e9ba12ef738", "ready_s": 0.188, "elapsed_s": 0.313, "checkpoint_ms": [2, 19, 20, 28, 42, 49, 63, 71, 71, 74, null, 118, 127, 127], "timed_out": false, "returncode": 0, "drained_stdout_bytes": 298, "active_before_after": [0, 0], "job_total": 2, "outcome": "failed"}
+  ],
+  "local_after": [
+    {"commit": "035c1a8ff0a441e156b0a5bf0a8869b344acd007", "ready_s": 0.219, "elapsed_s": 0.344, "checkpoint_ms": [2, 18, 19, 28, 41, 49, 61, 68, 69, 72, 97, 118, 126, 126], "timed_out": false, "returncode": 0, "drained_stdout_bytes": 298, "active_before_after": [0, 0], "job_total": 2, "outcome": "failed"},
+    {"commit": "035c1a8ff0a441e156b0a5bf0a8869b344acd007", "ready_s": 0.203, "elapsed_s": 0.328, "checkpoint_ms": [2, 18, 19, 29, 43, 51, 63, 70, 70, 73, 98, 121, 130, 130], "timed_out": false, "returncode": 0, "drained_stdout_bytes": 298, "active_before_after": [0, 0], "job_total": 2, "outcome": "failed"},
+    {"commit": "035c1a8ff0a441e156b0a5bf0a8869b344acd007", "ready_s": 0.171, "elapsed_s": 0.296, "checkpoint_ms": [3, 12, 12, 21, 35, 43, 55, 61, 62, 64, 89, 109, 117, 118], "timed_out": false, "returncode": 0, "drained_stdout_bytes": 298, "active_before_after": [0, 0], "job_total": 2, "outcome": "failed"}
+  ],
+  "hosted_inventory": [
+    {"commit": "035c1a8ff0a441e156b0a5bf0a8869b344acd007", "job": "https://github.com/JavaZeroo/termforge/actions/runs/52069962771/job/161002295002", "ready_s": 1.796, "elapsed_s": 3.218, "checkpoint_ms": [8, 32, 33, 106, 146, 171, 206, 302, 303, 307, 601, 1320, 1401, 1402], "timed_out": false, "returncode": 0, "drained_stdout_bytes": 302, "active_before_after": [0, 0], "job_total": 2, "outcome": "failed"},
+    {"commit": "035c1a8ff0a441e156b0a5bf0a8869b344acd007", "job": "https://github.com/JavaZeroo/termforge/actions/runs/52070151012/job/161002898490", "ready_s": 1.765, "elapsed_s": 3.14, "checkpoint_ms": [6, 26, 26, 78, 114, 138, 168, 257, 258, 261, 536, 1241, 1323, 1323], "timed_out": false, "returncode": 0, "drained_stdout_bytes": 302, "active_before_after": [0, 0], "job_total": 2, "outcome": "failed"}
+  ],
+  "regular_windows_after": {"commit": "035c1a8ff0a441e156b0a5bf0a8869b344acd007", "job": "https://github.com/JavaZeroo/termforge/actions/runs/52069935396/job/161002205400", "ime_inventory_suite_s": 45.5, "tests_passed": 142, "individual_fixture": null}
+}

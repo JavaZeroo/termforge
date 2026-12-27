@@ -81,3 +81,26 @@ Windows Server 2025 上的 `df43690` 再次命中相同的 10 秒期限，58 项
 独立的管道持有控制在正式夹具写入结果后启动一个继承标准流的 PowerShell 后代，随后让原 PowerShell 正常退出。后代仍存活时，父进程在同一 10 秒期限等待 stdout 线程超时，`exit_at_timeout=0`，异常未提供部分 stdout。清理后实读 298 B，Job 活动数由 2 降至 0。前节的“写完但原进程仍在运行”控制则留下 `exit_at_timeout=null` 和 299 B。这两个受控样本验证了观察值能区分两类进程状态。触发重开的实际失败属于截止时原进程仍在运行的一类，旧夹具没有实际报告发出的记录。[重开样本](https://github.com/JavaZeroo/termforge/actions/runs/46869013201/job/143417906826)
 
 以“当前原 10 秒夹具通过”为口径，本批自然复验通过。以“已定位并消除自然超时根因”为口径，仍缺一份在自然超时时记录了新报告阶段的样本。若再次出现该测试自身的 `TimeoutExpired`，应保留作业、最后的报告阶段、`exit_at_timeout`、两个 stdout 计数及 Job 回收结果。[原关单条件](https://github.com/JavaZeroo/termforge/issues/40#issuecomment-6554925793)
+
+## 报告构建后再次超时
+
+[Windows 常规调度](https://github.com/JavaZeroo/termforge/actions/runs/52067811125/job/160995416968)在 `b39e215` 再次触发 `WorkerContract.test_failed_final_progress_cannot_return_complete` 的原 10 秒期限。142 项中只有 `ime_inventory` 失败。父进程 0.312 秒就绪，10.093 秒收到 `TimeoutExpired`。夹具内的 `progress-failed`、`worker-returned`、`report-built` 分别在 715、716、720 毫秒完成。没有序列化结束的记录。截止时 `exit_at_timeout` 和 `partial_stdout_bytes` 均为 `null`，清理后排干 0 字节。进程仍在运行，Job 活动数从 2 降为 0，回收退出码 99，流已排干，清理无报错。
+
+[复验前登记的计划](https://github.com/JavaZeroo/termforge/issues/40#issuecomment-8113960816)保留原 10 秒执行和共用 5 秒清理。旧版 `a1cdeab` 的测试文件和 worker 与失败提交的 Git blob 一致。[新版 035c1a8](https://github.com/JavaZeroo/termforge/commit/035c1a8ff0a441e156b0a5bf0a8869b344acd007)只修改合成夹具。用模块名限定内置 `Microsoft.PowerShell.Utility\ConvertTo-Json`，单独记录命令就绪。限定自动加载为 `ModuleQualified` 的独立反例中，Utility 尚未加载时短名称无法解析，限定名称可用。这个控制说明两条解析路径有区别，不能解释旧进程的全部等待时间。
+
+[逐次时间、阶段和原件身份](data/r40-report-checkpoints.json)保留全部预定样本。父进程的就绪和总耗时以秒计，夹具内的检查点用独立时钟，单位为毫秒。每组按预定次数结束。两次托管盘点均只读，六个实际操作完成，`real_ime_workflow_verified` 仍为假。
+
+| 样本 | 父进程就绪 / 总耗时 | 构建 / 命令就绪 / 序列化 / 写入返回 | 排干字节数 |
+| --- | --- | --- | --- |
+| 本机旧版 1 | 0.203 / 0.328 | 69 / 无此观测 / 116 / 125 | 298 |
+| 本机旧版 2 | 0.188 / 0.313 | 65 / 无此观测 / 111 / 120 | 298 |
+| 本机旧版 3 | 0.188 / 0.313 | 74 / 无此观测 / 118 / 127 | 298 |
+| 本机新版 1 | 0.219 / 0.344 | 72 / 97 / 118 / 126 | 298 |
+| 本机新版 2 | 0.203 / 0.328 | 73 / 98 / 121 / 130 | 298 |
+| 本机新版 3 | 0.171 / 0.296 | 64 / 89 / 109 / 118 | 298 |
+| [托管新版 1](https://github.com/JavaZeroo/termforge/actions/runs/52069962771/job/161002295002) | 1.796 / 3.218 | 307 / 601 / 1320 / 1402 | 302 |
+| [托管新版 2](https://github.com/JavaZeroo/termforge/actions/runs/52070151012/job/161002898490) | 1.765 / 3.140 | 261 / 536 / 1241 / 1323 | 302 |
+
+本机使用 Windows 11 x64 26100.9711、Windows PowerShell 可执行文件 10.0.26100.8972 和 CPython 3.12.16。托管镜像为 `windows-2025-vs2026 / 20261213.340.1`，CPython 3.12.10。两份独立盘点实读系统 26100.34034、PowerShell 5.1.26100.34029。八份单例均记录 `started → ended → failed`，子进程退出码 0，Job 活动数 0。原先的 ended 后停顿、发出后仍存活、错误与清理反例也通过。[同提交常规调度](https://github.com/JavaZeroo/termforge/actions/runs/52069935396/job/161002205400)通过 142 项，其中 `ime_inventory` 整套 45.50 秒。常规日志只有系统 10.0.26100 和镜像标识，没有单例时间、系统修订号及 PowerShell 实读版本。
+
+当前路径已通过原期限。历史根因仍未知。若再次超时，保留同一组阶段、进程、字节和清理数据。命令就绪之后仍可能在序列化、阶段写入或进程调度上等待。若超时前已记录命令就绪，仅用模块发现无法解释这次超时。
