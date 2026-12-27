@@ -532,6 +532,11 @@ def main():
                              expected_dpi=args.expected_dpi)
         extra = {}
         if args.session_cycles:
+            extra_home = work / "private peers"
+            extra_home.mkdir()
+            extra["eight_tab_display"] = launch(product, extra_home, grid_observer=grid_observer,
+                                                eight_tabs=True, expected_dpi=args.expected_dpi)
+            print("private glyphs", json.dumps(extra["eight_tab_display"]["tabs"]["display"]["glyph_frames"]), flush=True)
             cycles_home = work / "session cycles"
             cycles_home.mkdir()
             extra["session_cycles"] = launch(product, cycles_home, grid_observer=grid_observer,

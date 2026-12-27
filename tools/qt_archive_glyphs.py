@@ -26,10 +26,10 @@ def tile(frame, region):
 
 
 def fingerprint(frame, sample, dpi, paper):
-    groups = []
+    groups, centers = [], []
     for group in range(5):
         col = 5 + 14 * group
-        rows = []
+        rows, middle = [], []
         for index, span in enumerate(SPANS):
             if group:
                 span = 1
@@ -45,10 +45,19 @@ def fingerprint(frame, sample, dpi, paper):
                 raise RuntimeError(f"incomplete glyph or delimiter at {col}, {row}")
             if (face == bg * (len(face) // 3)) != (not group and index in (1, 10)):
                 raise RuntimeError(f"missing or extra glyph ink at {col}, {row}")
+            strokes = bytearray()
+            for column in range(col, col + span):
+                x, y, w, h = cell_box(sample, column, row, dpi=dpi)
+                dx, dy = (w + 4) // 5, h // 4 + 1
+                strokes.extend(tile(frame, (x + dx, y + dy, w - 2 * dx, h - 2 * dy)))
+            middle.append(sha256(strokes).digest())
             rows.append(tuple(sha256(tile_rgb).digest() for tile_rgb in (face, *outside)))
         groups.append(rows)
+        centers.append(middle)
 
-    words, plain, vs16, mark, full = groups
+    _, plain, vs16, mark, full = groups
+    if any(c != centers[1] for c in centers[2:]):
+        raise RuntimeError("keycap enclosure changed the central strokes")
     if plain != vs16 or mark != full:
         raise RuntimeError("VS16 changed keycap or delimiter pixels")
     for forms in (plain, full):
@@ -56,7 +65,13 @@ def fingerprint(frame, sample, dpi, paper):
             raise RuntimeError("indistinguishable keycap bases")
     if any(a[0] == b[0] or a[1:] != b[1:] for a, b in zip(plain, full)):
         raise RuntimeError("missing enclosure or damaged keycap neighbor")
-    return [sha256(b"".join(digest for line in group for digest in line)).hexdigest() for group in groups]
+    def digest(parts):
+        return sha256(b"".join(parts)).hexdigest()
+
+    return {"tiles": [digest(d for row in group for d in row) for group in groups],
+            "interior": [digest(group) for group in centers],
+            "words": [digest(row) for row in groups[0]],
+            "neighbors": [digest(d for row in group for d in row[1:]) for group in groups]}
 
 
 def exercise(display, native):
@@ -84,6 +99,6 @@ def exercise(display, native):
             regions = [(cell_box(sample, col, row, dpi=dpi), bytes.fromhex(ink)[::-1])
                        for col, row in ((19, 5), (33, 8), (47, 11), (61, 16))]
             native.verify_visible(display, "glyph-" + style, regions)
-    if len({values[0] for values in result.values()}) != 1:
+    if len({values["tiles"][0] for values in result.values()}) != 1:
         raise RuntimeError("unrelated CJK and emoji pixels changed between styles")
     return result

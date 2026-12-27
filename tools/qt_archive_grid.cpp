@@ -7,9 +7,17 @@
 #include <string_view>
 
 namespace {
-void check(bool ok) {
-    if (!ok) throw std::runtime_error("console observation failed");
+std::FILE* trace{};
+void checked(bool ok, int line) {
+    if (!ok) {
+        if (trace) {
+            std::fprintf(trace, "failed %d\n", line);
+            std::fflush(trace);
+        }
+        throw std::runtime_error("console observation failed");
+    }
 }
+#define check(expression) checked((expression), __LINE__)
 
 void write(HANDLE output, std::wstring_view text) {
     DWORD written{};
@@ -108,10 +116,9 @@ void observe(const char* tab) {
     check(file != nullptr);
     const auto deadline = GetTickCount64() + 60000;
     const auto trace_name = "steps-" + id + ".txt";
-    auto trace = std::fopen(trace_name.c_str(), "wb");
+    trace = std::fopen(trace_name.c_str(), "wb");
     check(trace != nullptr);
     const auto mark = [&](const char* phase, unsigned long value = 0) {
-        if (id.front() < '3') return;
         std::fprintf(trace, "%llu %s %lu\n", static_cast<unsigned long long>(GetTickCount64()), phase, value);
         std::fflush(trace);
     };
@@ -119,11 +126,11 @@ void observe(const char* tab) {
     const auto get = [&]() {
         wchar_t key{};
         DWORD count{};
-        mark("get");
+        if (id.front() != '3') mark("get");
         check(GetTickCount64() < deadline);
         const bool ok = ReadConsoleW(input, &key, 1, &count, nullptr) != FALSE;
         const auto error = GetLastError();
-        mark(!ok ? "read-error" : (key < 128 ? "ascii" : "other"), ok ? count : error);
+        if (id.front() != '3' || !ok || key >= 128) mark(!ok ? "read-error" : (key < 128 ? "ascii" : "other"), ok ? count : error);
         check(ok && count == 1 && key < 128);
         return static_cast<char>(key);
     };
@@ -257,8 +264,11 @@ void observe(const char* tab) {
             const auto& r = info.srWindow;
             check(r.Left == 0 && r.Top == 0 && r.Right + 1 == info.dwSize.X && r.Bottom + 1 == info.dwSize.Y);
             const auto& pos = info.dwCursorPosition;
+            mark("reply-length", static_cast<DWORD>(reply.size()));
+            mark("cursor", MAKELONG(pos.X, pos.Y));
             check(reply == "\x1b[" + std::to_string(pos.Y + 1) + ";" + std::to_string(pos.X + 1) + "R");
             const bool finding = action == 'd' || action == 'f';
+            mark("cursor-ok");
             if (finding) {
                 // These four U+0020 cells have no following text. Reflow
                 // copies their attributes independently of the text span.

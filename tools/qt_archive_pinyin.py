@@ -221,6 +221,12 @@ def run(archive, grid, environment, expected_archive, expected_grid, expected_dp
         shutil.unpack_archive(archive, product)
         verified = verify_staging(product)
         hosted = launch(product, home, grid_observer=grid, hosted=True, pinyin=True, expected_dpi=expected_dpi)
+        for index in range(2):
+            trial = Path(tmp) / f"sample {index}"
+            trial.mkdir()
+            result = launch(product, trial, grid_observer=grid, hosted=True, pinyin=True,
+                            expected_dpi=expected_dpi, eight_tabs=True)
+            print("eight-control", json.dumps([result["job_after"], result["tabs"]["display"]["eight_sessions"]]), flush=True)
         peers = Path(tmp) / "eight sessions"
         peers.mkdir()
         eight = launch(product, peers, grid_observer=grid, hosted=True, pinyin=True,
