@@ -246,6 +246,9 @@ if(WIN32)
   target_link_libraries(shell_ime_client PRIVATE user32 imm32 ole32 oleaut32 uuid bcrypt)
   termforge_warnings(shell_input_client)
   target_compile_definitions(shell_input_client PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+  if(MINGW)
+    target_link_options(shell_input_client PRIVATE -municode -static)
+  endif()
   termforge_warnings(shell_size_client)
   target_compile_definitions(shell_size_client PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
   termforge_warnings(shell_queue_probe)
@@ -638,6 +641,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
 
     termforge_qt_smoke(qt_control_letters qt_unicode_input_test 35 ARGS --control-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-01-control-letters.json")
+    termforge_qt_smoke(qt_shell_chords qt_unicode_input_test 35 ARGS --modified-key-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-shell-chords.json")
     termforge_qt_smoke(qt_function_keys qt_unicode_input_test 35 ARGS --modified-key-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-function-keys.json")
     termforge_qt_smoke(qt_edit_keys qt_unicode_input_test 35 ARGS --modified-key-reference

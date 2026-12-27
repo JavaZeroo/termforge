@@ -154,7 +154,17 @@ static QJsonObject normal_keys(const QString& receiver, const QString& directory
     require(model.start(receiver.toStdWString(), (QStringLiteral("\"") + path + QLatin1Char('"')).toStdWString(),
                         directory.toStdWString()), "normal-key receiver could not start");
     await([&] { return has_text(model.screen(), "TF_KEY_READY"); }, "normal-key receiver did not become ready");
-    QTest::keyClicks(&terminal, QStringLiteral("Ab9"));
+    // A prefix belongs only to the focused keyboard interaction. Neither
+    // hiding a tab nor switching to the IME may consume the next text key.
+    QTest::keyClick(&terminal, Qt::Key_T, Qt::ControlModifier);
+    terminal.hide(); QApplication::processEvents(); focus(terminal);
+    QTest::keyClicks(&terminal, QStringLiteral("A"));
+    QTest::keyClick(&terminal, Qt::Key_T, Qt::ControlModifier);
+    QInputMethodEvent composing(QStringLiteral("ni"), {});
+    QApplication::sendEvent(&terminal, &composing);
+    QInputMethodEvent cancelled;
+    QApplication::sendEvent(&terminal, &cancelled);
+    QTest::keyClicks(&terminal, QStringLiteral("b9"));
     for (int key : {Qt::Key_Return, Qt::Key_Tab, Qt::Key_Backspace}) QTest::keyClick(&terminal, static_cast<Qt::Key>(key));
     QTest::keyClick(&terminal, Qt::Key_C, Qt::ControlModifier);
     for (int key : {Qt::Key_Up, Qt::Key_Down, Qt::Key_Right, Qt::Key_Left})
@@ -273,6 +283,107 @@ static QJsonObject navigation_keys(const QString& receiver, const QString& direc
             {"shift_insert_local", true}, {"backtab_kept_focus", true}, {"exit_code", 0}, {"job_active", 0}};
 }
 
+static void focus_keys(TerminalWidget& terminal, bool physical) {
+    focus(terminal);
+    if (physical) {
+        require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
+                QGuiApplication::platformName() == "windows", "native input requires a hosted Windows desktop");
+        const auto hwnd = reinterpret_cast<HWND>(terminal.winId());
+        terminal.activateWindow();
+        SetForegroundWindow(hwnd);
+        terminal.setFocus();
+        await([&] { return GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(); },
+              "hosted Windows terminal did not acquire foreground keyboard focus");
+    }
+}
+
+static void send_reference_key(TerminalWidget& terminal, const QJsonObject& sample, bool physical) {
+    const auto key = sample.value("qt_key").toInt(-1), mods = sample.value("qt_modifiers").toInt(-1);
+    require(key > 0 && mods >= 0 && sample.value("text").isString(), "missing reference key event");
+    if (physical) {
+        termforge::qt::hosted_test::send_key(terminal, sample);
+    } else {
+        QKeyEvent press(QEvent::KeyPress, key, Qt::KeyboardModifiers::fromInt(mods),
+                        sample.value("native_scan").toInt(), sample.value("native_vk").toInt(),
+                        sample.value("native_modifiers").toInt(), sample.value("text").toString());
+        QApplication::sendEvent(&terminal, &press);
+    }
+}
+
+static QJsonObject shell_chords(const QString& receiver, const QString& directory, const QJsonObject& record,
+                                const QJsonObject& sequence, bool physical) {
+    const auto id = sequence.value("id").toString();
+    const auto keys = sequence.value("keys").toArray();
+    const auto events = record.value("events").toObject();
+    const bool find = id == "find";
+    const auto positions = sequence.value("anchor_offsets_before_and_after").toArray();
+    require((id == "prefix" && keys.size() == 17) || (id == "empty" && keys.size() == 5) ||
+            (find && keys.size() == 7 && positions.size() == 6), "incomplete shell chord sequence");
+    const QString path = directory + QLatin1Char('/') + id + QStringLiteral(".bin");
+    size_t trace_start;
+    { std::lock_guard lock(cursor_trace_mutex); trace_start = cursor_writes.size(); }
+    SessionModel model;
+    TerminalWidget terminal(model);
+    focus_keys(terminal, physical);
+    const auto args = QStringLiteral("--shell-chords \"") + path + QLatin1Char('"');
+    require(model.start(receiver.toStdWString(), args.toStdWString(), directory.toStdWString(), trace_cursor_write),
+            "shell chord receiver could not start");
+    await([&] { return has_text(model.screen(), "TF_KEY_READY"); }, "shell chord fixture not ready");
+    for (int i = 0; i < keys.size(); ++i) {
+        const auto key = keys.at(i).toString();
+        send_reference_key(terminal, events.value(key).toObject(), physical);
+        if (find && !i) {
+            // Prime the same match as the original. Its editor offsets include
+            // one LF per 33-byte row. The terminal stores source ids and cells.
+            QTest::keyClick(&terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
+            auto* query = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
+            require(query && query->hasFocus(), "Find did not receive focus");
+            QTest::keyClicks(query, QStringLiteral("needle"));
+            await([&] { return terminal.find_search_status_for_test() == termforge::SearchStatus::complete; },
+                  "Find did not complete");
+            require(terminal.find_match_count_for_test() == 80, "history fixture lost a match");
+            for (int n = 0; n < 80 && terminal.find_current_index_for_test() != 78; ++n)
+                QTest::keyClick(query, Qt::Key_F3);
+            QTest::keyClick(query, Qt::Key_Escape);
+        }
+        if (find && i < positions.size()) {
+            await([&] { return terminal.find_search_status_for_test() == termforge::SearchStatus::closed; },
+                  "closed Find did not finish navigation");
+            const auto range = terminal.selection_range_for_test();
+            require(range && terminal.copy_selection().text == "needle", "Find did not retain a copyable hit");
+            const auto row = termforge::TextDocument(model.screen()).index_of(range->begin.line_id);
+            require(row && *row * 34 + range->begin.column == static_cast<size_t>(positions.at(i).toInt(-1)),
+                    "closed Find position differs from the Shell reference");
+        }
+        require(terminal.hasFocus() && !terminal.find_visible_for_test(), "shortcut redirected subsequent input");
+    }
+    if (find && !physical) {
+        // The two requests must share the bounded scan and advance twice.
+        terminal.set_find_timer_interval_for_test(10000);
+        for (int n = 0; n < 2; ++n)
+            send_reference_key(terminal, events.value("alt3").toObject(), false);
+        for (int n = 0; n < 10 && terminal.find_search_status_for_test() == termforge::SearchStatus::running; ++n)
+            terminal.step_find_once_for_test();
+        const auto selected = terminal.selection_range_for_test();
+        require(terminal.find_search_status_for_test() == termforge::SearchStatus::closed && selected &&
+                selected->begin.column == 21 &&
+                termforge::TextDocument(model.screen()).index_of(selected->begin.line_id) == 0,
+                "fast repeated navigation lost a step");
+        send_reference_key(terminal, events.value("back").toObject(), false);
+        terminal.hide(); QApplication::processEvents();
+        require(terminal.find_search_status_for_test() == termforge::SearchStatus::closed,
+                "pending Find navigation survived a hidden tab");
+    }
+    finish(model);
+    const auto expected = QByteArray::fromHex(sequence.value("received_hex").toString().toLatin1());
+    const auto child = received(path);
+    std::lock_guard lock(cursor_trace_mutex);
+    require(QByteArray::fromStdString(cursor_writes.substr(trace_start)) == expected + '\x04' && child == expected,
+            "Shell prefix or Find leaked to the child or swallowed the following key");
+    return {{"case", id}, {"physical_windows_keys", physical}, {"received_hex", QString::fromLatin1(child.toHex())},
+            {"exit_code", 0}, {"job_active", 0}};
+}
+
 static QJsonObject modified_keys(const QString& receiver, const QString& directory, const QJsonObject& record,
                                  const QString& filename, bool physical) {
     const auto cases = record.value("cases").toArray(), stages = record.value("stages").toArray();
@@ -287,17 +398,7 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
     { std::lock_guard lock(cursor_trace_mutex); trace_start = cursor_writes.size(); }
     SessionModel model;
     TerminalWidget terminal(model);
-    focus(terminal);
-    if (physical) {
-        require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
-                QGuiApplication::platformName() == "windows", "native input requires a hosted Windows desktop");
-        const auto hwnd = reinterpret_cast<HWND>(terminal.winId());
-        terminal.activateWindow();
-        SetForegroundWindow(hwnd);
-        terminal.setFocus();
-        await([&] { return GetForegroundWindow() == hwnd && GetFocus() == hwnd && terminal.hasFocus(); },
-              "hosted Windows terminal did not acquire foreground keyboard focus");
-    }
+    focus_keys(terminal, physical);
     const auto command = default_only ? QStringLiteral("--alt-profile") : QStringLiteral("--modified-keys");
     const auto args = command + QStringLiteral(" \"") + path + QLatin1Char('"');
     require(model.start(receiver.toStdWString(), args.toStdWString(), directory.toStdWString(), trace_cursor_write),
@@ -312,16 +413,8 @@ static QJsonObject modified_keys(const QString& receiver, const QString& directo
         for (int i = 0; i < cases.size(); ++i) {
             const auto sample = cases.at(i).toObject();
             const int key = sample.value("qt_key").toInt(-1), mods = sample.value("qt_modifiers").toInt(-1);
-            require(key > 0 && mods >= 0 && sample.value("text").isString() && oracle.at(i).isString(),
-                    "missing public keyboard event or peer bytes");
-            if (physical) {
-                termforge::qt::hosted_test::send_key(terminal, sample);
-            } else {
-                QKeyEvent press(QEvent::KeyPress, key, Qt::KeyboardModifiers::fromInt(mods),
-                                sample.value("native_scan").toInt(), sample.value("native_vk").toInt(),
-                                sample.value("native_modifiers").toInt(), sample.value("text").toString());
-                QApplication::sendEvent(&terminal, &press);
-            }
+            require(oracle.at(i).isString(), "missing peer bytes");
+            send_reference_key(terminal, sample, physical);
             if (key == Qt::Key_F && Qt::KeyboardModifiers::fromInt(mods) == (Qt::ControlModifier | Qt::ShiftModifier)) {
                 auto* query = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
                 require(terminal.find_visible_for_test() && query && query->hasFocus(), "Find shortcut lost local focus");
@@ -457,7 +550,13 @@ int main(int argc, char** argv) {
             const auto cases = record.value("cases").toArray();
             QJsonArray runs;
             const auto schema = record.value("schema").toString();
-            if (schema == "termforge-r30-function-keys-v1") {
+            if (schema == "termforge-r30-shell-chords-v1") {
+                const auto sequences = record.value("sequences").toArray();
+                require(sequences.size() == 3 && record.value("keyboard_layout").toString() == "00000409",
+                        "incomplete Shell reference");
+                for (const auto& sequence : sequences)
+                    runs.append(shell_chords(receiver, workspace.path(), record, sequence.toObject(), physical_keys));
+            } else if (schema == "termforge-r30-function-keys-v1") {
                 const auto groups = record.value("groups").toArray();
                 require(groups.size() == 4 && record.value("keyboard_layout").toString() == "00000409",
                         "incomplete function-key observations");

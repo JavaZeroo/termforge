@@ -71,6 +71,7 @@ class TerminalWidget final : public QWidget {
     SessionModel& model_;
     CellTextPainter::Observer paint_observer_;
     tf_shell::KeyboardEncoder keyboard_;
+    bool ctrl_t_prefix_ = false;
     // Every widget owns its page and selection; row identities are never shared
     // with another session. Hits resolve the last painted page, not a newer row.
     HistoryViewport viewport_;
@@ -103,6 +104,7 @@ class TerminalWidget final : public QWidget {
     uint64_t find_generation_ = 0;
     int find_interval_ms_ = 0;
     QTimer find_timer_;
+    std::optional<int64_t> repeat_find_steps_;
     QTimer selection_autoscroll_timer_;
     bool selecting_ = false;
     QPointF selection_pointer_;
@@ -228,6 +230,8 @@ class TerminalWidget final : public QWidget {
         if (event->type() == QEvent::FocusOut || event->type() == QEvent::Hide) {
             double_click_time_.reset();
             keyboard_.reset();
+            ctrl_t_prefix_ = false;
+            cancel_repeat_find();
             reporting_left_ = false;
             last_mouse_cell_.reset();
             // Focus transfer ends this widget's preview. A provider may still deliver
@@ -561,6 +565,7 @@ class TerminalWidget final : public QWidget {
         mousePressEvent(event);
     }
     void mousePressEvent(QMouseEvent* event) override {
+        cancel_repeat_find();
         if (report_mouse(event)) return;
         const auto double_click = double_click_time_;
         double_click_time_.reset();
@@ -727,9 +732,32 @@ class TerminalWidget final : public QWidget {
             model_.send(std::string{});
             event->ignore(); return;
         }
+        // WindTerm reserves Ctrl+T and the next chord in a connected Shell.
+        // Bare modifier transitions belong to that chord. Management dialogs
+        // associated with the prefix are outside the local terminal surface.
+        if (ctrl_t_prefix_) {
+            switch (event->key()) {
+            case Qt::Key_Control: case Qt::Key_Shift: case Qt::Key_Alt: case Qt::Key_Meta: case Qt::Key_AltGr:
+                break;
+            default:
+                ctrl_t_prefix_ = false;
+                update();
+            }
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_T && event->modifiers() == Qt::ControlModifier && preedit_.isEmpty()) {
+            ctrl_t_prefix_ = true;
+            update(); event->accept(); return;
+        }
         if (find_panel_ && find_panel_->isVisible() &&
             (event->key() == Qt::Key_F3)) {
             navigate_find(event->modifiers().testFlag(Qt::ShiftModifier) ? SearchDirection::previous : SearchDirection::next);
+            event->accept(); return;
+        }
+        if (event->key() == Qt::Key_F3 && (event->modifiers() == Qt::AltModifier ||
+                event->modifiers() == (Qt::AltModifier | Qt::ShiftModifier))) {
+            if (preedit_.isEmpty()) repeat_find(event->modifiers().testFlag(Qt::ShiftModifier) ? -1 : 1);
             event->accept(); return;
         }
         if (event->key() == Qt::Key_L && event->modifiers() == Qt::ControlModifier && preedit_.isEmpty()) {
@@ -784,7 +812,7 @@ class TerminalWidget final : public QWidget {
                                      modifiers == Qt::AltModifier;
         // Keep Find, window close and the Windows keyboard context menu
         // out of the terminal input stream.
-        const bool local_function = (modifiers == Qt::AltModifier && (key == Qt::Key_F3 || key == Qt::Key_F4)) ||
+        const bool local_function = (modifiers == Qt::AltModifier && key == Qt::Key_F4) ||
                                     (modifiers == Qt::ShiftModifier && key == Qt::Key_F10);
         // These Ctrl-only letters reach the connected terminal in the default WindTerm profile.
         if (modifiers == Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z &&
@@ -881,6 +909,10 @@ class TerminalWidget final : public QWidget {
             return;
         }
         const QString preedit = event->preeditString();
+        if (!preedit.isEmpty() || !event->commitString().isEmpty()) {
+            ctrl_t_prefix_ = false;
+            cancel_repeat_find();
+        }
         if (preedit != preedit_) {
             if (!preedit.isEmpty()) ime_log("preedit", preedit);
             else if (!preedit_.isEmpty()) ime_log("cancel", QString());
@@ -981,6 +1013,8 @@ class TerminalWidget final : public QWidget {
     }
     void start_find() {
         if (!find_query_) return;
+        find_timer_.stop();
+        repeat_find_steps_.reset();
         const QByteArray query = find_query_->text().toUtf8();
         if (query.isEmpty()) {
             find_search_.cancel(); find_current_.reset(); set_find_status(QStringLiteral("No query"));
@@ -997,6 +1031,39 @@ class TerminalWidget final : public QWidget {
         find_current_.reset(); find_current_index_ = 0;
         set_find_status(QStringLiteral("Searching..."));
         find_timer_.start(find_interval_ms_);
+    }
+    void cancel_repeat_find() {
+        if (!repeat_find_steps_) return;
+        repeat_find_steps_.reset();
+        find_timer_.stop();
+        find_search_.close();
+    }
+    void repeat_find(int direction) {
+        if (!find_query_ || find_query_->text().isEmpty()) return;
+        if (!repeat_find_steps_) {
+            start_find();
+            if (!find_timer_.isActive()) return;
+            repeat_find_steps_ = 0;
+        }
+        *repeat_find_steps_ += direction;
+    }
+    void finish_repeat_find(const TextDocument& document) {
+        const auto steps = *repeat_find_steps_;
+        const auto total = static_cast<int64_t>(find_search_.matches().size());
+        if (!steps || !total) return;
+        // Reuse the panel's incremental scan and limits, but keep terminal
+        // focus. Coalesce rapid repeats without navigating a partial prefix.
+        const auto anchor = selection_.range() ? selection_.range()->begin : find_anchor();
+        const auto direction = steps > 0 ? SearchDirection::next : SearchDirection::previous;
+        const auto first = find_search_.navigate(document, direction, anchor, true);
+        if (!first) return;
+        const auto remaining = (steps - (steps > 0 ? 1 : -1)) % total;
+        const auto index = (static_cast<int64_t>(first->index) + remaining + total) % total;
+        const auto match = find_search_.match(document, static_cast<size_t>(index));
+        if (match && selection_.set(document, match->range)) {
+            viewport_.reveal(model_.screen(), match->range.begin.line_id);
+            update_scrollbar();
+        }
     }
     void step_find() {
         const TextDocument document(model_.screen());
@@ -1015,7 +1082,11 @@ class TerminalWidget final : public QWidget {
             set_find_status(QStringLiteral("Search invalidated"));
         else if (progress.status == SearchStatus::cancelled)
             set_find_status(QStringLiteral("No query"));
-        if (!find_current_ && !find_search_.matches().empty()) {
+        if (repeat_find_steps_) {
+            if (progress.status == SearchStatus::complete || progress.status == SearchStatus::capped)
+                finish_repeat_find(document);
+            cancel_repeat_find();
+        } else if (!find_current_ && !find_search_.matches().empty()) {
             if (const auto nav = find_search_.navigate(document, SearchDirection::next, find_anchor(), true)) {
                 find_current_ = nav->match; find_current_index_ = nav->index;
                 viewport_.reveal(model_.screen(), nav->match.range.begin.line_id);
@@ -1054,6 +1125,11 @@ class TerminalWidget final : public QWidget {
     }
     void close_find() {
         find_timer_.stop();
+        const TextDocument document(model_.screen());
+        if (find_current_) {
+            if (const auto hit = find_search_.match(document, find_current_index_))
+                selection_.set(document, hit->range);
+        }
         find_search_.close();
         find_current_.reset();
         if (find_panel_) find_panel_->hide();
@@ -1200,6 +1276,7 @@ class TerminalWidget final : public QWidget {
             QStringLiteral("Terminal %1 x %2").arg(screen.width()).arg(screen.height());
         if (!copy_notice_.isEmpty()) status = copy_notice_ + QStringLiteral(" | ") + status;
         if (!paste_notice_.isEmpty()) status = paste_notice_ + QStringLiteral(" | ") + status;
+        if (ctrl_t_prefix_) status = QStringLiteral("Ctrl+T prefix (commands unavailable) | ") + status;
         painter.drawText(QRect(margin, height() - margin * 2 - cell_height_,
                                width() - margin * 2, cell_height_ + margin),
                          Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, status);
@@ -1267,6 +1344,8 @@ public:
         }
         if (!model_.running()) {
             keyboard_.reset();
+            ctrl_t_prefix_ = false;
+            cancel_repeat_find();
             stop_selection_autoscroll();
             selecting_ = false;
             selection_anchor_.reset();
@@ -1274,7 +1353,7 @@ public:
         const TextDocument document(model_.screen());
         selection_.reconcile(document);
         if (selection_anchor_ && !document.valid(*selection_anchor_)) selection_anchor_.reset();
-        if (find_panel_ && find_panel_->isVisible() && !find_query_->text().isEmpty()) {
+        if (repeat_find_steps_ || (find_panel_ && find_panel_->isVisible() && !find_query_->text().isEmpty())) {
             if (find_search_.status() == SearchStatus::running || find_search_.status() == SearchStatus::complete ||
                 find_search_.status() == SearchStatus::capped) {
                 find_generation_ = find_search_.notify_change(document);

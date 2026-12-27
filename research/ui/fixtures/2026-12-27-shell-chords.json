@@ -1,0 +1,188 @@
+{
+  "schema": "termforge-r30-shell-chords-v1",
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "keyboard_layout": "00000409",
+  "method": "Two fresh Windows 11 x64 local Shell sessions per sequence. Non-input desktop. One synthetic cmd launches research/ui/r1_fixture.py, getwch() re-encoded as UTF-8. Auto-copy disabled. Owned HWND and GUI thread, Set 1 US, left modifiers, minimum 85 ms between native down/up messages. Initial and final z, b after each prefix example or after both directions. Snapshots precede each next key. No clipboard, user profile or system-wide keystrokes.",
+  "shell_fixture_sha256": "f4a6b8e43b74813a32e5100eef35897a8e24be72a5ff32737fe78ffc133c17c2",
+  "find_setup": "Ctrl+Shift+F, type needle, Return, Escape, restore terminal focus. Reference positions are Scintilla offsets, not product row ids.",
+  "events": {
+    "z": {
+      "id": "z",
+      "qt_key": 90,
+      "qt_modifiers": 0,
+      "native_scan": 44,
+      "native_vk": 90,
+      "native_modifiers": 512,
+      "text": "z"
+    },
+    "t": {
+      "id": "t",
+      "qt_key": 84,
+      "qt_modifiers": 67108864,
+      "native_scan": 20,
+      "native_vk": 84,
+      "native_modifiers": 514,
+      "text": "\u0014"
+    },
+    "a": {
+      "id": "a",
+      "qt_key": 65,
+      "qt_modifiers": 0,
+      "native_scan": 30,
+      "native_vk": 65,
+      "native_modifiers": 512,
+      "text": "a"
+    },
+    "b": {
+      "id": "b",
+      "qt_key": 66,
+      "qt_modifiers": 0,
+      "native_scan": 48,
+      "native_vk": 66,
+      "native_modifiers": 512,
+      "text": "b"
+    },
+    "escape": {
+      "id": "escape",
+      "qt_key": 16777216,
+      "qt_modifiers": 0,
+      "native_scan": 1,
+      "native_vk": 27,
+      "native_modifiers": 512,
+      "text": "\u001b"
+    },
+    "upper": {
+      "id": "upper",
+      "qt_key": 65,
+      "qt_modifiers": 33554432,
+      "native_scan": 30,
+      "native_vk": 65,
+      "native_modifiers": 513,
+      "text": "A"
+    },
+    "enter": {
+      "id": "enter",
+      "qt_key": 16777220,
+      "qt_modifiers": 0,
+      "native_scan": 28,
+      "native_vk": 13,
+      "native_modifiers": 512,
+      "text": "\r"
+    },
+    "ctrlA": {
+      "id": "ctrlA",
+      "qt_key": 65,
+      "qt_modifiers": 67108864,
+      "native_scan": 30,
+      "native_vk": 65,
+      "native_modifiers": 514,
+      "text": "\u0001"
+    },
+    "alt3": {
+      "id": "alt3",
+      "qt_key": 16777266,
+      "qt_modifiers": 134217728,
+      "native_scan": 61,
+      "native_vk": 114,
+      "native_modifiers": 516,
+      "text": ""
+    },
+    "back": {
+      "id": "back",
+      "qt_key": 16777266,
+      "qt_modifiers": 167772160,
+      "native_scan": 61,
+      "native_vk": 114,
+      "native_modifiers": 517,
+      "text": ""
+    }
+  },
+  "sequences": [
+    {
+      "id": "prefix",
+      "keys": [
+        "z",
+        "t",
+        "a",
+        "b",
+        "t",
+        "escape",
+        "b",
+        "t",
+        "upper",
+        "b",
+        "t",
+        "enter",
+        "b",
+        "t",
+        "ctrlA",
+        "b",
+        "z"
+      ],
+      "received_hex": "7a62626262627a",
+      "receiver_lengths_after_inner_keys": [
+        1,
+        1,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        5,
+        5,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "empty",
+      "keys": [
+        "z",
+        "alt3",
+        "back",
+        "b",
+        "z"
+      ],
+      "received_hex": "7a627a",
+      "receiver_lengths_after_inner_keys": [
+        1,
+        1,
+        2
+      ]
+    },
+    {
+      "id": "find",
+      "keys": [
+        "z",
+        "alt3",
+        "alt3",
+        "back",
+        "back",
+        "b",
+        "z"
+      ],
+      "received_hex": "7a627a",
+      "receiver_lengths_after_inner_keys": [
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "anchor_offsets_before_and_after": [
+        2673,
+        2707,
+        21,
+        2707,
+        2673,
+        2673
+      ]
+    }
+  ]
+}

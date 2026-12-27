@@ -47,12 +47,20 @@ static int cursor_mode_receiver(const wchar_t* path, bool control_letters, int s
     return capture && ReadConsoleW(input, &end, 1, &count, nullptr) && count == 1 && end == 4 ? 0 : 7;
 }
 
-static int keyboard_receiver(const wchar_t* path) {
+static int keyboard_receiver(const wchar_t* path, bool history = false) {
     const HANDLE input=GetStdHandle(STD_INPUT_HANDLE);
     if(!SetConsoleCP(CP_UTF8) || !SetConsoleOutputCP(CP_UTF8) ||
        !SetConsoleMode(input,ENABLE_VIRTUAL_TERMINAL_INPUT)) return 3;
     std::ofstream file(std::filesystem::path(path),std::ios::binary);
-    if(!file || !output("TF_KEY_READY\r\n",14)) return 4;
+    if(!file) return 4;
+    if (history) {
+        for (int index = 0; index < 80; ++index) {
+            char row[64];
+            const int size = std::snprintf(row, sizeof(row), "TF-HISTORY-%03d alpha needle omega\r\n", index);
+            if (size != 35 || !output(row, static_cast<DWORD>(size))) return 4;
+        }
+    }
+    if(!output("TF_KEY_READY\r\n",14)) return 4;
     std::wstring received;
     for(;;) {
         wchar_t units[256]; DWORD count=0;
@@ -112,13 +120,19 @@ public:
     }
     void stop() noexcept {
         if(!thread_.joinable()) return;
+#if defined(__MINGW32__) && defined(__WINPTHREADS_VERSION)
+        // A winpthreads native_handle is a pthread_t, not a Win32 HANDLE.
+        const HANDLE worker = pthread_gethandle(thread_.native_handle());
+#else
+        const HANDLE worker = thread_.native_handle();
+#endif
         SetEvent(stop_.get());
         const auto deadline=GetTickCount64()+shutdown_timeout_ms;
         for(;;) {
             // Repeat cancellation: a worker may have passed its stop check just
             // before the main thread signalled it, then entered synchronous I/O.
-            CancelSynchronousIo(thread_.native_handle());
-            const DWORD state=WaitForSingleObject(thread_.native_handle(),10);
+            CancelSynchronousIo(worker);
+            const DWORD state=WaitForSingleObject(worker,10);
             if(state==WAIT_OBJECT_0) break;
             if(state==WAIT_FAILED || GetTickCount64()>=deadline) {
                 // This is an owned test process. Never leave a worker referring
@@ -289,6 +303,7 @@ static int paste_receiver(const wchar_t* path,const wchar_t* prefix) {
 
 int wmain(int argc,wchar_t** argv) {
     if(argc==2) return keyboard_receiver(argv[1]);
+    if(argc==3 && std::wstring_view(argv[1])==L"--shell-chords") return keyboard_receiver(argv[2], true);
     if(argc==3 && std::wstring(argv[1])==L"--cursor-modes") return cursor_mode_receiver(argv[2], false);
     if(argc==3 && std::wstring(argv[1])==L"--modified-keys") return cursor_mode_receiver(argv[2], false, 256);
     if(argc==3 && std::wstring(argv[1])==L"--alt-profile") return cursor_mode_receiver(argv[2], false, 256, true);
