@@ -241,6 +241,7 @@ def exercise_find(display, native, sample):
         if (len(fields) != 6 or fields[:2] != [str(display.steps[2]), "find"] or fields[4:] != ["11", "6"]):
             raise RuntimeError("Find changed the child cursor, input or CPR")
         observed = int(fields[2]), int(fields[3])
+        if display.steps[2] <= 21: print("Find step", display.steps[2], observed, flush=True)
         if observed not in ((columns, rows), opened):
             raise RuntimeError(f"unexpected Find grid {observed}, expected {(columns, rows)} or {opened}")
         return observed
@@ -250,6 +251,8 @@ def exercise_find(display, native, sample):
         return marker(*frame, 2) == (x, y + ch, cw, ch) and find_highlight(frame, cell, bgr)
 
     opened = columns, rows - 2
+    observed_language = _win32(display.user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
+    print("Find entry HKL",observed_language(native.owner(display.window,None))&0xffff,flush=True)
     native.chord(control, shift, ord("F"))
     display.until(lambda: grid() == opened, "Find did not shrink the primary application grid")
     native.chord(ord("E"))
