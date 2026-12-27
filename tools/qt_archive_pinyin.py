@@ -105,7 +105,7 @@ def exercise(display, pid):
         check(language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
               "product Pinyin focus lost at " + name)
         display.until(lambda: bool(ink(xy)) == composing, "product preedit ink differs at " + name)
-        x, y, _, height = cell_box(sample, *xy, dpi=display.dpi)
+        x, y, width_px, height = cell_box(sample, *xy, dpi=display.dpi, span=6)
         anchor = w.POINT(x, y + height)
         _checked(_win32(user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))(window, c.byref(anchor)))
         # The native popup and the painted preview are separate surfaces.
@@ -121,6 +121,8 @@ def exercise(display, pid):
         check(native.foreground() == window and all(_focus(user, window).values()), "Pinyin focus changed at " + name)
         event = {"phase": name, "xy": xy, "ink_px": ink(xy), "anchor_px": [anchor.x, anchor.y], **observed}
         check(bool(event["ink_px"]) == composing, "unstable Pinyin ink at " + name)
+        strip = x, y, width_px, height - round(2 * display.dpi / 96)
+        native.verify_visible(display, "ime-" + name, [(strip, None if composing else bytes((28, 28, 28)))])
         result["events"].append(event)
         print("product Pinyin", json.dumps(event), flush=True)
 

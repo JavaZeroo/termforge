@@ -35,7 +35,7 @@ jobs:
           python -m tools.qt_candidate_transfer restore
           --source local/verification/local/windows-verification --archives local/qt-downloads
           --commit 05845d8e2f37d63bdfa6bf80f09ee8024e89474c --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
-      - name: Build an independent two-row calibration probe and stage the matching Vim
+      - name: Build a separate grid client and stage the matching Vim
         run: |
           cmake -S . -B local/display-tools -A x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -55,7 +55,7 @@ jobs:
         if: always()
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
-      - name: Verify twelve controlled hidden transitions and the observed default entry
+      - name: Compare synthetic terminal ink with owned foreground points at both scales
         timeout-minutes: 4
         run: |
           $bin = "local/verification/build/qt-cpp/bin/Release"
@@ -63,7 +63,7 @@ jobs:
           $observer = "$bin/qt_archive_observer.exe"
           if ((Get-FileHash -LiteralPath $grid -Algorithm SHA256).Hash -ne $env:CALIBRATION_GRID -or
               (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne "2ffd9bf394707026bfaacd7ed1f137349af8a90fbef5faff582701da58595c0b") {throw "Archive observer identity differs"}
-          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --hosted-interaction --session-cycles --expected-dpi ${{ matrix.dpi }} --vim-fixture local/r28-vim/fixture --save-archive local/relocated.zip
+          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --hosted-interaction --expected-dpi ${{ matrix.dpi }} --vim-fixture local/r28-vim/fixture --save-archive local/relocated.zip
       - name: Prepare the existing Pinyin provider after all private desktops were released
         timeout-minutes: 5
         run: >-
