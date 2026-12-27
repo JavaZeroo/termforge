@@ -12,6 +12,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Inspect display options on the disposable runner
+      - name: Select 150 percent in Windows display settings on the disposable runner
         shell: powershell
         run: .\tools\inspect_hosted_display.ps1
+      - name: Verify actual monitor and fresh top-level window DPI
+        if: always()
+        shell: powershell
+        run: .\tools\probe_windows_display_environment.ps1

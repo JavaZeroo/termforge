@@ -59,6 +59,10 @@ function Get-DisplayControls($window) {
   }
 }
 Write-Host "Display resolution command present $([bool](Get-Command 'Set-DisplayResolution' -ErrorAction SilentlyContinue))"
+$resolution = Get-Command 'Set-DisplayResolution' -ErrorAction Stop
+Set-DisplayResolution -Width 1920 -Height 1080 -Force
+Start-Sleep -Seconds 2
+[HostedModes]::Inspect()
 Start-Process -FilePath 'ms-settings:display' -WindowStyle Hidden
 $window=$null
 foreach($attempt in 1..16) {
@@ -77,3 +81,28 @@ if ($null -ne $window) {
   $procs=@(Get-Process -Name 'SystemSettings','ApplicationFrameHost' -ErrorAction SilentlyContinue | ForEach-Object {$_.Name})
   Write-Host "Settings processes $($procs -join ', ')"
 }
+
+if ($null -eq $window) {throw 'No display settings window'}
+$id='SystemSettings_Display_Scaling_ItemSizeOverride_ComboBox'
+$condition=New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty,$id)
+$scale=$window.FindFirst($desc,$condition)
+if ($null -eq $scale -or -not $scale.Current.IsEnabled) {throw 'Scale control not ready'}
+$pidSettings=$scale.Current.ProcessId
+if ((Get-Process -Id $pidSettings).Name -ne 'SystemSettings') {throw 'Settings control not owned by SystemSettings'}
+$pattern=$scale.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+$pattern.Expand()
+Start-Sleep -Milliseconds 900
+$itemCondition=New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ListItem)
+$items=@($root.FindAll($desc,$itemCondition) | Where-Object {$_.Current.ProcessId -eq $pidSettings -and $_.Current.Name -match '^\s*\d+\s*%'})
+Write-Host "Scale choices $(@($items|ForEach-Object {$_.Current.Name}) -join ', ')"
+$wanted=@($items | Where-Object {$_.Current.Name -match '^\s*150\s*%'})
+if($wanted.Count -ne 1 -or -not $wanted[0].Current.IsEnabled) {throw 'Missing unique 150% option'}
+$selection=$wanted[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern)
+$selection.Select()
+Start-Sleep -Seconds 3
+[HostedModes]::Inspect()
+$window=Get-SettingsWindow
+if($null -ne $window) {
+  $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+}
+Start-Sleep -Milliseconds 900
