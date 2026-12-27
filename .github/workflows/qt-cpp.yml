@@ -75,13 +75,6 @@ jobs:
           -NoProfile -NonInteractive -ExecutionPolicy Bypass
           -File ./research/ime/prepare_hosted.ps1
           -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
-      - name: Observe eight receivers with experimental geometry at 96
-        if: ${{ !cancelled() && env.EXPECTED_ARCHIVE != '' }}
-        timeout-minutes: 3
-        run: >-
-          python -m tools.qt_hosted_pinyin
-          --exe build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
-          --environment local/qt-hosted-pinyin/environment.json --expected-dpi 96
       - name: Check visible text on the experimental geometry product at 96
         if: ${{ !cancelled() && env.EXPECTED_ARCHIVE != '' }}
         timeout-minutes: 3
@@ -100,13 +93,6 @@ jobs:
         if: always()
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
-      - name: Observe eight receivers with experimental geometry at 144
-        if: ${{ !cancelled() && env.EXPECTED_ARCHIVE != '' }}
-        timeout-minutes: 3
-        run: >-
-          python -m tools.qt_hosted_pinyin
-          --exe build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
-          --environment local/qt-hosted-pinyin/environment.json --expected-dpi 144
       - name: Check visible text on the experimental geometry product at 144
         if: ${{ !cancelled() && env.EXPECTED_ARCHIVE != '' }}
         timeout-minutes: 3

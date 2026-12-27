@@ -250,6 +250,10 @@ class ArchiveDisplay:
             raise RuntimeError(f"console observer failed in tab {tab}")
 
     def request(self, tab, action):
+        # qt_archive_grid::observe exits at its 48-command limit, including x.
+        # Never attribute a request beyond that bound to a terminal timeout.
+        if self.steps[tab] >= 48:
+            raise RuntimeError(f"tab {tab} exhausted the 48-command observer limit before {action}")
         self.steps[tab] += 1
         step = self.steps[tab]
         name = self.home / f"request-{tab}-{step}"
@@ -331,7 +335,7 @@ class ArchiveDisplay:
             applications = Applications(self, vim_fixture, hosted_pid)
         if hosted_pid is not None:
             from tools.qt_archive_hosted import exercise_hosted
-            self.result["hosted_input"] = exercise_hosted(self, hosted_pid)
+            self.result["hosted_input"] = exercise_hosted(self, hosted_pid, pinyin=pinyin)
             if pinyin:
                 from tools.qt_archive_pinyin import exercise
                 self.result["ime"] = exercise(self, hosted_pid)
