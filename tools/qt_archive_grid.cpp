@@ -129,6 +129,10 @@ void observe(const char* tab) {
             write(output, L"\x1b[500;500H");
             const auto reply = cpr();
             const auto& r = info.srWindow;
+            CONSOLE_SCREEN_BUFFER_INFO placed{};
+            check(GetConsoleScreenBufferInfo(output, &placed) &&
+                  placed.dwSize.X == info.dwSize.X && placed.dwSize.Y == info.dwSize.Y &&
+                  placed.dwCursorPosition.X == r.Right && placed.dwCursorPosition.Y == r.Bottom);
             std::fprintf(file, "%d grid %d %d %d %d %d %d ", step, info.dwSize.X, info.dwSize.Y,
                         r.Left, r.Top, r.Right, r.Bottom);
             for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));

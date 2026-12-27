@@ -76,6 +76,24 @@ class PinyinChecks(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "dimensions"):
             ime.check_grid({**row, "cell": [10, 21]})
 
+    def test_zoom_during_preedit_requires_unchanged_anchor_grid_text_and_receiver(self):
+        before = dict(viewport=[808, 508], cell=[9, 22], scrollbar=0, grid=[88, 21], resize_pending=False,
+                      received_hex=ime.EMOJI, ime_anchor=[112, 188])
+        state = {"targets": [{}, before.copy()], "events": [
+            {"kind": "ime", "target": 1, "preedit": ime.LATIN, "commit": ""}]}
+        ime.check_composing_zoom(state, before)
+        for field, value in (("ime_anchor", [112, 189]), ("received_hex", ime.EMOJI + "2d"),
+                             ("resize_pending", True), ("cell", [8, 20]), ("grid", [90, 24])):
+            bad = deepcopy(state)
+            bad["targets"][1][field] = value
+            with self.subTest(field=field), self.assertRaises(RuntimeError):
+                ime.check_composing_zoom(bad, before)
+        for field, value in (("preedit", ""), ("commit", ime.COMMIT)):
+            bad = deepcopy(state)
+            bad["events"][0][field] = value
+            with self.subTest(field=field), self.assertRaises(RuntimeError):
+                ime.check_composing_zoom(bad, before)
+
     def test_candidate_probe_is_unavailable_on_local_desktops(self):
         with patch.dict(ime.os.environ, {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "disposable"):

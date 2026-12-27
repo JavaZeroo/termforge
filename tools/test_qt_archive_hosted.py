@@ -123,8 +123,51 @@ class HostedInteractionTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Find changed"):
                 hosted.exercise_find(display, native, sample)
 
+    def test_zoom_observes_the_active_and_hidden_grid_and_restores_the_cell(self):
+        base = {"child_grid_and_cpr": (80, 24), "cell_px": [9, 22],
+                "marker_px": [55, 99], "client_px": (740, 602)}
+        cases = {"out": ((90, 26), (8, 20)), "in": ((72, 23), (10, 23))}
+
+        def run(bad=""):
+            display, native = Mock(), Mock()
+            display.grid.return_value = (90, 26) if bad == "hidden" else (80, 24)
+
+            def sample(tab, phase, *, samples, grid_ready):
+                self.assertEqual(tab, 2)
+                size, cell = cases.get(phase, ((80, 24), (9, 22)))
+                self.assertTrue(grid_ready(size))
+                self.assertFalse(grid_ready((size[0], 24 if phase in cases else 25)))
+                samples.append(dict(base, phase=phase))
+                if phase == "restore-out":
+                    if bad == "grid":
+                        size = (80, 23)
+                    if bad == "pitch":
+                        cell = (9, 20)
+                    if bad == "origin":
+                        samples[-1]["marker_px"] = [53, 99]
+                    if bad == "client":
+                        samples[-1]["client_px"] = (760, 602)
+                return size, cell
+
+            display.sample.side_effect = sample
+            display.until.side_effect = lambda ready, msg: self.assertTrue(ready(), msg)
+            markers = [(50, 93, 8, 20), (55, 99, 9, 22), (60, 102, 10, 23), (55, 99, 9, 22)]
+            with patch.object(hosted, "_client", return_value=(1, 1, b"")), \
+                    patch.object(hosted, "marker", side_effect=markers):
+                result = hosted.exercise_zoom(display, native, base)
+            self.assertEqual([call.args for call in native.chord.call_args_list],
+                             [(0x11, vk) for vk in (0xBD, 0xBB, 0xBB, 0xBD)])
+            self.assertEqual(result["hidden"], [(80, 24)] * 4)
+            self.assertEqual(len(result["active"]), 4)
+
+        run()
+        for problem in ("hidden", "grid", "pitch", "origin", "client"):
+            with self.subTest(problem=problem), self.assertRaisesRegex(RuntimeError, "zoom"):
+                run(problem)
+
+    @patch.object(hosted, "exercise_zoom", return_value={})
     @patch.object(hosted, "exercise_find", return_value={})
-    def test_paste_failure_prevents_followup_keys_and_success(self, _find):
+    def test_paste_failure_prevents_followup_keys_and_success(self, _find, _zoom):
         display = Mock()
         display.result = {"client_samples": [{"tab": 2, "marker_px": [45, 88], "cell_px": [9, 22]}]}
         display.steps = {1: 4, 2: 7}

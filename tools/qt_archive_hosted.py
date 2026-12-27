@@ -204,6 +204,36 @@ def exercise_find(display, native, sample):
             "highlight_and_selection": True, "pasted_utf8_hex": "65"}
 
 
+def exercise_zoom(display, native, base):
+    """The window stays fixed. Measure pixel pitch independently of the child's grid."""
+    initial = base["child_grid_and_cpr"]
+    original = base["cell_px"]
+    samples, hidden = [], []
+
+    def reached(size, reference, sign):
+        if not sign:
+            return tuple(size) == tuple(reference)
+        return all((n - r) * sign > 0 for n, r in zip(size, reference, strict=True))
+
+    for phase, vk, direction in (("out", 0xBD, -1), ("restore-out", 0xBB, 0),
+                                 ("in", 0xBB, 1), ("restore-in", 0xBD, 0)):
+        def changed():
+            pixels = marker(*_client(display.user, display.window), 2)
+            return pixels and reached(pixels[2:], original, direction)
+
+        native.chord(0x11, vk)  # US Ctrl+- / Ctrl+=
+        display.until(changed, f"terminal pitch did not follow zoom {phase}")
+        size, cell = display.sample(2, phase, samples=samples,
+                                    grid_ready=lambda size: reached(size, initial, -direction))
+        hidden.append(display.grid(1))
+        if (not reached(size, initial, -direction) or not reached(cell, original, direction) or
+                samples[-1]["client_px"] != base["client_px"] or hidden[-1] != initial):
+            raise RuntimeError(f"zoom {phase} changed the window, missed the grid or affected the hidden tab")
+        if not direction and samples[-1]["marker_px"] != base["marker_px"]:
+            raise RuntimeError(f"zoom {phase} did not restore the original marker")
+    return {"input": "SendInput", "active": samples, "hidden": hidden}
+
+
 def exercise_hosted(display, pid):
     """Copy a history selection in tab 2, then verify a bracketed paste in tab 1."""
     control, shift = 0x11, 0x10
@@ -222,6 +252,7 @@ def exercise_hosted(display, pid):
         if display.request(1, action) != f"{display.steps[1]} {reply}":
             raise RuntimeError(f"tab 1 did not report {reply}")
 
+    zoom = exercise_zoom(display, native, sample)
     before = cursor("m", 12, 7)
     x, y = sample["marker_px"]
     cw, ch = sample["cell_px"]
@@ -254,7 +285,7 @@ def exercise_hosted(display, pid):
     display.until(lambda: locate(1) is None, "tab 2 did not regain its live page")
     restored = cursor("c", 1, 1)
     display.hosted_clipboard_sequence = native.owned_clipboard(copied)
-    return {"before_clear": before, "after_clear": after, "after_switch": restored, "find": find,
+    return {"before_clear": before, "after_clear": after, "after_switch": restored, "find": find, "zoom": zoom,
             "history_marker_px": [hx, hy], "source_tab": 2, "destination_tab": 1,
             "selection_utf8_hex": "A中e\u0301|Z".encode().hex(),
             "bracketed_paste": True, "next_key": ".", "input": "SendInput"}

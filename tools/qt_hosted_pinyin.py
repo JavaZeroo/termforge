@@ -53,6 +53,15 @@ def check_grid(row):
     return expected
 
 
+def check_composing_zoom(state, before):
+    # The system input method may consume a chord itself. Observe the
+    # visible target and its receiver without claiming Qt saw the chord.
+    row = state["targets"][1]
+    check(check_grid(row) == check_grid(before) and row["ime_anchor"] == before["ime_anchor"] and
+          row["received_hex"] == EMOJI and preedit(state, 1) == LATIN and not commits(state, 1),
+          "font shortcut changed the composition, grid or receiver")
+
+
 def _input_provider(image, root):
     """Only the system input providers may contribute diagnostic rectangles."""
     if image.name.lower() == "textinputhost.exe" and image.is_relative_to(root / "SystemApps"):
@@ -301,6 +310,10 @@ class Observer:
         state = self.compose(1, "B")
         old_grid = check_grid(state["targets"][1])
         composing = state["candidate_rects"]
+        before = state["targets"][1]
+        for key, phase in [(0xBD, "B-compose-minus"), (0xBB, "B-compose-equal")]:
+            native.chord(0x11, key)
+            check_composing_zoom(self.focused(phase, 1), before)
         self.focused("B-output", 1, action="output")
 
         def settled():

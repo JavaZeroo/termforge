@@ -185,7 +185,7 @@ class ArchiveDisplay:
             raise RuntimeError(f"buffer, viewport or bottom-right CPR differed in tab {tab}: {response}")
         return size
 
-    def sample(self, tab, phase, expected=None):
+    def sample(self, tab, phase, expected=None, *, samples=None, grid_ready=None):
         def region():
             width, height, pixels = _client(self.user, self.window)
             found = marker(width, height, pixels, tab)
@@ -196,6 +196,8 @@ class ArchiveDisplay:
         client, (x, y, cw, ch) = self.until(region, f"no painted marker in {phase}, tab {tab}")
         def synchronized():
             observed = self.grid(tab)
+            if grid_ready is not None and not grid_ready(observed):
+                return None
             return observed if expected is None or observed == expected else None
 
         size = self.until(synchronized, f"grid did not reach {expected} after {phase}")
@@ -218,7 +220,9 @@ class ArchiveDisplay:
         after = _focus(self.user, self.window)
         if not all(before.values()) or not all(after.values()):
             raise RuntimeError(f"native focus left the product window in {phase}: {before}, {after}")
-        self.result["client_samples"].append({
+        if samples is None:
+            samples = self.result["client_samples"]
+        samples.append({
             "phase": phase, "tab": tab, "client_px": client, "marker_px": [x, y], "cell_px": [cw, ch],
             "child_grid_and_cpr": size, "received_hex": expected_input, **paint,
             "before_click": before, "after_key": after})
