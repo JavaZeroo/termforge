@@ -15,14 +15,18 @@ inline bool one_request_at(std::string_view output, std::size_t position) {
     return output.find(query) == position && output.find(query, position + query.size()) == output.npos;
 }
 
-inline bool edit_matches(std::string_view output, std::string_view input) {
+inline bool mapped_query(std::string_view output) {
     constexpr std::string_view map = "\x1b]633;TermForgeResizeMap;2;";
     const auto begin = output.find(map);
     if (begin == output.npos || output.find(map, begin + map.size()) != output.npos) return false;
     const auto end = output.find("\x1b\\", begin);
+    return end != output.npos && one_request_at(output, end + 2);
+}
+
+inline bool edit_matches(std::string_view output, std::string_view input) {
     // The session separately validates the map and the 80x24 -> 60x12 grid.
     // The 13 typed ASCII columns put the insertion point at (1,14).
-    return end != output.npos && one_request_at(output, end + 2) && input == edit_input;
+    return mapped_query(output) && input == edit_input;
 }
 
 inline bool quit_matches(std::string_view output, std::string_view input) {

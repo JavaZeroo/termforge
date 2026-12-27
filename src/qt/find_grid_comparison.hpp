@@ -1,26 +1,26 @@
-void check_find_receiver(SessionModel& model, const std::filesystem::path& workspace,
+void check_grid_receiver(SessionModel& model, const std::filesystem::path& workspace,
                          const QString& scenario, const std::string& id, const std::string& dimensions,
                          const std::string& cursor, std::string& replies) {
     write_binary(workspace / ("release-" + id), "");
     require(QTest::qWaitFor([&] { return std::filesystem::exists(workspace / ("done-" + id)); },
-                            child_reply_timeout_ms), "Find grid child did not complete the step");
+                            child_reply_timeout_ms), "grid child did not complete the step");
     const auto actual_cursor = read_binary(workspace / ("cursor-" + id));
     if (actual_cursor != cursor || read_binary(workspace / ("size-" + id)) != dimensions) {
         std::cerr << scenario.toStdString() << '/' << id << " expected native " << cursor
                   << " observed " << actual_cursor << '\n';
-        throw std::runtime_error("native Find cursor or window differs");
+        throw std::runtime_error("native cursor or window differs");
     }
     const auto& screen = model.screen();
     require(std::to_string(screen.row + 1) + ";" + std::to_string(screen.column + 1) == cursor,
-            "Qt Find cursor and native cursor differ");
+            "Qt and native cursors differ");
     replies += QByteArray::fromStdString("\x1b[" + cursor + 'R').toHex().toStdString() + '\n';
 }
 
-void finish_find_receiver(SessionModel& model, const std::filesystem::path& workspace, const std::string& replies) {
+void finish_grid_receiver(SessionModel& model, const std::filesystem::path& workspace, const std::string& replies) {
     require(QTest::qWaitFor([&] { return model.finished(); }, child_reply_timeout_ms) && model.error().isEmpty() &&
             model.exit_code() == 0 && model.natural_exit() && model.output_eof() &&
-            model.cleanup_verified() && !model.active_processes_after(), "Find grid lifecycle failed");
-    require(read_binary(workspace / "replies.hex") == replies, "Find leaked input or sent an incorrect application CPR");
+            model.cleanup_verified() && !model.active_processes_after(), "grid receiver lifecycle failed");
+    require(read_binary(workspace / "replies.hex") == replies, "unexpected input or incorrect application CPR");
 }
 
 // A native consistency check, independent of the original character-only
@@ -74,7 +74,7 @@ void check_find_attributes(const std::filesystem::path& exe, const std::filesyst
                       << " field focus " << field->hasFocus() << '\n';
             throw std::runtime_error("attribute grid resize or focus did not settle");
         }
-        check_find_receiver(model, workspace, "attributes", id,
+        check_grid_receiver(model, workspace, "attributes", id,
                             std::to_string(columns) + "x" + std::to_string(rows), "8;12", replies);
         terminal.refresh_session();
         terminal.grab();
@@ -96,7 +96,7 @@ void check_find_attributes(const std::filesystem::path& exe, const std::filesyst
             }
         }
     }
-    finish_find_receiver(model, workspace, replies);
+    finish_grid_receiver(model, workspace, replies);
 }
 
 // The original local Shell's Win32 viewport is the oracle for the application.
@@ -205,7 +205,7 @@ int compare_find_grid(const std::filesystem::path& exe, const std::filesystem::p
                         copy.text == fixture.value("query_selected").toString().toUtf8().toStdString(),
                         "Find selection did not survive grid restoration");
             }
-            check_find_receiver(model, workspace, scenario, id, dimensions, cursor, replies);
+            check_grid_receiver(model, workspace, scenario, id, dimensions, cursor, replies);
             const auto& screen = model.screen();
             QJsonArray observed;
             for (int r = 0; r < rows; ++r) {
@@ -221,7 +221,7 @@ int compare_find_grid(const std::filesystem::path& exe, const std::filesystem::p
             }
             ++checked;
         }
-        finish_find_receiver(model, workspace, replies);
+        finish_grid_receiver(model, workspace, replies);
     }
     require(queries == 1 && checked == 74, "missing Find query and close control");
     TerminalWidget::setHistoryScrollbarEnabledForTest(true);

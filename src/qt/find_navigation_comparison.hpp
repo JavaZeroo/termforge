@@ -97,7 +97,7 @@ int compare_find_navigation(const std::filesystem::path& exe, const std::filesys
                 throw std::runtime_error("Find navigation, focus or resize did not settle");
             }
             const auto dimensions = std::to_string(columns) + "x" + std::to_string(rows);
-            check_find_receiver(model, workspace, name, std::to_string(i), dimensions, cursor, replies);
+            check_grid_receiver(model, workspace, name, std::to_string(i), dimensions, cursor, replies);
             if (visible && !field->text().isEmpty())
                 require(terminal.find_search_status_for_test() == termforge::SearchStatus::complete,
                         "a cursor query invalidated a completed Find scan");
@@ -140,7 +140,7 @@ int compare_find_navigation(const std::filesystem::path& exe, const std::filesys
             }
             ++checked;
         }
-        finish_find_receiver(model, workspace, replies);
+        finish_grid_receiver(model, workspace, replies);
     }
     require(checked == 198 && positions == 152, "missing Find navigation position");
     std::cout << "{\"scenario\":\"find-navigation\",\"cases\":" << cases.size() << ",\"steps\":" << checked

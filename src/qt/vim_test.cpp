@@ -177,12 +177,50 @@ void copy_resized_edit(TerminalWidget& window) {
             "resized Vim selection did not reach the Windows clipboard");
 }
 
-enum class Scenario { fixed, paste, resize_edit, resize_paste };
+// Hold the window fixed. A changed font must reach Vim before the next
+// edit, and that first key must survive each independent MSYS resize.
+void zoom_edit(SessionModel& model, TerminalWidget& window, const QString& resized) {
+    const auto original = window.size();
+    const int margin = window.content_margin();
+    std::string text = "TF_CANDID";
+    QTest::keyClicks(&window, QString::fromStdString(text));
+    wait(model, [&] { return editor_grid(model, 80, 24, text, true); }, "initial zoom edit differs");
+    auto received = input_bytes();
+    check_edit_input(received, model.transport_capture(), "i" + text);
+    const struct { Qt::Key key; int points; char first; } steps[] = {
+        {Qt::Key_Minus, 10, 'A'}, {Qt::Key_Equal, 11, 'T'}, {Qt::Key_Equal, 12, 'E'}, {Qt::Key_Minus, 11, '_'}
+    };
+    for (const auto& step : steps) {
+        const auto offset = model.transport_consumed();
+        const int old_columns = model.screen().width(), old_rows = model.screen().height();
+        QTest::keyClick(&window, step.key, Qt::ControlModifier);
+        const int columns = (original.width() - 2 * margin) / window.cell_width();
+        const int rows = (original.height() - 3 * margin) / window.cell_height() - 1;
+        require(window.font().pointSize() == step.points && window.size() == original &&
+                (columns != old_columns || rows != old_rows), "font step did not change the Vim grid");
+        const auto dimensions = QByteArray::number(columns) + 'x' + QByteArray::number(rows);
+        std::cerr << "Vim zoom " << step.points << "pt " << dimensions.constData() << '\n';
+        wait(model, [&] { return contents(resized) == dimensions && editor_grid(model, columns, rows, text, true); },
+             "Vim font resize or redraw incomplete");
+        check_painted(model, window);
+        received += "\x1b[1;" + std::to_string(text.size() + 1) + 'R';
+        require(vim_resize_probe::mapped_query(model.transport_capture(offset)) && input_bytes() == received,
+                "unexpected Vim query, CPR or leaked zoom chord");
+        QTest::keyClicks(&window, QString(1, QLatin1Char(step.first)));
+        text += step.first;
+        received += step.first;
+        wait(model, [&] { return editor_grid(model, columns, rows, text, true); }, "Vim lost a first key after zoom");
+        require(input_bytes() == received, "Vim received unexpected input after zoom");
+    }
+}
+
+enum class Scenario { fixed, paste, resize_edit, resize_paste, zoom_edit };
 
 QJsonObject scenario(const QString& source, Scenario scenario) {
     const bool combined = scenario == Scenario::resize_paste;
     const bool clipboard_paste = scenario == Scenario::paste || combined;
-    const bool live_resize = scenario == Scenario::resize_edit || combined;
+    const bool zooming = scenario == Scenario::zoom_edit;
+    const bool live_resize = scenario == Scenario::resize_edit || combined || zooming;
     QElapsedTimer scenario_clock;
     scenario_clock.start();
     const auto checkpoint = [clipboard_paste, &scenario_clock](const char* phase) {
@@ -233,14 +271,17 @@ QJsonObject scenario(const QString& source, Scenario scenario) {
     QTest::keyClicks(&window, "i");
     wait(model, [&] { return contents(workspace.filePath("inserted")) == "INSERT" &&
         editor_grid(model, 80, 24, "", true); }, "Vim did not enter insert mode");
-    QTest::keyClicks(&window, "TF_CANDIDATE_");
+    const auto resized = workspace.filePath("resized");
+    if (zooming) zoom_edit(model, window, resized);
+    else QTest::keyClicks(&window, "TF_CANDIDATE_");
     wait(model, [&] { return editor_grid(model, 80, 24, "TF_CANDIDATE_", true); }, "initial edit differs");
     const auto resize_offset = model.transport_consumed();
     const auto prefix = live_resize ? input_bytes() : std::string{};
-    const auto resized = workspace.filePath("resized");
     if (live_resize) {
-        check_edit_input(prefix, model.transport_capture(), "iTF_CANDIDATE_");
-        require(!QFile::exists(resized), "unexpected VimResized before resize");
+        if (!zooming) {
+            check_edit_input(prefix, model.transport_capture(), "iTF_CANDIDATE_");
+            require(!QFile::exists(resized), "unexpected VimResized before resize");
+        }
         resize(window, 60, 12);
         try {
             wait(model, [&] { return contents(resized) == "60x12" &&
@@ -370,6 +411,7 @@ QJsonObject scenario(const QString& source, Scenario scenario) {
     require(model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && model.active_processes_after() == 0, "incomplete Vim shell lifecycle");
     const auto name = combined ? "vim-live-resize-clipboard-roundtrip" :
+                      zooming ? "vim-font-zoom-edit" :
                       live_resize ? "vim-edit-live-resize" :
                       clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit";
     return {{"scenario",name},{"vim_enter","80x24"},
@@ -391,6 +433,7 @@ int main(int argc, char** argv) {
         if (arguments.size() == 3 && arguments[1] == "--hosted-paste") mode = Scenario::paste;
         else if (arguments.size() == 3 && arguments[1] == "--hosted-resize-paste") mode = Scenario::resize_paste;
         else if (arguments.size() == 3 && arguments[1] == "--live-resize") mode = Scenario::resize_edit;
+        else if (arguments.size() == 3 && arguments[1] == "--font-zoom") mode = Scenario::zoom_edit;
         else if (arguments.size() != 2) return 2;
         std::cout << QJsonDocument(scenario(arguments.last(), mode)).toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;

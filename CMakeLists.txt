@@ -634,6 +634,7 @@ if(TERMFORGE_BUILD_QT_SHELL)
     add_test(NAME qt_vim_capability_probe COMMAND qt_vim_test --probe-reference
       "${PROJECT_SOURCE_DIR}/docs/research/data/r28-vim-fixed-grid-replies.json")
     set_tests_properties(qt_vim_capability_probe PROPERTIES TIMEOUT 15)
+    termforge_qt_smoke(qt_vim_font_zoom qt_vim_test 35 ARGS --font-zoom "${PROJECT_SOURCE_DIR}/local/r28-vim/fixture")
     termforge_qt_smoke(qt_vim_fixed_grid qt_vim_test 35 ARGS "${PROJECT_SOURCE_DIR}/local/r28-vim/fixture")
 
     termforge_qt_test_target(qt_unicode_input_test unicode_input_test.cpp qt-unicode-bin
@@ -737,6 +738,8 @@ if(TERMFORGE_BUILD_QT_SHELL)
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-pointer-words.json")
     termforge_qt_smoke(qt_wide_character_edits qt_query_reply_test 35 ARGS --wide-edit-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-wide-character-edits.json")
+    termforge_qt_smoke(qt_font_zoom qt_query_reply_test 35 ARGS --font-zoom-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-font-zoom.json")
     termforge_qt_smoke(qt_find_grid qt_query_reply_test 35 ARGS --find-grid-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-find-grid.json")
     termforge_qt_smoke(qt_find_navigation qt_query_reply_test 35 ARGS --find-navigation-reference

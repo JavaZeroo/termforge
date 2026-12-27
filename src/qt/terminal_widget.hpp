@@ -34,8 +34,6 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QMessageBox>
-#include <QPushButton>
-#include <QTimer>
 #include <QPointer>
 #include <QMenu>
 #include <QContextMenuEvent>
@@ -506,10 +504,17 @@ class TerminalWidget final : public QWidget {
         update();
         return result;
     }
-    void zoom_in() {
-        auto larger = font();
-        larger.setPointSizeF(larger.pointSizeF() + 1.0);
-        setFont(larger);
+    // Match the observed number of downward steps from the initial font.
+    // The bundled font has its own metrics. Its point size is independent
+    // of the reference application's widget font and pixel line pitch.
+    static constexpr int default_font_points = 11;
+    static constexpr int minimum_font_points = default_font_points - 9;
+    bool can_zoom_out() const { return font().pointSizeF() - 1.0 >= minimum_font_points; }
+    void zoom(int step) {
+        if (step < 0 && !can_zoom_out()) return;
+        auto adjusted = font();
+        adjusted.setPointSizeF(adjusted.pointSizeF() + step);
+        setFont(adjusted);
     }
     void contextMenuEvent(QContextMenuEvent* event) override {
         cancel_repeat_find();
@@ -519,12 +524,15 @@ class TerminalWidget final : public QWidget {
         QAction* paste = menu.addAction(QStringLiteral("Paste"));
         paste->setEnabled(model_.running() && !paste_reading_ && !paste_transfer_);
         menu.addSeparator();
-        QAction* zoom = menu.addAction(QStringLiteral("Zoom In"));
-        zoom->setEnabled(model_.running());
+        QAction* zoom_in = menu.addAction(QStringLiteral("Zoom In"));
+        zoom_in->setEnabled(model_.running());
+        QAction* zoom_out = menu.addAction(QStringLiteral("Zoom Out"));
+        zoom_out->setEnabled(model_.running() && can_zoom_out());
         QAction* chosen = menu.exec(event->globalPos());
         if (chosen == copy) copy_selection_to_clipboard();
         else if (chosen == paste) initiate_paste();
-        else if (chosen == zoom) zoom_in();
+        else if (chosen == zoom_in) zoom(1);
+        else if (chosen == zoom_out) zoom(-1);
         event->accept();
     }
     void stop_selection_autoscroll() {
@@ -829,8 +837,9 @@ class TerminalWidget final : public QWidget {
             } else event->ignore();
             return;
         }
-        if (event->key() == Qt::Key_Equal && event->modifiers() == Qt::ControlModifier && preedit_.isEmpty()) {
-            zoom_in();
+        if ((key_code == Qt::Key_Equal || key_code == Qt::Key_Minus) &&
+            event->modifiers() == Qt::ControlModifier && preedit_.isEmpty()) {
+            zoom(key_code == Qt::Key_Equal ? 1 : -1);
             event->accept(); return;
         }
         if (event->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier) &&
@@ -1475,7 +1484,7 @@ public:
         const auto families = QFontDatabase::applicationFontFamilies(font_id);
         if (families.isEmpty()) throw std::runtime_error("The bundled font exposes no font family");
         QFont fixed(families.first());
-        fixed.setStyleHint(QFont::TypeWriter); fixed.setPointSize(11); setFont(fixed);
+        fixed.setStyleHint(QFont::TypeWriter); fixed.setPointSize(default_font_points); setFont(fixed);
         refresh_metrics();
         setFocusPolicy(Qt::StrongFocus);
         // Qt input method events keep preedit local and forward only committed text.
