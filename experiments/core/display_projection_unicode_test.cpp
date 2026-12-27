@@ -160,6 +160,50 @@ static std::string repeated(std::string_view scalar, size_t count) {
     return bytes;
 }
 
+static void modifier_breaks_and_continuations() {
+    const std::string thumb = "\xf0\x9f\x91\x8d";
+    const std::string medium = "\xf0\x9f\x8f\xbd";
+    const auto verify = [](const std::string& prefix, const std::string& continuation,
+                           size_t split, size_t columns) {
+        Parser parser(1, 91, 0);
+        feed(parser, prefix + continuation, true);
+        const Screen before = parser.screen;
+        const TextDocument document(parser.screen);
+        HistoryViewport view;
+        const auto first = view.project(parser.screen, columns, 1, {0, 0}, 1);
+        check(first.next.row == 0 && first.next.column == split &&
+              project_line(first.snapshot.lines.at(0)).text == prefix,
+              "first page ended at a different source boundary");
+        const auto next = view.project(parser.screen, columns, 1, first.next, 1);
+        check(project_line(next.snapshot.lines.at(0)).text == continuation,
+              "modifier or its base lost when resuming the page");
+        auto job = view.begin_projection(parser.screen, columns, 2);
+        const auto step = view.step_projection(parser.screen, job, 1);
+        check(step.page && step.source_rows_read == 1 && step.page->snapshot.lines.size() == 2 &&
+              project_line(step.page->snapshot.lines[0]).text == prefix &&
+              project_line(step.page->snapshot.lines[1]).text == continuation,
+              "incremental and single-page modifier layouts differ");
+        const auto& mapping = step.page->snapshot.mapping;
+        const auto hit = mapping.hit(document, 1, 0, ViewAffinity::leading, view.layout_revision());
+        const auto edge = mapping.hit(document, 0, columns, ViewAffinity::trailing, view.layout_revision());
+        check(hit && edge && *hit == *edge && hit->column == split, "modifier wrap introduced a false hit position");
+        same_source(before, parser.screen);
+    };
+    const std::string left(59, 'a');
+    for (int low = 0xbb; low <= 0xbf; ++low)
+        verify(left, thumb + "\xf0\x9f\x8f" + static_cast<char>(low) + "|Z", 59, 61);
+    verify(left, "A" + medium + "|Z", 59, 61);
+    verify(left, "a\xcc\x81" + medium + "|Z", 59, 61);
+    verify(left, "\xe4\xb8\xad" + medium + "|Z", 59, 61);
+    verify(std::string(57, 'a'), thumb + medium + medium + "|Z", 57, 61);
+    verify(std::string(57, 'a') + thumb + medium, "|Z", 61, 61);
+    verify(left + thumb, thumb + "|Z", 61, 61);
+    verify(left + thumb, "\xf0\x9f\x8f\xba|Z", 61, 61); // Neighbor before U+1F3FB.
+    verify(left + thumb, "\xf0\x9f\x90\x80|Z", 61, 61); // Neighbor after U+1F3FF.
+    verify(thumb, medium, 2, 2);
+    verify(thumb, medium + "Z", 2, 3);
+}
+
 static void check_copy(const TextDocument& document, TextRange range, const std::string& expected) {
     TextSelection selection;
     check(selection.set(document, range), "source range could not be selected");
@@ -623,6 +667,7 @@ int main() {
             run(std::string(mode == ParseMode::strict ? "strict/" : "recovery/") +
                 (bytewise ? "bytewise" : "whole"), [&] { complete_atoms_and_mapping(mode, bytewise); });
     run("exact-fit-pages", exact_fit_pages_preserve_atoms);
+    run("modifier-wrap", modifier_breaks_and_continuations);
     run("four-byte-scalars", long_four_byte_scalars);
     for (const auto mode : {ParseMode::strict, ParseMode::recovery}) {
         for (const bool bytewise : {false, true}) {

@@ -1,0 +1,25 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "history_fixture": "2026-12-02-retained-emoji-history.json",
+  "history_fixture_sha256": "b2b7900a84ebaa3a6b7de15fcf4f81b92e1b59809936d6f08bbc3b1a631f6a69",
+  "fresh_processes_per_case": 2,
+  "phases": [[91, 25], [91, 25], [61, 25], [91, 25], [91, 25]],
+  "find_replies_hex": ["1b5b32353b3352", "1b5b32353b3552", "1b5b32333b3552", "1b5b32333b3552", "1b5b32333b3652"],
+  "matches": [
+    {"document_row": 2, "query": "|👩‍💻|Z", "document_byte_range": [60, 74], "selection_endpoints_xy": [[611, 0, 675, 0], [611, 36, 675, 36], [611, 36, 187, 54], [611, 36, 675, 36], [611, 36, 675, 36]]},
+    {"document_row": 3, "query": "|1️⃣|Z", "document_byte_range": [133, 143], "selection_endpoints_xy": [[611, 18, 643, 18], [611, 54, 643, 54], [611, 72, 155, 90], [611, 54, 643, 54], [611, 54, 643, 54]]},
+    {"document_row": 4, "query": "|🇨🇳|Z", "document_byte_range": [202, 213], "selection_endpoints_xy": [[611, 36, 667, 36], [611, 72, 667, 72], [611, 108, 179, 126], [611, 72, 667, 72], [611, 72, 667, 72]]},
+    {"document_row": 5, "query": "|👍🏽|Z", "document_byte_range": [272, 283], "selection_endpoints_xy": [[611, 54, 667, 54], [611, 90, 667, 90], [611, 144, 195, 162], [611, 90, 667, 90], [611, 90, 667, 90]]}
+  ],
+  "controls": {
+    "plain": {"replies": "history", "naws_after_first_reply": [[2, 61, 25], [3, 91, 25]]},
+    "parked": {"replies": "find", "naws_after_first_reply": [[1, 91, 23], [1, 91, 25], [2, 91, 23], [2, 61, 25], [3, 61, 23], [3, 91, 25], [4, 91, 23], [4, 91, 25], [5, 91, 23]]},
+    "live": {"replies": "find", "naws_after_first_reply": [[1, 91, 23], [1, 91, 25], [2, 91, 23], [2, 61, 25], [3, 61, 23], [3, 91, 25], [4, 91, 23], [4, 91, 25], [5, 91, 23]]},
+    "empty": {"replies": "find", "naws_after_first_reply": [[1, 91, 23], [1, 91, 25], [2, 91, 23], [2, 61, 25], [3, 61, 23], [3, 91, 25], [4, 91, 23], [4, 91, 25], [5, 91, 23]]},
+    "settled": {"replies": "find", "naws_after_first_reply": [[1, 91, 23], [1, 91, 25], [2, 91, 23], [2, 91, 25], [2, 61, 25], [3, 61, 23], [3, 61, 25], [3, 91, 25], [4, 91, 23], [4, 91, 25], [5, 91, 23]]}
+  },
+  "job_after_each": {"active": 0, "total": 1, "terminated": 0}
+}

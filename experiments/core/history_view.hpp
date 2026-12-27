@@ -110,6 +110,32 @@ class HistoryViewport {
         }
         return !remaining && count == expected_scalars;
     }
+    // U+1F3FB..U+1F3FF occupy two source cells each. In retained text the
+    // original wraps them with the preceding scalar, including non-emoji
+    // bases. Inspect only the break within this validated source fragment.
+    static bool skin_modifier(const Cell& cell) {
+        const auto& text = cell.text;
+        return cell.width == 2 && text.size() >= 4 && text.compare(0, 3, "\xf0\x9f\x8f") == 0 &&
+               static_cast<unsigned char>(text[3]) >= 0xbb &&
+               static_cast<unsigned char>(text[3]) <= 0xbf;
+    }
+    static size_t fitting_cells(const Line& line, size_t first, size_t extent, size_t used, size_t columns) {
+        size_t count = 0;
+        while (first + count < extent) {
+            const auto cells = static_cast<size_t>(line[first + count].width);
+            if (cells > columns - used - count) break;
+            count += cells;
+        }
+        if (!count || first + count == extent || !skin_modifier(line[first + count])) return count;
+        size_t split = count;
+        do {
+            --split;
+            if (line[first + split].width == 0) --split;
+        } while (split && skin_modifier(line[first + split]));
+        // If even an empty display row cannot hold the group, keep making
+        // progress at whole source-cell boundaries.
+        return !split && !used ? count : split;
+    }
     void sync_epoch(const Screen& screen) {
         if (observed_epoch_ == screen.buffer_epoch()) return;
         observed_epoch_ = screen.buffer_epoch();
@@ -273,12 +299,7 @@ public:
                     begin_row();
                     if (static_cast<size_t>(line[state.column].width) > state.columns)
                         throw std::invalid_argument("projection width cannot fit a complete atom");
-                    size_t count = 0;
-                    while (state.column + count < extent) {
-                        const auto cells = static_cast<size_t>(line[state.column + count].width);
-                        if (cells > state.columns - state.used - count) break;
-                        count += cells;
-                    }
+                    const auto count = fitting_cells(line, state.column, extent, state.used, state.columns);
                     if (!count) {
                         publish_row();
                         if (state.completed.size() == state.page_rows) {
@@ -432,14 +453,9 @@ public:
                 begin_row(row, column);
                 if (static_cast<size_t>(line[column].width) > columns)
                     throw std::invalid_argument("projection width cannot fit a complete atom");
-                size_t count = 0;
-                while (column + count < extent) {
-                    const auto cells = static_cast<size_t>(line[column + count].width);
-                    if (cells > columns - used - count) break;
-                    count += cells;
-                }
+                const auto count = fitting_cells(line, column, extent, used, columns);
                 if (!count) {
-                    // The remaining column is display-only padding. Resume at
+                    // The remaining cells are display-only padding. Resume at
                     // the same source lead after publishing the preceding row.
                     publish_row();
                     if (result.snapshot.lines.size() == page_rows)

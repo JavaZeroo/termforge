@@ -41,12 +41,7 @@ QJsonArray retained_mark_phases(const QJsonObject& record) {
     return result;
 }
 
-void find_retained_mark_suffix(termforge::qt::TerminalWidget& terminal, const termforge::TextDocument& document,
-                               const QJsonObject& reference, bool wrapped) {
-    const auto query = QByteArray::fromHex(reference.value("query_hex").toString().toLatin1());
-    const auto bytes = reference.value("document_byte_range").toArray();
-    require(query.size() == 6 && bytes.size() == 2 && bytes[1].toInt() - bytes[0].toInt() == query.size() &&
-            QByteArray::fromStdString(document.line(5).projection.text).endsWith(query), "invalid Find reference");
+QLineEdit* open_retained_find(termforge::qt::TerminalWidget& terminal, const QByteArray& query) {
     QTest::keyClick(&terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
     auto* field = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
     require(field && terminal.find_visible_for_test(), "retained Find field did not open");
@@ -58,6 +53,16 @@ void find_retained_mark_suffix(termforge::qt::TerminalWidget& terminal, const te
                 return terminal.find_search_status_for_test() == termforge::SearchStatus::complete;
             }, child_reply_timeout_ms), "retained Find query did not complete");
     QTest::keyClick(field, Qt::Key_Return);
+    return field;
+}
+
+void find_retained_mark_suffix(termforge::qt::TerminalWidget& terminal, const termforge::TextDocument& document,
+                               const QJsonObject& reference, bool wrapped) {
+    const auto query = QByteArray::fromHex(reference.value("query_hex").toString().toLatin1());
+    const auto bytes = reference.value("document_byte_range").toArray();
+    require(query.size() == 6 && bytes.size() == 2 && bytes[1].toInt() - bytes[0].toInt() == query.size() &&
+            QByteArray::fromStdString(document.line(5).projection.text).endsWith(query), "invalid Find reference");
+    auto* field = open_retained_find(terminal, query);
     const auto match = terminal.find_current_range_for_test();
     require(terminal.find_match_count_for_test() == 1 && match &&
             document.index_of(match->begin.line_id) == 5 && match->end.line_id == match->begin.line_id &&
@@ -72,14 +77,150 @@ void find_retained_mark_suffix(termforge::qt::TerminalWidget& terminal, const te
     require(!terminal.find_visible_for_test(), "retained Find did not close");
 }
 
+// Reconstruct every observed caret from projected text, including endpoints
+// inside a cell with zero-width marks. Use the leading edge on a soft break.
+int check_emoji_projection(const QJsonArray& rows, int width) {
+    int top = 2, checked = 0;
+    for (int i = 0; i < rows.size(); ++i) {
+        const auto row = rows.at(i).toObject();
+        const auto raw = row.value("text").toString().toUtf8().toStdString();
+        termforge::Parser parser(1, 91, 0);
+        parser.feed(raw);
+        termforge::HistoryViewport view;
+        const auto page = view.project(parser.screen, width, 2, {0, 0}, 1);
+        std::vector<std::pair<int, int>> coordinates(raw.size() + 1, {-1, -1});
+        std::string body;
+        for (const auto& line : page.snapshot.lines) {
+            const auto part = termforge::project_line(line);
+            for (const auto& span : part.spans) {
+                const auto position = body.size() + span.byte_begin;
+                coordinates.at(position) = {147 + static_cast<int>(span.column_begin) * 8, top * 18};
+                for (size_t b = span.byte_begin + 1; b <= span.byte_end; ++b)
+                    coordinates.at(body.size() + b) = {147 + static_cast<int>(span.column_end) * 8, top * 18};
+            }
+            ++top;
+            body += part.text;
+        }
+        require(body == raw, "modifier projection changed the source row");
+        for (const auto value : row.value("points").toArray()) {
+            const auto point = value.toArray();
+            require(point.size() == 4, "invalid original scalar coordinates");
+            const auto pos = static_cast<size_t>(point[0].toInt(-1));
+            require(pos <= raw.size() && (pos == raw.size() || (raw[pos] & 0xc0) != 0x80),
+                    "original offset is not a UTF-8 scalar boundary");
+            const auto expected = width == 61 ? std::pair{point[2].toInt(), point[3].toInt()}
+                                               : std::pair{point[1].toInt(), (2 + i) * 18};
+            require(coordinates.at(pos) == expected, "retained scalar moved to a different display position");
+            ++checked;
+        }
+    }
+    return checked;
+}
+
+int compare_emoji_breaks(const std::filesystem::path& directory, const QJsonObject& record) {
+    const auto file = directory / "2026-12-27-retained-emoji-wrap.json";
+    const auto data = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(file))).object();
+    const auto cases = data.value("cases").toArray();
+    require(cases.size() == 13 && data.value("exe_sha256") == record.value("exe_sha256") &&
+            data.value("distribution_files_sha256") == record.value("distribution_files_sha256") &&
+            data.value("cell_px").toArray() == QJsonArray{8, 18} && data.value("origin_x").toInt() == 147,
+            "incomplete original modifier boundary reference");
+    int checked = 0;
+    for (const auto item : cases) {
+        const auto sample = item.toObject();
+        QJsonArray rows;
+        QByteArray setup("\x1b[2J\x1b[H");
+        for (const auto value : sample.value("rows").toArray()) {
+            auto row = value.toObject();
+            const int pad = row.value("pad").toInt(-1);
+            require(pad >= 50 && pad <= 57, "invalid modifier row padding");
+            const auto text = "TF" + QByteArray::number(rows.size()) + "|" + QByteArray(pad, 'a') + "|" +
+                              row.value("value").toString().toUtf8() + "|Z";
+            setup += "\x1b[" + QByteArray::number(rows.size() + 3) + ";1H" + text;
+            row.insert("text", QString::fromUtf8(text));
+            rows.append(row);
+        }
+        setup += "\x1b[25;1HL>\x1b[6n";
+        require(rows.size() == 4 && QCryptographicHash::hash(setup, QCryptographicHash::Sha256).toHex() ==
+                    sample.value("setup_sha256").toString().toLatin1(), "modifier setup hash mismatch");
+        checked += check_emoji_projection(rows, 91);
+        checked += check_emoji_projection(rows, 61);
+    }
+    require(checked == 660, "incomplete retained modifier coordinate checks");
+    return checked;
+}
+
+// The original reports UTF-8 offsets including the leading blank lines. Its
+// client coordinates use an 8 px advance and an 18 px row, independent of Qt.
+void find_retained_emoji(termforge::qt::TerminalWidget& terminal, const termforge::TextDocument& document,
+                         const QJsonArray& matches, int phase, bool native_copy) {
+    int offset = 2;
+    for (int i = 0; i < 4; ++i) {
+        const auto sample = matches.at(i).toObject();
+        const auto query = sample.value("query").toString().toUtf8();
+        const auto source = QByteArray::fromStdString(document.line(i + 2).projection.text);
+        const auto range = sample.value("document_byte_range").toArray();
+        require(sample.value("document_row").toInt() == i + 2 && source.mid(58) == query &&
+                query.startsWith('|') && query.endsWith("|Z") &&
+                range == QJsonArray{offset + 58, offset + static_cast<int>(source.size())},
+                "retained emoji source or selection offsets differ");
+        offset += static_cast<int>(source.size()) + 1;
+        const auto positions = sample.value("selection_endpoints_xy").toArray();
+        require(positions.size() == 5, "incomplete emoji selection geometry");
+        const auto xy = positions.at(phase).toArray();
+        const bool wrapped = phase == 2;
+        constexpr std::array<int, 4> ends{66, 62, 65, 65};
+        const int end = ends.at(i);
+        const int split = i == 3 ? 59 : 61;
+        require(xy.size() == 4 && xy[0].toInt() == 147 + 58 * 8 &&
+                xy[2].toInt() == 147 + (end - (wrapped ? split : 0)) * 8 &&
+                xy[3].toInt() - xy[1].toInt() == (wrapped ? 18 : 0),
+                "unexpected original emoji Find endpoints");
+        auto* field = open_retained_find(terminal, query);
+        const auto match = terminal.find_current_range_for_test();
+        require(terminal.find_match_count_for_test() == 1 && match &&
+                document.index_of(match->begin.line_id) == static_cast<size_t>(i + 2) &&
+                match->end.line_id == match->begin.line_id && match->begin.column == 58 &&
+                match->end.column == static_cast<size_t>(end), "wrong retained emoji Find range");
+        terminal.grab();
+        const auto spans = terminal.find_spans_for_test();
+        require(spans.size() == (wrapped ? 2u : 1u) && spans.front().column_begin == 58 &&
+                spans.front().column_end == static_cast<size_t>(wrapped ? split : end),
+                "wrong retained emoji highlight before wrap");
+        if (wrapped)
+            require(spans.back().row == spans.front().row + 1 && spans.back().column_begin == 0 &&
+                    spans.back().column_end == static_cast<size_t>(end - split), "wrong retained emoji suffix after wrap");
+        QTest::keyClick(field, Qt::Key_Escape);
+        const auto copy = terminal.copy_selection();
+        require(!terminal.find_visible_for_test() && terminal.hasFocus() &&
+                copy.status == termforge::SelectionCopyStatus::ok && copy.text == query.toStdString(),
+                "Find did not leave the original emoji selection in the focused terminal");
+        if (native_copy) check_native_shortcut_copy(terminal, QString::fromUtf8(query));
+    }
+}
+
 // This test uses the original's row text and mouse output as separate oracles.
 // selectLine() selects a different range from a mouse triple click after reflow.
 int compare_retained_rows(const std::filesystem::path& exe, const std::filesystem::path& directory,
                           const std::filesystem::path& reference, bool long_marks, bool native_copy) {
     if (native_copy) require_hosted_clipboard();
-    const auto record = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
+    const auto input = QByteArray::fromStdString(read_binary(reference));
+    const auto record = QJsonDocument::fromJson(input).object();
     const auto phases = long_marks ? retained_mark_phases(record) : record.value("phases").toArray();
     require(phases.size() == 5 && record.value("rows").toArray().size() == 4, "incomplete retained Unicode fixture");
+    QJsonArray emoji_matches;
+    int projection_checks = 0;
+    if (!long_marks) {
+        projection_checks = compare_emoji_breaks(reference.parent_path(), record);
+        const auto find_path = reference.parent_path() / "2026-12-27-retained-emoji-find.json";
+        const auto find = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(find_path))).object();
+        emoji_matches = find.value("matches").toArray();
+        require(emoji_matches.size() == 4 && find.value("exe_sha256") == record.value("exe_sha256") &&
+                find.value("distribution_files_sha256") == record.value("distribution_files_sha256") &&
+                find.value("history_fixture_sha256").toString().toLatin1() ==
+                    QCryptographicHash::hash(input, QCryptographicHash::Sha256).toHex(),
+                "retained emoji Find and mouse fixtures do not match");
+    }
     std::string sources, expected_replies;
     for (const auto item : phases) {
         const auto phase = item.toObject();
@@ -103,9 +244,9 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
         terminal.activateWindow();
         terminal.setFocus();
         require(QTest::qWaitFor([&] { return terminal.hasFocus(); }, child_reply_timeout_ms),
-                "retained mark clipboard shortcut requires a focused session");
+                "retained Unicode clipboard shortcut requires a focused session");
     }
-    require(model.start(exe.wstring(), L"--gated-grid-child", directory.wstring()),
+    require(model.start(exe.wstring(), L"--retained-history-child", directory.wstring()),
             "retained Unicode child launch failed");
     const auto wait = [&](auto predicate, const char* failure) {
         QElapsedTimer timer;
@@ -184,14 +325,24 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
                     "selected Unicode source did not highlight all its displayed rows");
             ++mouse_checks;
         }
-        if (long_marks)
+        if (long_marks) {
             find_retained_mark_suffix(terminal, document, record.value("find").toObject(), index == 2);
+        } else {
+            const bool copy_hits = native_copy && (index == 2 || index == 3);
+            find_retained_emoji(terminal, document, emoji_matches, index, copy_hits);
+            if (copy_hits) clipboard_checks += 4;
+        }
         QTest::keyClick(&terminal, Qt::Key_End, Qt::ControlModifier | Qt::ShiftModifier);
         const auto live = index == 0 ? "L>" : index == 4 ? "LIVE!" : "LIVE";
         require(std::any_of(screen.visible_lines().begin(), screen.visible_lines().end(), [&](const auto& line) {
                     return termforge::project_line(line).text == live;
                 }), "live marker or its next write differs");
     }
+    // Keyboard shortcuts require a live session, including the final checks
+    // after the peer has written the live-page suffix and received its CPR.
+    wait([&] {return std::filesystem::exists(directory / "copy-ready");}, "retained child did not reach the copy gate");
+    require(model.running(), "retained child exited during Find checks");
+    write_binary(directory / "copy-done", "");
     wait([&] {return model.finished();}, "retained Unicode child did not finish");
     require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && !model.active_processes_after(), "retained Unicode cleanup failed");
@@ -203,7 +354,8 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
     }
     std::cout << "{\"scenario\":\"" << (long_marks ? "retained-marks-history" : "retained-emoji-history")
               << "\",\"phases\":5,\"mouse_checks\":" << mouse_checks
-              << ",\"native_clipboard_checks\":" << clipboard_checks << ",\"find_checks\":" << (long_marks ? phases.size() : 0)
+              << ",\"core_coordinate_checks\":" << projection_checks
+              << ",\"native_clipboard_checks\":" << clipboard_checks << ",\"find_checks\":" << phases.size() * (long_marks ? 1 : 4)
               << ",\"cleanup_verified\":true}\n";
     return 0;
 }

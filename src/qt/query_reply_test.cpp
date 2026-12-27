@@ -1371,6 +1371,8 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--live-copy-child") return query_child("replies.hex", CursorTrace::streamed_writes, true);
     if (argc == 2 && (std::string_view(argv[1]) == "--gated-grid-child" || std::string_view(argv[1]) == "--retained-emoji-child"))
         return query_child("replies.hex", CursorTrace::gated_grid);
+    if (argc == 2 && std::string_view(argv[1]) == "--retained-history-child")
+        return query_child("replies.hex", CursorTrace::gated_grid, true);
     if (argc == 2 && std::string_view(argv[1]) == "--saved-cursor-child") return query_child("replies.hex", CursorTrace::saved_resize);
     if (argc == 2 && std::string_view(argv[1]) == "--content-child") return query_child("replies.hex", CursorTrace::content);
     if (argc == 2 && std::string_view(argv[1]) == "--style-grid-child") return query_child("replies.hex", CursorTrace::style_grid);
@@ -1388,13 +1390,14 @@ int main(int argc, char** argv) {
     const bool wide_edits = argc == 3 && std::string_view(argv[1]) == "--wide-edit-reference";
     const bool hosted_retained_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-retained-marks";
     const bool retained_marks = hosted_retained_marks || (argc == 3 && std::string_view(argv[1]) == "--retained-marks-reference");
-    const bool retained_emoji = argc == 3 && std::string_view(argv[1]) == "--retained-emoji-reference";
+    const bool hosted_retained_emoji = argc == 3 && std::string_view(argv[1]) == "--hosted-retained-emoji";
+    const bool retained_emoji = hosted_retained_emoji || (argc == 3 && std::string_view(argv[1]) == "--retained-emoji-reference");
     const bool long_marks = argc == 3 && std::string_view(argv[1]) == "--long-mark-reference";
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
     if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !local_clear && !attributes && !focus_query && !focus && !words && !unicode && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--hosted-retained-emoji FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1444,7 +1447,7 @@ int main(int argc, char** argv) {
                                                          argc == 4 ? argv[3] : nullptr);
         if (wide_edits) return compare_wide_edits(exe, directory, argv[2]);
         if (retained_emoji || retained_marks)
-            return compare_retained_rows(exe, directory, argv[2], retained_marks, hosted_retained_marks);
+            return compare_retained_rows(exe, directory, argv[2], retained_marks, hosted_retained_marks || hosted_retained_emoji);
         if (words) return compare_device_queries(exe, directory, argv[2], "word-clicks");
         if (colors) return compare_device_queries(exe, directory, argv[2], "default-colors");
         if (secondary) return compare_device_queries(exe, directory, argv[2], "secondary-device-attributes");
