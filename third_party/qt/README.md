@@ -49,7 +49,7 @@ CI 的 `windows-2025` 已实际解析到 `windows-2025-vs2026`，该映像没有
 
 `windeployqt` 调用显式带 `--no-system-d3d-compiler --no-system-dxc-compiler`：系统 D3D 编译器与微软 DXC OOB 重分发文件既不在本仓库固定依赖中，也不是当前 Widgets 光栅入口静态链接的依赖，因此不从开发机 Windows SDK/System32 借用。`Qt6Core.dll` 静态导入的 `icuuc.dll` 由 Windows 11 System32 提供；构建目录中由 windeployqt 复制的副本只作为来源证据核对（必须与 System32 字节一致），staging 排除它而不随包分发。
 
-[`packaging/qt-product/manifest.json`](../../packaging/qt-product/manifest.json) 冻结正式入口实际部署的 Qt 库/插件集合、OS 提供项、被排除的系统重分发文件与许可证据。`python -m tools.stage_qt_product stage` 只接受该清单、当前固定依赖准备摘要、固定 SDK 树哈希与逐文件字节都匹配的构建目录，输出路径无关的 `product-manifest.json`（含 source commit/tree、构建参数、入口、逐文件 SHA-256 和许可证据）；它会带入 [components.json](components.json) 冻结的部署组件清单、22 份规范许可文本、机器可读清单副本与 `QT-THIRD-PARTY-NOTICES.txt`。`verify` 子命令可重新核对已生成 staging 的文件集合与哈希。该 staging 是工程候选，不是 R2 包：干净 Windows 运行、单屏 96/144 DPI、对应源码/替换条件审查及最终包验收均未完成。
+[`packaging/qt-product/manifest.json`](../../packaging/qt-product/manifest.json) 冻结正式入口实际部署的 Qt 库/插件集合、OS 提供项、被排除的系统重分发文件与许可证据。`python -m tools.stage_qt_product stage` 只接受该清单、当前固定依赖准备摘要、固定 SDK 树哈希与逐文件字节都匹配的构建目录，输出路径无关的 `product-manifest.json`（含 source commit/tree、构建参数、入口、逐文件 SHA-256 和许可证据）；它会带入 [components.json](components.json) 冻结的部署组件清单、22 份规范许可文本、机器可读清单副本与 `QT-THIRD-PARTY-NOTICES.txt`。`verify` 子命令可重新核对已生成 staging 的文件集合与哈希。该 staging 仅用于工程验证。单独打包不会运行显示及替换测试。干净 Windows 11 运行、分发前审查和 R2 最终验收仍未完成。
 
 ## 部署组件与许可清单
 
@@ -80,7 +80,7 @@ python -m tools.smoke_qt_archive local/verified-product
 
 同一条还原命令也可把 `--runtime local/verified-runtime` 替换为 `--archives local/qt-downloads`。它只从本仓库清单指定的 Qt、CRT 及许可归档恢复缺件。缓存已经备齐时再加 `--offline`。还原不安装 Qt SDK，不运行 CRT 安装程序。
 
-`windows_verification` 会在第二台 Windows 运行器上独立还原，并要求 ZIP 摘要和两个观察器的身份均与构建机相同。该任务用 `tools.smoke_qt_archive --expected-archive-sha256` 在任何启动前核对整包，随后检查实际加载的 app-local Qt 和 CRT、双标签、窗口交互及应用恢复。两个任务都不上传完整 ZIP。托管机自带开发工具。[实测边界](../../docs/research/r35-engineering-archive.md)
+`windows_verification` 会在两台新的托管 Windows 运行器上独立还原，分别使用真实单屏 96 和 144 DPI。两次都要求 ZIP 摘要和两个观察器的身份与构建机相同。`tools.smoke_qt_archive --expected-archive-sha256` 会在启动前核对整包，随后检查进程实际加载的 app-local Qt 和 CRT、双标签、窗口交互、应用恢复、12 轮持续输出与回收。同时勾选 `qt_pinyin` 才会调用系统微软拼音。仅在一次性托管机调整显示比例和启用已有输入法。三个任务都不上传完整 ZIP。托管机自带开发工具。[同包验证](../../docs/research/r35-engineering-archive.md) · [两档实际 DPI](../../docs/research/r35-single-display.md)
 
 ## 对应源码与动态库替换验证
 

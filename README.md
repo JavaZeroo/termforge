@@ -10,7 +10,7 @@ TermForge 处于 Windows 本地终端原型阶段。R1 基础文字交互已在�
 
 ## 开始使用
 
-**R2 工程候选**使用 `termforge_qt_shell.exe`。已有工程 ZIP 时完整解压后按[随包指南](packaging/qt-product/README.zh-CN.md)启动 cmd 标签。开发者可按 [Qt 构建步骤](src/qt/README.md#构建与运行)生成候选并[核对同一包的文件身份和运行结果](docs/research/r35-engineering-archive.md)。仍有单屏显示、干净系统和分发前检查，尚未发布 R2。
+**R2 工程候选**使用 `termforge_qt_shell.exe`。已有工程 ZIP 时完整解压后按[随包指南](packaging/qt-product/README.zh-CN.md)启动 cmd 标签。开发者可按 [Qt 构建步骤](src/qt/README.md#构建与运行)生成候选并[核对同一包的文件身份和运行结果](docs/research/r35-engineering-archive.md)。托管 Windows 已完成[单屏 96 和 144 DPI 的同包检查](docs/research/r35-single-display.md)。Windows 11 同包验证仍有缺口，干净系统和分发前检查未完成，尚未发布 R2。
 
 ### 已发布的 R1 体验包
 

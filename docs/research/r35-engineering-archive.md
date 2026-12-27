@@ -20,6 +20,8 @@
 
 ## 同一份 ZIP 的三次核对
 
+下表是早期 96 DPI 的三处检查。后续工作流在原构建之外另用**两台**托管机，分别测试单屏 96 和 144 DPI。本机继续在 96 DPI 的自有非输入桌面运行。[同包单屏结果及证据边界](r35-single-display.md)单独记录这些构建。
+
 [逐包来源、三个环境中的共同检查和各自的实测值](data/r35-same-archive.json)按提交分组。每组在构建机生成 ZIP，随后在另一个全新的托管运行器和本机 Windows 11 上各还原一次。三处都要求 ZIP、清单、63 个文件及网格观察器身份相同。不同提交各有独立的 ZIP。
 
 | 源码 | 托管 Windows Server 2025 | 三处一致的 ZIP SHA-256 |
@@ -83,6 +85,6 @@ python -m tools.smoke_qt_archive local/restored `
 ## 保留项
 
 * 本机 Windows 11 的非输入桌面和 GitHub 托管 Windows Server 是不同环境。后者预装开发工具。尚无不含 SDK 和已安装 VC 运行库的干净 Windows 11 同包结果。
-* [历史 144 DPI 键帽](r30-native-glyphs.md)和[历史八会话输入法](r155-native-eight-tab-workflow.md)均保留原有产物身份。不同源码、受控缩放和不同机器的独立成功不能合并为同包单屏 96/144 DPI 交互验收。跨屏按 [R2 合同](../milestones/R2-local-terminal.md)留给 R4。
+* 托管 Windows Server 的同包单屏结果和[历史 Windows 11 键帽](r30-native-glyphs.md)、[历史八会话输入法](r155-native-eight-tab-workflow.md)各有独立身份。Windows 11 的本次 144 DPI 和真实输入法未测。跨屏按 [R2 合同](../milestones/R2-local-terminal.md)留给 R4。
 * Qt 入口未实现其他 shell 配置、分屏、配置持久化、升级和损坏恢复。Windows 11 的默认入口、字体和候选窗实测只按实际覆盖的场景登记。
 * 这些技术检查不作公开分发授权或法律审查。第三方许可、重建及替换材料仍需完成分发前审查。尚无经确认的性能容差，也没有长期稳定性或与原版性能等价的结论。

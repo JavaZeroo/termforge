@@ -1,0 +1,297 @@
+{
+  "schema": "termforge-reviewed-same-archive-display-v1",
+  "run": 52094108956,
+  "build_job": 161079532824,
+  "source": "bcd19f1c2f07cee63c5da67cc62c5e868d881746",
+  "source_tree": "c9e44635e4a67b16319ed81f186b654a4c701be0",
+  "zip_sha256": "a0722d981a1f1f87036785e021acd99b5afdfa47234d711870052e7a25616843",
+  "manifest_sha256": "731a04956f24c7ed183b48a7b7fc9ab7937764d56f9cb074d934d57aa044f4d8",
+  "tree_sha256": "54a1ecd9d09f7097e949046bdad054053d8365ec7af342c59e0544c6f06746d5",
+  "grid_observer_sha256": "ec2207a7f4d687ebe7078cc4f6602b1fd8a8b0582f6594913b863e8f939867be",
+  "files": 63,
+  "build": [
+    {
+      "dpi": 96,
+      "raw_glyph_observations": 216,
+      "individual_script_samples": 12,
+      "individual_repeats": 2,
+      "keycaps": {
+        "processes": 16,
+        "forms_per_style": 48,
+        "bases": "0123456789#*",
+        "actual_client_pixels": true,
+        "source_drag_copy": true
+      },
+      "fonts": ["Roboto Mono","SimSun","MS UI Gothic","Segoe UI Emoji","Courier New"],
+      "eight": {
+        "schema": "termforge-qt-hosted-pinyin-v1",
+        "received_hex": ["6e692768616f03","f09f9982e4bda0e5a5bd","","","","","",""],
+        "exit_codes": [0,0,91,23,0,0,0,0],
+        "grids": [[88,21],[87,21],[98,23]],
+        "dpi": 96,
+        "monitor_dpi": [96,96],
+        "text_input_rects": [[[109,192,734,263]],[[109,192,734,263]],[[109,192,734,263]],[]],
+        "profile": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}",
+        "job_after": {
+          "active": 0,
+          "total": 18,
+          "terminated": 0
+        }
+      }
+    },
+    {
+      "dpi": 144,
+      "raw_glyph_observations": 216,
+      "individual_script_samples": 12,
+      "individual_repeats": 2,
+      "keycaps": {
+        "processes": 16,
+        "forms_per_style": 48,
+        "bases": "0123456789#*",
+        "actual_client_pixels": true,
+        "source_drag_copy": true
+      },
+      "fonts": ["Roboto Mono","SimSun","MS UI Gothic","Segoe UI Emoji","Courier New"],
+      "eight": {
+        "schema": "termforge-qt-hosted-pinyin-v1",
+        "received_hex": ["6e692768616f03","f09f9982e4bda0e5a5bd","","","","","",""],
+        "exit_codes": [0,0,91,23,0,0,0,0],
+        "grids": [[88,21],[87,21],[98,23]],
+        "dpi": 144,
+        "monitor_dpi": [144,144],
+        "text_input_rects": [[[355,253,1372,319]],[[355,253,1372,319]],[[355,253,1372,319]],[]],
+        "profile": "{FA550B04-5AD7-411F-A5AC-CA038EC515D7}",
+        "job_after": {
+          "active": 0,
+          "total": 18,
+          "terminated": 0
+        }
+      }
+    }
+  ],
+  "displays": [
+    {
+      "job": 161083800920,
+      "monitor": [0,0,1024,768],
+      "dpi": 96,
+      "monitor_dpi": [96,96],
+      "client": [
+        ["first",[742,604],[55,99],[9,22],[80,24],9,[0,55,29,12,51,42,44,0]],
+        ["second",[742,604],[55,99],[9,22],[80,24],9,[0,55,29,12,51,42,44,0]],
+        ["smaller",[670,538],[55,99],[9,22],[72,21],9,[0,55,29,12,51,42,44,0]],
+        ["first-reactivated",[670,538],[55,99],[9,22],[72,21],9,[0,55,29,12,51,42,44,0]],
+        ["restored",[742,604],[55,99],[9,22],[80,24],9,[0,55,29,12,51,42,44,0]],
+        ["second-reactivated",[742,604],[55,99],[9,22],[80,24],9,[0,55,29,12,51,42,44,0]]
+      ],
+      "hidden_grids": [[80,24],[72,21]],
+      "zoom": [
+        ["out",[742,604],[50,93],[8,20],[90,26],8,[0,44,28,10,44,24,34,0]],
+        ["restore-out",[742,604],[55,99],[9,22],[80,24],9,[0,55,29,12,51,42,44,0]],
+        ["in",[742,604],[60,102],[10,23],[72,22],10,[0,66,36,13,59,45,50,0]],
+        ["restore-in",[742,604],[55,99],[9,22],[80,24],9,[0,55,29,12,51,42,44,0]]
+      ],
+      "find": {
+        "grids": [[80,22],[80,24]],
+        "native_xy": [11,6],
+        "cell_px": [82,165,9,22],
+        "highlight_and_selection": true,
+        "pasted_utf8_hex": "65"
+      },
+      "history_marker_px": [55,121],
+      "pinyin_binary": {
+        "name": "ChsIME.exe",
+        "version": "10.0.26100.33648 (WinBuild.160101.0800)",
+        "sha256": "581362ddfb1230394900efee9a23194422b14b3ca8c111f00b90e23d3112c4b9"
+      },
+      "pinyin": [
+        ["initial",[10,9],0,[241,311],[]],
+        ["composing",[10,9],232,[241,311],[[238,314,863,385]]],
+        ["moved",[18,13],232,[313,399],[[238,314,863,385]]],
+        ["resized",[18,13],232,[313,399],[[238,314,863,385]]],
+        ["committed",[18,13],0,[313,399],[]],
+        ["before-cancel",[18,13],232,[313,399],[[310,402,974,446]]],
+        ["cancelled",[18,13],0,[313,399],[]],
+        ["before-switch",[18,13],232,[313,399],[[310,402,974,446]]]
+      ],
+      "pinyin_grids": [[78,24],[74,22],[78,24]],
+      "pinyin_received_hex": ["e4bda0e5a5bd","6e692768616f"],
+      "pinyin_job": {
+        "active": 0,
+        "total": 7,
+        "terminated": 0
+      },
+      "cycle_preliminary_columns": [80,80,78,80,80,80,80,80,78,80,80,80],
+      "grid_changes": [],
+      "cycle_job": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "mouse_key_hex": [
+        "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "1b5b3c303b373b344d1b5b3c303b373b346d32",
+        "1b5b3c303b373b344d1b5b3c303b373b346d32",
+        "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "1b5b3c303b373b344d1b5b3c303b373b346d32"
+      ],
+      "zoom_inactive": [[80,24],[80,24],[80,24],[80,24]]
+    },
+    {
+      "job": 161083800879,
+      "monitor": [0,0,1920,1080],
+      "dpi": 144,
+      "monitor_dpi": [144,144],
+      "client": [
+        ["first",[1113,906],[83,149],[13.5,33],[80,24],13,[0,114,114,46,112,66,97,0]],
+        ["second",[1113,906],[83,149],[13.5,33],[80,24],13,[0,114,114,46,112,66,97,0]],
+        ["smaller",[1005,807],[83,149],[13.5,33],[72,21],13,[0,114,114,46,112,66,97,0]],
+        ["first-reactivated",[1005,807],[83,149],[13.5,33],[72,21],13,[0,114,114,46,112,66,97,0]],
+        ["restored",[1113,906],[83,149],[13.5,33],[80,24],13,[0,114,114,46,112,66,97,0]],
+        ["second-reactivated",[1113,906],[83,149],[13.5,33],[80,24],13,[0,114,114,46,112,66,97,0]]
+      ],
+      "hidden_grids": [[80,24],[72,21]],
+      "zoom": [
+        ["out",[1113,906],[75,140],[12,30],[90,26],12,[0,92,41,15,87,38,83,0]],
+        ["restore-out",[1113,906],[83,149],[13.5,33],[80,24],13,[0,114,114,46,112,66,97,0]],
+        ["in",[1113,906],[90,158],[15,36],[72,21],15,[0,117,148,56,117,66,98,0]],
+        ["restore-in",[1113,906],[83,149],[13.5,33],[80,24],13,[0,114,114,46,112,66,97,0]]
+      ],
+      "find": {
+        "grids": [[80,22],[80,24]],
+        "native_xy": [11,6],
+        "cell_px": [123,248,14,33],
+        "highlight_and_selection": true,
+        "pasted_utf8_hex": "65"
+      },
+      "history_marker_px": [83,182],
+      "pinyin_binary": {
+        "name": "ChsIME.exe",
+        "version": "10.0.26100.33648 (WinBuild.160101.0800)",
+        "sha256": "581362ddfb1230394900efee9a23194422b14b3ca8c111f00b90e23d3112c4b9"
+      },
+      "pinyin": [
+        ["initial",[10,9],0,[161,425],[]],
+        ["composing",[10,9],473,[161,425],[[156,430,1094,537]]],
+        ["moved",[18,13],473,[269,557],[[156,430,1094,537]]],
+        ["resized",[18,13],473,[269,557],[[156,430,1094,537]]],
+        ["committed",[18,13],0,[269,557],[]],
+        ["before-cancel",[18,13],473,[269,557],[[264,562,1281,628]]],
+        ["cancelled",[18,13],0,[269,557],[]],
+        ["before-switch",[18,13],473,[269,557],[[264,562,1281,628]]]
+      ],
+      "pinyin_grids": [[78,24],[74,22],[78,24]],
+      "pinyin_received_hex": ["e4bda0e5a5bd","6e692768616f"],
+      "pinyin_job": {
+        "active": 0,
+        "total": 7,
+        "terminated": 0
+      },
+      "cycle_preliminary_columns": [80,78,80,80,80,80,80,80,80,80,80,80],
+      "grid_changes": [],
+      "cycle_job": {
+        "active": 0,
+        "total": 51,
+        "terminated": 0
+      },
+      "mouse_key_hex": [
+        "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "1b5b3c303b373b344d1b5b3c303b373b346d32",
+        "1b5b3c303b373b344d1b5b3c303b373b346d32",
+        "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "1b5b3c303b373b344d1b5b3c303b373b346d32"
+      ],
+      "zoom_inactive": [[80,24],[80,24],[80,24],[80,24]]
+    }
+  ],
+  "local": {
+    "os": "Windows 11 26100.9711",
+    "monitors": [[0,0,2560,1440]],
+    "dpi": 96,
+    "cycle_preliminary_columns": [78,80,80,80,80,80,80,80,80,80,80,80],
+    "cycle_job": {
+      "active": 0,
+      "total": 51,
+      "terminated": 0
+    },
+    "grid_changes": [],
+    "ink_px": [0,55,32,14,51,42,44,0],
+    "grid": [
+      ["first",1,[742,604],[80,24],"1b5b3c303b373b344d1b5b3c303b373b346d31"],
+      ["second",2,[742,604],[80,24],"1b5b3c303b373b344d1b5b3c303b373b346d32"],
+      ["smaller",2,[670,538],[72,21],"1b5b3c303b373b344d1b5b3c303b373b346d32"],
+      ["first-reactivated",1,[670,538],[72,21],"1b5b3c303b373b344d1b5b3c303b373b346d31"],
+      ["restored",1,[742,604],[80,24],"1b5b3c303b373b344d1b5b3c303b373b346d31"],
+      ["second-reactivated",2,[742,604],[80,24],"1b5b3c303b373b344d1b5b3c303b373b346d32"]
+    ],
+    "physical_input": false,
+    "ime": null
+  },
+  "ui_observer_sha256": "f3d7a6f693bebeba28d0af5c4b2d1dd9df9ed77a928abc11fe55c995df3d3cfa",
+  "runner": ["windows-2025-vs2026","20261213.340.1"],
+  "modules_verified_in_process": [
+    "Qt6Core.dll",
+    "Qt6Gui.dll",
+    "Qt6Widgets.dll",
+    "conpty.dll",
+    "msvcp140.dll",
+    "msvcp140_1.dll",
+    "msvcp140_2.dll",
+    "qwindows.dll",
+    "vcruntime140.dll",
+    "vcruntime140_1.dll"
+  ],
+  "startup_errors": {
+    "missing_font": ["The bundled Roboto Mono font could not be loaded","TermForge startup failed",1],
+    "missing_host": ["cmd — startup failed","TermForge — local shells",0],
+    "changed_dll": ["cmd — startup failed","TermForge — local shells",0]
+  },
+  "hosted_applications": {
+    "input": "SendInput",
+    "vim_grid": [[80,24],[60,12]],
+    "vim_file_hex": "54465f43414e4449444154455f54554941e4b8ad65cc817c5a0a",
+    "vim_sha256": "2e0fda63a89171adfc46c9417d5105cc39ed778cc69a890b83a4eabc34e7646a",
+    "msys_sha256": "3096d2ba9be20e90be1399edd391bac65d84bc387f5a419b502c9b326081930f",
+    "more_sha256": "dea4ed8963aef4c8ce4aa1491410f614fd6d9b0e07737a9b634612adad731630",
+    "pager_grid": [[80,24],[78,24],[60,24]],
+    "pager_first_lines": [1,24,24,25],
+    "pager_percent": [22,45,45,46],
+    "pager_client_rows_checked": 96,
+    "restored_cmd_result": 750
+  },
+  "local_applications": {
+    "input": "WM_CHAR",
+    "vim_grid": [[80,24],[60,12]],
+    "vim_file_hex": "54465f43414e4449444154455f5455490a",
+    "vim_sha256": "2e0fda63a89171adfc46c9417d5105cc39ed778cc69a890b83a4eabc34e7646a",
+    "msys_sha256": "3096d2ba9be20e90be1399edd391bac65d84bc387f5a419b502c9b326081930f",
+    "more_sha256": "dea4ed8963aef4c8ce4aa1491410f614fd6d9b0e07737a9b634612adad731630",
+    "pager_grid": [[80,24],[78,24],[60,24]],
+    "pager_first_lines": [1,24,24,25],
+    "pager_percent": [22,45,45,46],
+    "pager_client_rows_checked": 96,
+    "restored_cmd_result": 750
+  },
+  "hosted_history_selection_utf8": "41e4b8ad65cc817c5a",
+  "columns": {
+    "client_and_zoom": [
+      "phase",
+      "client_px",
+      "marker_px",
+      "pitch_px",
+      "child_grid_and_cpr",
+      "last_row_caret_width_px",
+      "ink_px"
+    ],
+    "pinyin": ["phase","cell","client_ink_px","screen_cell_bottom_left_px","physical_candidate_rects"]
+  },
+  "physical_candidate": {
+    "host": "same process as verified foreground client",
+    "window_class": "Microsoft.IME.UIManager.CandidateWindow.Host",
+    "visible": true,
+    "cloaked": false,
+    "physical_hit": true
+  },
+  "presented_done": null
+}

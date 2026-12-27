@@ -14,7 +14,7 @@ Windows x64 的正式配置使用自主 C++ 核心、Qt Widgets 和随包固定�
 | 应用鼠标 | 实时网格中，1000 上报按下与松开，1002 另上报按住时跨格移动，1003 再加未按住时的移动。支持左键、指定 Shift／Alt／Ctrl 组合和无修饰垂直滚轮。1006 选择十进制 SGR，否则固定 VT 路径发送单字节坐标，最大 223。默认与清除跟踪后仍可本地拖选。[端点和差异](../../docs/research/r28-mouse-reporting.md) |
 | 键盘、文字与 IME | 支持基础导航键、F1–F12 及固定单修饰组合。`Ctrl+L` 清屏，`Ctrl+T` 预留下一组合键，管理命令尚未实现。`Shift+F10` 打开当前终端菜单。[按键字节及差异](../../docs/research/r30-terminal-keys.md)。Ctrl 配合 A–K、M–S、U–Z 发送单个控制码（[原版对端记录](../../research/ui/fixtures/2026-12-01-control-letters.json)）。支持限定 Unicode 文本传输与 16 色/部分样式绘制。IME 预编辑只在界面显示，提交后才发送 UTF-8，取消或失焦清理预编辑。 [键盘/文本](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/shell/results/2026-10-29-qt-unicode-input/README.md) · [离屏绘制](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/shell/results/2026-11-04-qt-unicode-presentation/README.md) · [固定微软拼音](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/research/ui/results/2026-10-30-qt-ime-fixed-pinyin/README.md) |
 
-`PageUp/PageDown` 仍按应用导航键处理。历史翻页键映射、其他 shell、分屏及工作区恢复仍待迁移。历史页粘贴回底的组合场景仍待核对。Qt 的各项定向测试和历史 IME 观察按运行身份记录。整合交叉、实际呈现、单屏 96/144 DPI、完整输入法和可靠性按 R2 合同逐项验证。
+`PageUp/PageDown` 仍按应用导航键处理。历史翻页键映射、其他 shell、分屏及工作区恢复仍待迁移。历史页粘贴回底的组合场景仍待核对。Qt 的各项定向测试和历史 IME 观察按运行身份记录。[单屏 96 和 144 DPI](../../docs/research/r35-single-display.md)在两台独立托管机用同一 ZIP 复核。Windows 11 上这份 ZIP 只测了 96 DPI 非输入桌面，完整输入法和长期稳定性仍未验证。
 
 ## 构建与运行
 
@@ -67,4 +67,4 @@ ZIP 按路径排序，成员时间取源码提交的 UTC 时间，不使用压�
 
 固定源码 ConPTY 按原输出流报告尺寸版本、实际原生网格搬移及软换行。Qt 应用实际重排后继续解析，另以保留文档投影生成显示、光标和命中位置。固定修订已在原样六阶段、真实 Win32 读写及与视口同缓冲深度的 WindTerm 本地 Shell 四阶段完成核对。早期官方包的失败、不同缓冲深度及直接 Telnet 的差异各按样本记录。更广尺寸、持续输出交叉、应用兼容与完整 reflow 仍待验证。 [固定对照](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/shell/results/2026-11-25-bcd-native-depth/same-source-ab.md) · [历史早期失败](https://github.com/JavaZeroo/termforge/blob/1f8bf759a051f8c5872359ccb5433873666e2dde/experiments/shell/results/2026-11-05-qt-resize-divergence/README.md) · [保留策略](../../docs/adr/0010-bounded-resize-retention.md)
 
-专用 CI 的固定源码构建、Qt 离屏回归和 hosted Windows 剪贴板用例独立记录。原生 IME、实际呈现和受控合成事件各用自己的验证身份。旧冻结候选窗几何对照的面板身份和字体阶段仍未知。 [CI 当前入口](../../.github/workflows/qt-cpp.yml) · [IME 历史几何](../../docs/research/qt-ime-candidate-panel-reference-2026-11-01.md) · [证据索引](../../docs/EVIDENCE.md)
+专用 CI 的固定源码构建、Qt 离屏回归和 hosted Windows 剪贴板用例独立记录。原生 IME、实际呈现和受控合成事件各用自己的验证身份。历史亮带几何无法确认窗口身份。当前[托管微软拼音检查](../../docs/research/r30-hosted-pinyin.md)另行核对实际命中窗口的进程、窗口类、可见状态及位置。 [CI 当前入口](../../.github/workflows/qt-cpp.yml) · [IME 历史几何](../../docs/research/qt-ime-candidate-panel-reference-2026-11-01.md) · [证据索引](../../docs/EVIDENCE.md)
