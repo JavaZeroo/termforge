@@ -92,7 +92,7 @@ def entry_window(user, desktop, pid, title_text="TermForge — local shells"):
 
 
 def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer, hosted_pid=None,
-                  vim_fixture=None, pinyin=False):
+                  vim_fixture=None, pinyin=False, cycle_process=None):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -130,7 +130,7 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
                  and host.samefile(path) and host.parent.samefile(path.parent)}
         return (shells, hosts) if len(shells) == len(hosts) == count else None
 
-    def open_shell(pid, stack):
+    def open_process(pid, stack):
         handle = job.api.OpenProcess(0x101000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
         job.check(handle)
         stack.callback(job.api.CloseHandle, handle)
@@ -139,14 +139,14 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
     def expect_exit(handle, expected):
         code = w.DWORD()
         if wait(handle, 6000) != 0:
-            raise RuntimeError(f"cmd did not exit with {expected} within the observation window")
+            raise RuntimeError(f"child did not exit with {expected} within the observation window")
         job.check(get_code(handle, c.byref(code)))
         if code.value != expected:
-            raise RuntimeError(f"expected cmd exit {expected}, observed {code.value}")
+            raise RuntimeError(f"expected child exit {expected}, observed {code.value}")
 
     with ExitStack() as handles:
         initial, initial_hosts = until(lambda: tab_processes(1), "initial cmd and bundled host were not found")
-        first = open_shell(next(iter(initial)), handles)
+        first = open_process(next(iter(initial)), handles)
         # cmd's environment belongs to the session. The two conditional exits
         # identify the receiver without writing into the Windows user's profile.
         enter("SET TFPRIMARY=YES")
@@ -154,6 +154,14 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
         if grid_observer:
             from tools.qt_archive_display import ArchiveDisplay
             display = ArchiveDisplay(user, window, home, grid_observer, click, enter, until)
+            if cycle_process is not None:
+                from tools.qt_archive_cycles import exercise
+                cycles = exercise(display, kernel, job, cycle_process, initial, initial_hosts, tab_processes,
+                                  open_process, expect_exit, lambda: job_images(job, kernel))
+                enter("IF NOT DEFINED TFPRIMARY EXIT 92")
+                enter("EXIT 37")
+                expect_exit(first, 37)
+                return {"first_exit": 37, **cycles}
             try:
                 display.start(1)
             except RuntimeError:
@@ -170,7 +178,7 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
         shells, hosts = until(lambda: tab_processes(2), "new-tab click did not create a second cmd and host")
         if not initial < shells or not initial_hosts < hosts:
             raise RuntimeError("opening a new tab replaced the original cmd or host")
-        second = open_shell(next(iter(shells - initial)), handles)
+        second = open_process(next(iter(shells - initial)), handles)
         if close_window:
             if wait(first, 0) != 258 or wait(second, 0) != 258:
                 raise RuntimeError("a cmd was already gone before the user close request")
@@ -311,7 +319,9 @@ def verify_failure_text(kernel, desktop, home, system, window, pid, expected, ob
 
 
 def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None,
-           qt_candidates=None, hosted=False, vim_fixture=None, pinyin=False):
+           qt_candidates=None, hosted=False, vim_fixture=None, pinyin=False, session_cycles=False):
+    if session_cycles and (not grid_observer or hosted or failure or close_window or qt_candidates or vim_fixture):
+        raise ValueError("session cycles require the intact product on a private desktop and a grid observer")
     if pinyin and not hosted:
         raise ValueError("Pinyin requires the disposable hosted desktop")
     if hosted:
@@ -353,6 +363,10 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
         desktop = HostedDesktop(user, kernel) if hosted else OwnedTestDesktop()
         cleanup = {}
         product_observation = None
+        if session_cycles:
+            product_observation = {}
+            trace = {"session_cleanup": product_observation, "desktop_cleanup": cleanup}
+            stack.callback(lambda: print(json.dumps(trace), file=sys.stderr, flush=True))
         if failure:
             product_observation, observer = {}, {}
             trace = {"startup_failure": failure, "product": product_observation, "observer": observer,
@@ -425,7 +439,8 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
                 job.check(win32(user, "SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4))
             return exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window,
                                  home=home, grid_observer=grid_observer, hosted_pid=info.pid if hosted else None,
-                                 vim_fixture=vim_fixture, pinyin=pinyin)
+                                 vim_fixture=vim_fixture, pinyin=pinyin,
+                                 cycle_process=info.process if session_cycles else None)
         if grid_observer:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(max_workers=1) as worker:
@@ -437,6 +452,8 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
         code = w.DWORD()
         job.check(win32(kernel, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))(info.process, c.byref(code)))
         end = job.drain()
+        if session_cycles and end["total"] != tabs["samples"][-1]["job"]["total"]:
+            raise RuntimeError(f"unexpected new process during final cmd exit: {end}")
         expected_code = 0 if close_window else 37
         if code.value != expected_code or end["active"] or (not close_window and end["terminated"]):
             raise RuntimeError(f"unexpected product exit {code.value} or job state {end}")
@@ -449,6 +466,8 @@ def main():
     parser.add_argument("staging", type=Path)
     parser.add_argument("--observer", type=Path, help="Use the separately built native UI Automation test client")
     parser.add_argument("--grid-observer", type=Path, help="Check painted cell hits, CPR and real cmd child grids")
+    parser.add_argument("--session-cycles", action="store_true",
+                        help="Check repeated output, tab retirement and resources at single-monitor 96 DPI")
     parser.add_argument("--hosted-interaction", action="store_true",
                         help="Also check foreground clear, history, drag and paste on a disposable GitHub VM")
     parser.add_argument("--vim-fixture", type=Path,
@@ -462,6 +481,8 @@ def main():
     vim_fixture = args.vim_fixture.resolve(strict=True) if args.vim_fixture else None
     if vim_fixture and (not grid_observer or not vim_fixture.is_dir() or vim_fixture.is_relative_to(stage)):
         parser.error("application checks require --grid-observer and a separate frozen Vim fixture")
+    if args.session_cycles and not grid_observer:
+        parser.error("--session-cycles requires --grid-observer")
     if args.hosted_interaction:
         from tools.qt_archive_hosted import require_hosted
         require_hosted()
@@ -491,6 +512,11 @@ def main():
             display_home = work / "grid home"
             display_home.mkdir()
             display = launch(product, display_home, grid_observer=grid_observer, vim_fixture=vim_fixture)
+        extra = {}
+        if args.session_cycles:
+            cycles_home = work / "session cycles"
+            cycles_home.mkdir()
+            extra["session_cycles"] = launch(product, cycles_home, grid_observer=grid_observer, session_cycles=True)
         hosted = None
         if args.hosted_interaction:
             hosted_home = work / "hosted interaction"
@@ -524,7 +550,7 @@ def main():
                 raise RuntimeError("retained archive differs from tested file")
         print(json.dumps({"archive_sha256": digest, "manifest_sha256": sha256_path(product / MANIFEST_PATH),
                           "files": verified["staging"]["files"], **natural, "user_closed_window": closed,
-                          "startup_failures": failures, "display_run": display, "hosted_interaction": hosted}))
+                          "startup_failures": failures, "display_run": display, "hosted_interaction": hosted, **extra}))
 
 
 if __name__ == "__main__":

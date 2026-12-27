@@ -163,6 +163,9 @@ class ArchiveDisplay:
 
     def start(self, tab):
         self.enter(f"TFGRID.EXE {tab}")
+        self.wait_ready(tab)
+
+    def wait_ready(self, tab):
         if self.until(lambda: self._line(tab, 0), f"tab {tab} did not start the console observer") != "ready":
             raise RuntimeError(f"console observer failed in tab {tab}")
 
