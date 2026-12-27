@@ -79,6 +79,19 @@
       "tree_sha256": "07b32d6da57d0da803547bb8e3e6c120526b67b48f372b7b6925aa96f1e84863",
       "grid_observer_sha256": "535f8f0778c677c5d69b0c7efafa312f7ec555d0a88b48bae5ab330f28269bb3",
       "relocated_pinyin_job_total": 7
+    },
+    {
+      "run": 52087812577,
+      "build_job": 161059265451,
+      "restore_job": 161065096768,
+      "source": "05845d8e2f37d63bdfa6bf80f09ee8024e89474c",
+      "source_tree": "6cca7f2ba00ae801d037480601d2f42af4485c3f",
+      "archive_sha256": "7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4",
+      "manifest_sha256": "924a3d6b8ca196b9f2423cd7a66e154d4008cfc5b82542c3f83b93401cba8d30",
+      "files": 63,
+      "tree_sha256": "b1b47b9cb8e1db732da435d134357f9cc5fc1e6298339c7a75bc8d4ccc49d424",
+      "grid_observer_sha256": "e45b90540c60346629101afb99a79b5ac4a2e5fe57eb307dcdae3dc2f8a7f076",
+      "relocated_pinyin_job_total": 7
     }
   ],
   "observed_for_each": {
@@ -541,6 +554,172 @@
         "language_restored": true
       },
       "job_total": 7
+    },
+    {
+      "run": 52087812577,
+      "job": 161065096768,
+      "binary": {
+        "name": "ChsIME.exe",
+        "version": "10.0.26100.33648 (WinBuild.160101.0800)",
+        "sha256": "581362ddfb1230394900efee9a23194422b14b3ca8c111f00b90e23d3112c4b9"
+      },
+      "evidence": {
+        "input": "SendInput",
+        "events": [
+          {
+            "phase": "initial",
+            "xy": [10,9],
+            "ink_px": 0,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "composing",
+            "xy": [10,9],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "moved",
+            "xy": [18,13],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "resized",
+            "xy": [18,13],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "committed",
+            "xy": [18,13],
+            "ink_px": 0,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "before-cancel",
+            "xy": [18,13],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "cancelled",
+            "xy": [18,13],
+            "ink_px": 0,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "before-switch",
+            "xy": [18,13],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          }
+        ],
+        "source_tab": 2,
+        "next_tab": 1,
+        "grids": [[78,24],[74,22],[78,24]],
+        "received_hex": ["e4bda0e5a5bd","6e692768616f"],
+        "cancelled": true,
+        "first_tab_no_extra_input": true,
+        "language_restored": true
+      },
+      "job_total": 7
     }
   ],
   "hosted_find_both_jobs": [
@@ -567,6 +746,99 @@
       "cell_px": [82,165,9,22],
       "highlight_and_selection": true,
       "pasted_utf8_hex": "65"
+    },
+    {
+      "run": 52087812577,
+      "grids": [[80,22],[80,24]],
+      "native_xy": [11,6],
+      "cell_px": [82,165,9,22],
+      "highlight_and_selection": true,
+      "pasted_utf8_hex": "65"
+    }
+  ],
+  "hosted_zoom_both_jobs": [
+    {
+      "run": 52087812577,
+      "input": "SendInput",
+      "active": [
+        {
+          "phase": "out",
+          "tab": 2,
+          "client_px": [742,604],
+          "marker_px": [50,93],
+          "cell_px": [8,20],
+          "child_grid_and_cpr": [90,26],
+          "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d32",
+          "ink_px": [0,44,28,10,44,24,34,0],
+          "last_row_caret_width_px": 8,
+          "before_click": {
+            "active_window": true,
+            "native_focus_owned": true
+          },
+          "after_key": {
+            "active_window": true,
+            "native_focus_owned": true
+          }
+        },
+        {
+          "phase": "restore-out",
+          "tab": 2,
+          "client_px": [742,604],
+          "marker_px": [55,99],
+          "cell_px": [9,22],
+          "child_grid_and_cpr": [80,24],
+          "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d32",
+          "ink_px": [0,55,29,12,51,42,44,0],
+          "last_row_caret_width_px": 9,
+          "before_click": {
+            "active_window": true,
+            "native_focus_owned": true
+          },
+          "after_key": {
+            "active_window": true,
+            "native_focus_owned": true
+          }
+        },
+        {
+          "phase": "in",
+          "tab": 2,
+          "client_px": [742,604],
+          "marker_px": [60,102],
+          "cell_px": [10,23],
+          "child_grid_and_cpr": [72,22],
+          "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d32",
+          "ink_px": [0,66,36,13,59,45,50,0],
+          "last_row_caret_width_px": 10,
+          "before_click": {
+            "active_window": true,
+            "native_focus_owned": true
+          },
+          "after_key": {
+            "active_window": true,
+            "native_focus_owned": true
+          }
+        },
+        {
+          "phase": "restore-in",
+          "tab": 2,
+          "client_px": [742,604],
+          "marker_px": [55,99],
+          "cell_px": [9,22],
+          "child_grid_and_cpr": [80,24],
+          "received_hex": "1b5b3c303b373b344d1b5b3c303b373b346d32",
+          "ink_px": [0,55,29,12,51,42,44,0],
+          "last_row_caret_width_px": 9,
+          "before_click": {
+            "active_window": true,
+            "native_focus_owned": true
+          },
+          "after_key": {
+            "active_window": true,
+            "native_focus_owned": true
+          }
+        }
+      ],
+      "hidden": [[80,24],[80,24],[80,24],[80,24]]
     }
   ]
 }
