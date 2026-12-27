@@ -196,6 +196,12 @@ def physical_point(position, dpi):
     return tuple(round(coord * dpi / 96) for coord in position)
 
 
+def resize_delta(before, after_output, dpi):
+    # The Win32 frame uses physical pixels. The Qt grid reports a
+    # nine-by-22 DIP pitch and may now reserve columns for a scrollbar.
+    return (round(9 * (before[0] + 10 - after_output[0]) * dpi / 96), round(44 * dpi / 96))
+
+
 class Observer:
     def __init__(self, process, directory, expected_dpi):
         self.process, self.directory, self.step = process, directory, 0
@@ -345,7 +351,8 @@ class Observer:
               0 < old_grid[0] - after_output[0] <= 3, "B did not reserve the history scrollbar")
         width, height = _rect(self.user, self.window, "GetWindowRect")
         move = _win32(self.user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT)
-        _checked(move(self.window, None, 0, 0, width + 9 * (old_grid[0] + 10 - after_output[0]), height + 44, 0x16))
+        dx, dy = resize_delta(old_grid, after_output, self.dpi)
+        _checked(move(self.window, None, 0, 0, width + dx, height + dy, 0x16))
         state = self.focused("B-resized", 1, delay=1)
         target = state["targets"][1]
         resized = state["candidate_rects"]
