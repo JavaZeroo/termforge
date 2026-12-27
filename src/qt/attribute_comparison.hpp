@@ -50,8 +50,14 @@ void check_attribute_grid(SessionModel& model, const std::string& native, const 
         QApplication::sendEvent(&terminal, &move);
         QApplication::sendEvent(&terminal, &release);
         const auto dragged = terminal.copy_selection();
-        require(dragged.status == termforge::SelectionCopyStatus::ok && dragged.text == selection,
-                "attribute drag through the line ending differs from selectLine");
+        // The original API returns LF. SelectionCopy emits Windows CRLF
+        // for a hard boundary. Preserve every preceding byte, including ESC.
+        const auto windows_selection = selection.substr(0, selection.size() - 1) + "\r\n";
+        if (dragged.status != termforge::SelectionCopyStatus::ok || dragged.text != windows_selection) {
+            std::cerr << "attribute selection row=" << row + 1 << " expected=" << hex(windows_selection)
+                      << " actual=" << hex(dragged.text) << '\n';
+            throw std::runtime_error("attribute drag through the line ending differs from selectLine");
+        }
         time += static_cast<quint64>(QApplication::doubleClickInterval()) + 100;
     }
 }
