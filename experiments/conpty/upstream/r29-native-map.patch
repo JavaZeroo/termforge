@@ -401,16 +401,18 @@ diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.c
 @@ -171 +181 @@
 -void PtySignalInputThread::_DoResizeWindow(const ResizeWindowData& data)
 +void PtySignalInputThread::_DoResizeWindow(const ResizeWindowData& data, const std::array<uint8_t, 16>* token)
-@@ -182,0 +193 @@
+@@ -182,0 +193,9 @@
 +        _earlyResizeToken = token ? std::optional(*token) : std::nullopt;
-@@ -186 +197,59 @@
--    _api.ResizeWindow(data.sx, data.sy);
-+    if (!token)
-+    {
-+        _api.ResizeWindow(data.sx, data.sy);
 +        return;
 +    }
 +
++    auto& input = *ServiceLocator::LocateGlobals().getConsoleInformation().GetActiveInputBuffer();
++    input.MappedResizeRead.reset();
++    if (!token)
++    {
++        _api.ResizeWindow(data.sx, data.sy);
+@@ -186 +205,59 @@
+-    _api.ResizeWindow(data.sx, data.sy);
 +    auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
 +    auto& screen = gci.GetActiveOutputBuffer();
 +    const auto source = screen.GetBufferSize().Dimensions();
@@ -462,6 +464,12 @@ diff --git a/src/host/PtySignalInputThread.cpp b/src/host/PtySignalInputThread.c
 +        if (success && &primary != &screen)
 +        {
 +            screen.RecordMappedCursor(cursor);
++            if (input.IsInVirtualTerminalInputMode() && WI_IsFlagSet(input.InputMode, ENABLE_WINDOW_INPUT) &&
++                WI_IsFlagClear(input.InputMode, ENABLE_LINE_INPUT) && source != target)
++            {
++                const auto size = til::unwrap_coord_size(target);
++                input.MappedResizeRead.arm({ size.X, size.Y });
++            }
 +        }
 +    }
 diff --git a/src/host/PtySignalInputThread.hpp b/src/host/PtySignalInputThread.hpp
@@ -612,6 +620,72 @@ diff --git a/src/host/consoleInformation.cpp b/src/host/consoleInformation.cpp
 -    ci.Char.UnicodeChar = Utf16ToUcs2(cell.Chars());
 +    ci.Char.UnicodeChar = CodepointWidthDetector::Singleton().UseBoundedMarkLayout() ?
 +        termforge::native_marks::win32_character(cell.Chars()) : Utf16ToUcs2(cell.Chars());
+diff --git a/src/host/directio.cpp b/src/host/directio.cpp
+--- a/src/host/directio.cpp
++++ b/src/host/directio.cpp
+@@ -72,0 +73,13 @@
++        // An alternate VT reader may have released its mutex to signal
++        // a resize after peeking. Only acknowledge that same snapshot if
++        // the matching bulk drain and its buffer queries have since completed.
++        auto& resize = inputBuffer.MappedResizeRead;
++        if (const auto prior = resize.take(&readHandleState, eventReadCount, IsPeek, IsWaitAllowed, IsUnicode))
++        {
++            INPUT_RECORD record{};
++            record.EventType = WINDOW_BUFFER_SIZE_EVENT;
++            record.Event.WindowBufferSizeEvent.dwSize = { prior->columns, prior->rows };
++            outEvents.push_back(record);
++            return STATUS_SUCCESS;
++        }
++
+@@ -79,0 +93,17 @@
++        if (resize.active())
++        {
++            std::array<termforge::conpty::WindowSize, 2> sizes{};
++            size_t count = 0;
++            for (const auto& record : outEvents)
++            {
++                if (record.EventType != WINDOW_BUFFER_SIZE_EVENT || count == sizes.size())
++                {
++                    resize.reset();
++                    break;
++                }
++                const auto xy = record.Event.WindowBufferSizeEvent.dwSize;
++                sizes[count++] = { xy.X, xy.Y };
++            }
++            resize.observed(&readHandleState, eventReadCount, IsPeek, IsWaitAllowed, sizes.data(), count);
++        }
++
+diff --git a/src/host/getset.cpp b/src/host/getset.cpp
+--- a/src/host/getset.cpp
++++ b/src/host/getset.cpp
+@@ -141,0 +142,4 @@
++        if (auto* const input = ServiceLocator::LocateGlobals().getConsoleInformation().pInputBuffer)
++        {
++            input->MappedResizeRead.queried({ data.dwSize.X, data.dwSize.Y });
++        }
+@@ -389,0 +394 @@
++        context.MappedResizeRead.reset();
+diff --git a/src/host/inputBuffer.cpp b/src/host/inputBuffer.cpp
+--- a/src/host/inputBuffer.cpp
++++ b/src/host/inputBuffer.cpp
+@@ -284,0 +285 @@
++    MappedResizeRead.reset();
+@@ -334,0 +336 @@
++    MappedResizeRead.reset();
+@@ -348,0 +351 @@
++    MappedResizeRead.reset();
+@@ -380,0 +384,4 @@
++    if (Stream)
++    {
++        MappedResizeRead.reset();
++    }
+diff --git a/src/host/inputBuffer.hpp b/src/host/inputBuffer.hpp
+--- a/src/host/inputBuffer.hpp
++++ b/src/host/inputBuffer.hpp
+@@ -13,0 +14 @@
++#include "termforge_resize_ack.hpp"
+@@ -23,0 +25 @@
++    termforge::conpty::ResizeAcknowledgement MappedResizeRead;
 diff --git a/src/host/output.cpp b/src/host/output.cpp
 --- a/src/host/output.cpp
 +++ b/src/host/output.cpp
@@ -710,7 +784,9 @@ diff --git a/src/host/screenInfo.cpp b/src/host/screenInfo.cpp
 +    {
 +        _handleDeferredResize(siMain);
 +    }
-@@ -1952,0 +2014 @@
+@@ -1951,0 +2013 @@
++        gci.GetActiveInputBuffer()->MappedResizeRead.reset();
+@@ -1952,0 +2015 @@
 +        psiMain->_fitWidthOnReturn = false;
 diff --git a/src/host/screenInfo.hpp b/src/host/screenInfo.hpp
 --- a/src/host/screenInfo.hpp
