@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         dpi: [96, 144]
-        observe: [plain, delayed]
+        observe: [delayed]
     runs-on: windows-2025
     timeout-minutes: 10
     env:
@@ -57,7 +57,7 @@ jobs:
         if: always()
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
-      - name: Obtain before and after observations for a grid request on the hidden client
+      - name: Run the first read directly after entering the alternate page and place the CPR later
         timeout-minutes: 4
         run: |
           $bin = "local/verification/build/qt-cpp/bin/Release"

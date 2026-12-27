@@ -97,15 +97,19 @@ void observe(const char* tab) {
         return reply;
     };
     bool alternate = true;
-    write(output, L"\x1b[?1049h\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h");
-    write(output, id == "1" ? L"\x1b[4;6H\x1b[41m    " : L"\x1b[4;6H\x1b[42m    ");
-    write(output, L"\x1b[0m\x1b[6;6HA\u4e2de\u0301|Z");
-    // Calibration row for the optional packaged-application checks. It is
-    // printed before either application starts and uses the product font.
-    write(output, L"\x1b[10;1HTF_PAGE_0123456789-More(%) VIMEXITUCDNZwq");
-    // At 150% a nine-DIP cell alternates between 13 and 14 pixels.
-    // A second row calibrates the same characters one column later.
-    write(output, L"\x1b[11;2HTF_PAGE_0123456789-More(%) VIMEXITUCDNZwq");
+    const bool overlap = id=="1" && GetFileAttributesA("tfflow.cmd")!=INVALID_FILE_ATTRIBUTES;
+    const auto initial_frame = [&]() {
+        write(output, L"\x1b[?1049h\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h");
+        write(output, id == "1" ? L"\x1b[4;6H\x1b[41m    " : L"\x1b[4;6H\x1b[42m    ");
+        write(output, L"\x1b[0m\x1b[6;6HA\u4e2de\u0301|Z");
+        // Calibration row for the optional packaged-application checks. It is
+        // printed before either application starts and uses the product font.
+        write(output, L"\x1b[10;1HTF_PAGE_0123456789-More(%) VIMEXITUCDNZwq");
+        // At 150% a nine-DIP cell alternates between 13 and 14 pixels.
+        // A second row calibrates the same characters one column later.
+        write(output, L"\x1b[11;2HTF_PAGE_0123456789-More(%) VIMEXITUCDNZwq");
+    };
+    if (!overlap) initial_frame();
     std::fputs("ready\n", file);
     std::fflush(file);
     for (int step = 1; step <= 48; ++step) {
@@ -127,6 +131,7 @@ void observe(const char* tab) {
             return;
         }
         if (action == 'g') {
+            if(overlap && step == 1) initial_frame();
             CONSOLE_SCREEN_BUFFER_INFO info{};
             check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
 #ifdef OBSERVE_IN_FLIGHT_GRID
