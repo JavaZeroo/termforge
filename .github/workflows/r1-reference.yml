@@ -12,6 +12,8 @@ on:
       - 'research/ui/r1-tools/package*.json'
       - 'research/tests/test_ui_r1.py'
       - 'research/ui/test_r1_action_context.py'
+      - 'research/ui/r30_key_context.*'
+      - 'research/ui/test_r30_key_context.py'
 
 permissions:
   contents: read
@@ -40,9 +42,19 @@ jobs:
           if ($LASTEXITCODE) { throw 'Pinned package verification failed' }
           npm ci --prefix research/ui/r1-tools --no-audit --no-fund
           if ($LASTEXITCODE) { throw 'Locked REA install failed' }
-          python -m unittest research.tests.test_ui_r1 research.ui.test_r1_action_context -v
+          python -m unittest research.tests.test_ui_r1 research.ui.test_r1_action_context research.ui.test_r30_key_context -v
           if ($LASTEXITCODE) { throw 'Evidence boundary checks failed' }
+      - name: Check clipboard shortcuts on a focused remote terminal
+        shell: pwsh
+        run: |
+          foreach ($runIndex in 1, 2) {
+            python research/ui/r1_launch.py --source local/windterm-official/WindTerm_2.7.0 --out "local/ui-reference/shortcuts-$runIndex" --rea research/ui/r1-tools/node_modules/.bin/rea.cmd --scenario key-context --hosted-ci --seconds 32
+            if ($LASTEXITCODE) { throw 'Shortcut observation failed' }
+          }
+          python research/ui/r30_key_context.py local/ui-reference/shortcuts-1 local/ui-reference/shortcuts-2 --out local/r1-public/terminal-shortcuts.json
+          if ($LASTEXITCODE) { throw 'Incomplete shortcut evidence' }
       - name: Observe two fresh profiles serially on the disposable VM
+        if: ${{ !cancelled() && steps.prepare.conclusion == 'success' }}
         shell: pwsh
         run: |
           $probeFailed = $false

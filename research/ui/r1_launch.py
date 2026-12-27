@@ -119,7 +119,7 @@ def run_cli(command, out, job, timeout):
 
 
 def run(source: Path, out: Path, rea: Path, seconds: int, hosted_ci: bool = False, scenario: str = "text"):
-    if scenario == "action-context" and not hosted_ci:
+    if scenario in ("action-context", "key-context") and not hosted_ci:
         raise ValueError("Action context requires disposable hosted VM")
     if hosted_ci:
         require_hosted_environment(os.environ)
@@ -130,7 +130,8 @@ def run(source: Path, out: Path, rea: Path, seconds: int, hosted_ci: bool = Fals
     rows = json.loads(session.read_text(encoding="utf-8"))
     fixture = Path(__file__).with_name("r1_fixture.py").resolve()
     peer = None
-    if scenario in ("menu-wrap", "action-context"):
+    loopback = scenario in ("menu-wrap", "action-context", "key-context")
+    if loopback:
         from research.ui.r1_vt_fixture import Peer
         fixture = Path(__file__).with_name("r1_vt_fixture.py").resolve()
     else:
@@ -168,7 +169,7 @@ def run(source: Path, out: Path, rea: Path, seconds: int, hosted_ci: bool = Fals
         desktop = user.CreateDesktopW(desktop_name, None, None, 0, 0x1ff, None)
         check(desktop)
         job = OwnedJob()
-        if scenario in ("menu-wrap", "action-context"):
+        if loopback:
             peer = Peer(out)
             rows = [{"session.group": "TermForge Lab", "session.label": "TF_R1_LOOPBACK",
                      "session.protocol": "Telnet", "session.target": "127.0.0.1", "session.port": peer.port,
@@ -186,6 +187,8 @@ def run(source: Path, out: Path, rea: Path, seconds: int, hosted_ci: bool = Fals
             script = script.split("// Scenario driver", 1)[0] + Path(__file__).with_name("r1_menu_wrap.js").read_text(encoding="utf-8")
         if scenario == "action-context":
             script = script.split("send({kind:'probe_ready'", 1)[0] + Path(__file__).with_name("r1_action_context.js").read_text(encoding="utf-8")
+        if scenario == "key-context":
+            script = script.split("send({kind:'probe_ready'", 1)[0] + Path(__file__).with_name("r30_key_context.js").read_text(encoding="utf-8")
         template_sha256 = hashlib.sha256(script.encode("utf-8")).hexdigest()
         script = script.replace("__UI_THREAD_ID__", str(info.tid)).replace("__OWNED_STATION__", station_name.value)
         script = script.replace("__RUN_DIRECTORY_JSON__", json.dumps(out.as_posix()))
@@ -249,6 +252,6 @@ if __name__ == "__main__":
     parser.add_argument("--rea", type=Path, required=True)
     parser.add_argument("--seconds", type=int, choices=range(1, 181), default=35)
     parser.add_argument("--hosted-ci", action="store_true", help="Use the disposable GitHub-hosted VM clipboard; forbidden on normal hosts")
-    parser.add_argument("--scenario", choices=("text", "menu-wrap", "action-context"), default="text")
+    parser.add_argument("--scenario", choices=("text", "menu-wrap", "action-context", "key-context"), default="text")
     args = parser.parse_args()
     run(args.source, args.out, args.rea, args.seconds, args.hosted_ci, args.scenario)
