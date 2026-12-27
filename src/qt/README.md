@@ -43,7 +43,13 @@ python -m tools.stage_qt_product stage `
   --out local/qt-product-staging `
   --summary local/qt-product-staging.json
 python -m tools.stage_qt_product verify --staging local/qt-product-staging
+cmake --build build/qt-cpp --config Release --target qt_archive_observer
+python -m tools.smoke_qt_archive local/qt-product-staging `
+  --observer build/qt-cpp/bin/Release/qt_archive_observer.exe `
+  --save-archive local/TermForge-R2-verified.zip
 ```
+
+最后一步在专用非输入桌面运行解压后的原入口，检查双 cmd、退出、主动关闭和三个损坏副本。独立的 Windows UI Automation 客户端只检查指定产品窗口中确实可见的错误文字，不随包交付。没有本机构建环境时，省略 `--observer` 可使用系统 PowerShell 辅助程序。两种方式都限制在独立 Job 内，观察进程上限 15 秒，查找文字上限 5 秒。指定 `--save-archive` 时，只在全部检查通过后保留实际测试过的 ZIP，目标必须是 staging 外的新文件。这是本地工程验证包，未做公开发布。
 
 解压后可离线打开根目录的 `FEATURES.md` 查阅当前 Qt 功能及已知差异。它取自工程候选源码提交的能力矩阵，仓库内的文档链接固定到该提交，历史证据保留原出处。staging 同时核对固定 Qt SDK、ConPTY、CRT、字体、说明文档、逐文件哈希及许可证据。对应源码与替换条件审查、干净机器运行和 R2 最终包验收仍须完成。[能力矩阵](../../docs/FEATURES.md) · [文件清单](../../packaging/qt-product/manifest.json) · [Qt 部署与许可](../../third_party/qt/README.md#产品-staging-与部署边界)
 

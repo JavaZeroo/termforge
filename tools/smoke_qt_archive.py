@@ -223,9 +223,8 @@ def start_on_desktop(stack, kernel, desktop, executable, args, home, env, *, hid
     return job, info
 
 
-def verify_failure_text(kernel, desktop, home, system, window, expected, observation):
-    # Query the actual Qt accessibility provider from the same private desktop.
-    # A separate Job keeps the observation process out of the product accounting.
+def powershell_observer(system, window, expected):
+    """Allow an existing staged tree to be checked without a local compiler."""
     script = f"""
 $ErrorActionPreference = 'Stop'
 $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -258,13 +257,26 @@ exit 2
     args = ["-NoProfile", "-NonInteractive", "-EncodedCommand",
             base64.b64encode(script.encode("utf-16-le")).decode("ascii")]
     powershell = system / "WindowsPowerShell/v1.0/powershell.exe"
+    return powershell, args
+
+
+def verify_failure_text(kernel, desktop, home, system, window, pid, expected, observation, observer):
+    # Query the actual Qt accessibility provider from the same private desktop.
+    # A separate Job keeps the observation process out of the product accounting.
+    if observer is None:
+        program, args = powershell_observer(system, window, expected)
+        observation["client"] = "powershell"
+    else:
+        program = observer
+        args = [str(int(window)), str(pid), expected]
+        observation.update(client="native", sha256=sha256_path(program))
     with ExitStack() as stack:
         def read_checkpoints():
             path = home / "uia-observer.log"
             steps = path.read_text(encoding="utf-8-sig", errors="replace").splitlines() if path.is_file() else []
             observation.update(checkpoints=len(steps), last_checkpoints=steps[-10:])
         stack.callback(read_checkpoints)
-        job, info = start_on_desktop(stack, kernel, desktop, powershell, args, home, None, hide_console=True,
+        job, info = start_on_desktop(stack, kernel, desktop, program, args, home, None, hide_console=True,
                                      observation=observation)
         wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
         began = time.monotonic()
@@ -280,7 +292,7 @@ exit 2
             raise RuntimeError(f"startup accessibility observer exit {code.value} for {expected!r}")
 
 
-def launch(product, home, *, close_window=False, failure=None):
+def launch(product, home, *, close_window=False, failure=None, observer_program=None):
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user = c.WinDLL("user32", use_last_error=True)
     root = Path(os.environ["SystemRoot"])
@@ -326,7 +338,7 @@ def launch(product, home, *, close_window=False, failure=None):
             else:
                 raise RuntimeError(f"{failure}: expected visible window {title!r}")
             trace.update(window_title=title, hwnd=int(window), expected=expected)
-            verify_failure_text(kernel, desktop, home, system, window, expected, observer)
+            verify_failure_text(kernel, desktop, home, system, window, info.pid, expected, observer, observer_program)
             if job.accounting()["total"] != 1:
                 raise RuntimeError(f"{failure}: product created a descendant after startup failed")
             job.check(win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)(window, 0x0010, 0, 0))
@@ -372,7 +384,16 @@ def launch(product, home, *, close_window=False, failure=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("staging", type=Path)
-    stage = parser.parse_args().staging.resolve()
+    parser.add_argument("--observer", type=Path, help="Use the separately built native UI Automation test client")
+    parser.add_argument("--save-archive", type=Path, help="Keep the verified local ZIP at a new path outside staging")
+    args = parser.parse_args()
+    stage = args.staging.resolve()
+    observer_program = args.observer.resolve(strict=True) if args.observer else None
+    if observer_program and (not observer_program.is_file() or observer_program.is_relative_to(stage)):
+        parser.error("the observer must be a separate test executable")
+    if args.save_archive and (args.save_archive.exists() or args.save_archive.resolve().is_relative_to(stage)
+                              or args.save_archive.suffix.lower() != ".zip"):
+        parser.error("--save-archive requires a new .zip file outside staging")
     original = verify_staging(stage)
     with tempfile.TemporaryDirectory(prefix="TermForge archive ") as tmp:
         work = Path(tmp)
@@ -404,7 +425,12 @@ def main():
                 dependency.unlink()
             case_home = work / (scenario + " home")
             case_home.mkdir()
-            failures[scenario] = launch(case, case_home, failure=scenario)
+            failures[scenario] = launch(case, case_home, failure=scenario, observer_program=observer_program)
+        if args.save_archive:
+            with archive.open("rb") as source, args.save_archive.open("xb") as target:
+                shutil.copyfileobj(source, target)
+            if sha256_path(args.save_archive) != sha256_path(archive):
+                raise RuntimeError("retained archive differs from tested file")
         print(json.dumps({"archive_sha256": sha256_path(archive), "manifest_sha256": sha256_path(product / MANIFEST_PATH),
                           "files": verified["staging"]["files"], **natural, "user_closed_window": closed,
                           "startup_failures": failures}))
