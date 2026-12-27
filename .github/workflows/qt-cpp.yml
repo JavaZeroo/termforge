@@ -297,7 +297,7 @@ jobs:
             "$($item.Key)=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
       - name: Run Qt offscreen smoke in its owned Job
-        run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_cpp_(shell|resize)|qt_win32_resize_compat|qt_native_resize_map|qt_bcd_local_reference|qt_unicode_input|qt_control_letters|qt_shell_chords|qt_modified_keys|qt_edit_keys|qt_function_keys|qt_alt_(alphanumeric|oem)|qt_unicode_render|qt_eight_session|qt_terminal_modes(_retained|_resize_repro)?|qt_hidden_retention|qt_history_navigation|qt_selection_migration|qt_find|qt_scrollbar_size|qt_autoscroll|qt_query_reply|qt_device_status|qt_primary_device_attributes|qt_clear_screen|qt_literal_attributes(_split)?|qt_secondary_device_attributes|qt_unicode_cells|qt_unicode_long_marks|qt_unicode_emoji|qt_text_presentation|qt_variation_selectors|qt_emoji_sequences|qt_unicode_range_sweep|qt_word_clicks|qt_wide_character_edits|qt_retained_emoji|qt_retained_marks|qt_default_colors|qt_focus_queries|qt_mouse_reporting|qt_mouse_octets|qt_paste|qt_more|qt_vim_fixed_grid|qt_vim_capability_probe)$' --no-tests=error --verbose
+        run: ctest --test-dir build/qt-cpp -C Release -R '^(qt_cpp_(shell|resize)|qt_win32_resize_compat|qt_native_resize_map|qt_bcd_local_reference|qt_unicode_input|qt_control_letters|qt_shell_chords|qt_modified_keys|qt_edit_keys|qt_function_keys|qt_alt_(alphanumeric|oem)|qt_unicode_render|qt_eight_session|qt_terminal_modes(_retained|_resize_repro)?|qt_hidden_retention|qt_history_navigation|qt_selection_migration|qt_find|qt_scrollbar_size|qt_autoscroll|qt_query_reply|qt_device_status|qt_primary_device_attributes|qt_clear_screen|qt_literal_attributes(_split)?|qt_secondary_device_attributes|qt_unicode_cells|qt_unicode_long_marks|qt_unicode_emoji|qt_text_presentation|qt_variation_selectors|qt_emoji_sequences|qt_unicode_range_sweep|qt_word_clicks|qt_wide_character_edits|qt_retained_emoji|qt_retained_marks|qt_retained_find|qt_default_colors|qt_focus_queries|qt_mouse_reporting|qt_mouse_octets|qt_paste|qt_more|qt_vim_fixed_grid|qt_vim_capability_probe)$' --no-tests=error --verbose
       - name: Compare real Windows foreground changes and fixed ConPTY input
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows
@@ -349,6 +349,12 @@ jobs:
         run: >-
           python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
           --hosted-retained-emoji research/ui/fixtures/2026-12-02-retained-emoji-history.json
+      - name: Verify the exact selected UTF-8 portion of a combining cell on the Windows clipboard
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: >-
+          python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
+          --hosted-retained-find research/ui/fixtures/2026-12-27-retained-find-bytes.json
       - name: Run hosted-only Qt system clipboard copy
         run: python src/qt/run_smoke.py build/qt-cpp/qt-clipboard-bin/Release/qt_clipboard_system_test.exe --hosted-copy
       - name: Verify twelve keycap faces, adjacent cells and source bytes in native Windows windows

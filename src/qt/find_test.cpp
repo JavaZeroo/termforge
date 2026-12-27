@@ -158,7 +158,7 @@ int main(int argc, char** argv) {
         require(projected == range->end.column - range->begin.column,
                 "painted highlight width does not match the source hit");
         require(!terminal.history_following(), "history hit did not leave the live bottom");
-        first_window.grab().save(QStringLiteral("find-panel.png"));
+        require(!first_window.grab().isNull(), "Find panel could not be rendered");
 
         for (int guard = 0; guard < static_cast<int>(total) + 2 && terminal.find_current_index_for_test() != 0; ++guard)
             QTest::mouseClick(first_window.findChild<QPushButton*>(QStringLiteral("findPrevious")), Qt::LeftButton);
@@ -197,15 +197,16 @@ int main(int argc, char** argv) {
         require(terminal.find_status_for_test() == QStringLiteral("No query"), "empty query lacks explicit status");
 
         type_ascii(first_query, QStringLiteral("sel_head"));
+        auto* match_case = first_window.findChild<QCheckBox*>(QStringLiteral("findCase"));
+        require(match_case && !match_case->isChecked(), "Find must initially ignore ASCII case");
+        await_find_done(terminal, first, lifecycle, "default Find did not finish");
+        require(terminal.find_match_count_for_test() > 0, "default Find missed a folded hit");
+        QTest::mouseClick(match_case, Qt::LeftButton);
         await_find_done(terminal, first, lifecycle, "case-sensitive no-match did not finish");
         require(terminal.find_match_count_for_test() == 0, "case-sensitive query unexpectedly matched");
-        auto* match_case = first_window.findChild<QCheckBox*>(QStringLiteral("findCase"));
-        require(match_case && match_case->isChecked(), "Match case is not the explicit default");
         QTest::mouseClick(match_case, Qt::LeftButton);
         await([&] { return terminal.find_match_count_for_test() > 0; }, first, lifecycle,
               "unchecked Match case did not find the folded hit");
-        QTest::mouseClick(match_case, Qt::LeftButton);
-
         // Real edit path: exactly 4096 ASCII bytes is legal, one more is rejected
         // with the full input preserved and an explicit status.
         type_ascii(first_query, QString(4096, QLatin1Char('x')));

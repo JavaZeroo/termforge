@@ -14,6 +14,12 @@ inline bool operator==(TextPosition a, TextPosition b) {
 }
 inline bool operator!=(TextPosition a, TextPosition b) { return !(a == b); }
 struct TextRange { TextPosition begin, end; }; // Half-open physical-cell positions.
+// A literal hit highlights whole cells. Its first and last cell can contain
+// additional UTF-8 bytes outside the selected part of a combining sequence.
+struct SearchMatch {
+    TextRange range;
+    size_t leading_bytes = 0, trailing_bytes = 0;
+};
 struct DocumentLineMetadata {
     uint64_t id = 0, version = 0;
     size_t columns = 0;

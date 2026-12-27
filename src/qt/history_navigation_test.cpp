@@ -495,7 +495,11 @@ int main(int argc, char** argv) {
         QTest::mouseMove(&first_terminal, to);
         QTest::mouseRelease(&first_terminal, Qt::LeftButton, Qt::NoModifier, to);
         require(first_terminal.has_selection(), "public mouse drag did not select source text");
+        const auto copy_anchor = first_terminal.history_anchor();
+        require(!first_terminal.history_following(), "expected a history selection before copy");
         QTest::keyClick(&first_terminal, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+        require(!first_terminal.history_following() && first_terminal.history_anchor() == copy_anchor,
+                "copy shortcut moved the history anchor");
         require(!captured->text.empty() &&
                 QString::fromUtf16(captured->text.data(), static_cast<qsizetype>(captured->text.size()))
                     .contains(QStringLiteral("TF_H_")),

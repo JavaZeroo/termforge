@@ -808,7 +808,9 @@ class TerminalWidget final : public QWidget {
             event->key() == Qt::Key_End) {
             scroll_history_bottom(); event->accept(); return;
         }
-        if (!viewport_.following()) scroll_history_bottom();
+        // The modifier presses preceding a local Find or copy shortcut must
+        // leave its original history anchor in place.
+        if (!modifier_only && !viewport_.following()) scroll_history_bottom();
         std::string bytes;
         auto next = keyboard_;
         bool character_text = false;
@@ -1021,6 +1023,8 @@ class TerminalWidget final : public QWidget {
         const auto& matches = find_search_.matches();
         const auto same_source = [&](size_t index) {
             return index < matches.size() &&
+                   matches[index].leading_bytes == find_current_->leading_bytes &&
+                   matches[index].trailing_bytes == find_current_->trailing_bytes &&
                    same_cell(matches[index].range.begin, find_current_->range.begin) &&
                    same_cell(matches[index].range.end, find_current_->range.end);
         };
@@ -1091,12 +1095,12 @@ class TerminalWidget final : public QWidget {
         // focus. Coalesce rapid repeats without navigating a partial prefix.
         const auto anchor = selection_.range() ? selection_.range()->begin : find_anchor();
         const auto direction = steps > 0 ? SearchDirection::next : SearchDirection::previous;
-        const auto first = find_search_.navigate(document, direction, anchor, true);
+        const auto first = find_search_.navigate(document, direction, anchor, true, selection_.leading_bytes());
         if (!first) return;
         const auto remaining = (steps - (steps > 0 ? 1 : -1)) % total;
         const auto index = (static_cast<int64_t>(first->index) + remaining + total) % total;
         const auto match = find_search_.match(document, static_cast<size_t>(index));
-        if (match && selection_.set(document, match->range)) {
+        if (match && selection_.select_match(document, *match)) {
             viewport_.reveal(model_.screen(), match->range.begin.line_id);
             update_scrollbar();
         }
@@ -1133,11 +1137,13 @@ class TerminalWidget final : public QWidget {
     }
     void navigate_find(SearchDirection direction) {
         const TextDocument document(model_.screen());
-        const std::optional<TextPosition> anchor = reconcile_find_hit(document)
+        const bool current = reconcile_find_hit(document);
+        const std::optional<TextPosition> anchor = current
             ? std::optional<TextPosition>{find_current_->range.begin} : std::optional<TextPosition>{find_anchor()};
         const bool allow_wrap = find_search_.status() == SearchStatus::complete ||
             find_search_.status() == SearchStatus::capped;
-        const auto nav = find_search_.navigate(document, direction, anchor, allow_wrap);
+        const auto nav = find_search_.navigate(document, direction, anchor, allow_wrap,
+                                               current ? find_current_->leading_bytes : 0);
         if (!nav) {
             set_find_status(allow_wrap ? QStringLiteral("No matches")
                                        : QStringLiteral("No further scanned match"));
@@ -1162,7 +1168,7 @@ class TerminalWidget final : public QWidget {
     void close_find() {
         find_timer_.stop();
         const TextDocument document(model_.screen());
-        if (reconcile_find_hit(document)) selection_.set(document, find_current_->range);
+        if (reconcile_find_hit(document)) selection_.select_match(document, *find_current_);
         find_search_.close();
         find_current_.reset();
         if (find_panel_) find_panel_->hide();
@@ -1188,7 +1194,7 @@ class TerminalWidget final : public QWidget {
         close->setObjectName(QStringLiteral("findClose"));
         find_case_ = new QCheckBox(QStringLiteral("Match case"), find_panel_);
         find_case_->setObjectName(QStringLiteral("findCase"));
-        find_case_->setChecked(true);
+        find_case_->setChecked(false);
         controls->addWidget(previous); controls->addWidget(next); controls->addWidget(close); controls->addWidget(find_case_);
         outer->addLayout(controls);
         find_status_ = new QLabel(QStringLiteral("Ctrl+Shift+F: literal Find, max 4096 UTF-8 bytes"), find_panel_);
@@ -1444,6 +1450,7 @@ public:
     QString find_status_for_test() const { return find_status_ ? find_status_->text() : QString{}; }
     size_t find_match_count_for_test() const { return find_search_.matches().size(); }
     size_t find_current_index_for_test() const { return find_current_index_; }
+    std::optional<SearchMatch> find_current_match_for_test() const { return find_current_; }
     bool find_last_wrapped_for_test() const { return find_last_wrapped_; }
     void set_find_timer_interval_for_test(int milliseconds) { find_interval_ms_ = (std::max)(0, milliseconds); }
     SearchStatus find_search_status_for_test() const { return find_search_.status(); }

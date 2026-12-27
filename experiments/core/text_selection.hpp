@@ -1,6 +1,7 @@
 // Original bounded selection state; no HWND, clipboard or mutable row handles.
 #pragma once
 #include "text_document.hpp"
+#include <algorithm>
 
 namespace termforge {
 struct SelectionColumns { size_t begin = 0, end = 0; };
@@ -27,6 +28,7 @@ private:
     static inline DiscardObserver discard_observer_ = nullptr;
     std::optional<TextRange> range_;
     std::vector<DocumentLine> saved_;
+    size_t leading_bytes_ = 0, trailing_bytes_ = 0;
     bool invalidated_ = false;
     static bool same_text(const DocumentLine& a, const DocumentLine& b, bool compare_boundary) {
         if (a.projection.text != b.projection.text || a.projection.spans.size() != b.projection.spans.size() ||
@@ -56,9 +58,13 @@ private:
     }
 public:
     static constexpr size_t maximum_snapshot_bytes = 8 * 1024 * 1024;
-    void clear() { range_.reset(); saved_.clear(); invalidated_ = false; }
+    void clear() {
+        range_.reset(); saved_.clear(); invalidated_ = false;
+        leading_bytes_ = trailing_bytes_ = 0;
+    }
     bool empty() const { return !range_; }
     const std::optional<TextRange>& range() const { return range_; }
+    size_t leading_bytes() const { return leading_bytes_; }
     bool set(const TextDocument& document, TextRange range) {
         clear();
         const auto normalized = document.normalize(range);
@@ -78,6 +84,37 @@ public:
             bytes += cost; saved.push_back(std::move(line));
         }
         range_ = normalized; saved_ = std::move(saved); return true;
+    }
+    bool select_match(const TextDocument& document, const SearchMatch& hit) {
+        if (!set(document, hit.range) || !range_) return false;
+        if (!hit.leading_bytes && !hit.trailing_bytes) return true;
+        // Validate against the saved source, never the query. Case folding
+        // may have changed the query's spelling. A later reconcile requires
+        // these exact bytes and spans before the offsets can be reused.
+        const auto& first = saved_.front().projection;
+        const auto& last = saved_.back().projection;
+        const auto begin = std::find_if(first.spans.begin(), first.spans.end(),
+            [&](const TextSpan& span) { return span.column_begin == hit.range.begin.column; });
+        const auto end = std::find_if(last.spans.begin(), last.spans.end(),
+            [&](const TextSpan& span) { return span.column_end == hit.range.end.column; });
+        const auto boundary = [](const std::string& text, size_t index) {
+            return (static_cast<unsigned char>(text[index]) & 0xc0) != 0x80;
+        };
+        if (range_->begin != hit.range.begin || range_->end != hit.range.end ||
+            (hit.leading_bytes && (begin == first.spans.end() ||
+                hit.leading_bytes >= begin->byte_end - begin->byte_begin ||
+                !boundary(first.text, begin->byte_begin + hit.leading_bytes))) ||
+            (hit.trailing_bytes && (end == last.spans.end() ||
+                hit.trailing_bytes >= end->byte_end - end->byte_begin ||
+                !boundary(last.text, end->byte_end - hit.trailing_bytes))) ||
+            (saved_.size() == 1 && begin == end && begin != first.spans.end() &&
+                begin->byte_begin + hit.leading_bytes >= begin->byte_end - hit.trailing_bytes)) {
+            clear();
+            return false;
+        }
+        leading_bytes_ = hit.leading_bytes;
+        trailing_bytes_ = hit.trailing_bytes;
+        return true;
     }
     // Resize can bump Screen's versions without changing any projected text.
     // Refresh only after exact owned-text/span/break comparison. Real writes,
@@ -188,10 +225,15 @@ public:
         for (size_t offset = 0; offset < saved_.size(); ++offset) {
             const auto& line = saved_[offset];
             const auto columns = this->columns(document, first + offset);
-            if (columns) for (const auto span : line.projection.spans)
-                if (span.column_begin >= columns->begin && span.column_end <= columns->end &&
-                    !append(line.projection.text, span.byte_begin, span.byte_end - span.byte_begin))
+            if (columns) for (const auto span : line.projection.spans) {
+                if (span.column_begin < columns->begin || span.column_end > columns->end) continue;
+                const auto begin = span.byte_begin +
+                    (offset == 0 && span.column_begin == range_->begin.column ? leading_bytes_ : 0);
+                const auto end = span.byte_end -
+                    (offset + 1 == saved_.size() && span.column_end == range_->end.column ? trailing_bytes_ : 0);
+                if (!append(line.projection.text, begin, end - begin))
                     return {SelectionCopyStatus::limit_exceeded, {}};
+            }
             if (offset + 1 < saved_.size() && !line.joins_next &&
                 !append("\r\n", 0, 2)) return {SelectionCopyStatus::limit_exceeded, {}};
         }

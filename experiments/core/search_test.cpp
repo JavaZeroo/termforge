@@ -1,6 +1,7 @@
 // Hand-authored literal text and cell-coordinate expectations; no second search engine.
 #include "terminal.hpp"
 #include "text_search.hpp"
+#include "text_selection.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace termforge;
@@ -53,6 +54,55 @@ static void wraps_newlines_and_unicode() {
           search.matches()[0].range.end.column == 6, "combining component maps to its complete base cell");
     finish(search, doc, search.start(doc, "\xc3\xa9"));
     check(search.matches().empty(), "search does not invent Unicode normalization");
+}
+static void literal_selection_inside_cells() {
+    const std::string acute = "\xcc\x81", cedilla = "\xcc\xa7", wide = "\xe4\xb8\xad";
+    Parser parser(3, 24, 1);
+    parser.feed("e" + acute + cedilla + "\r\n" + wide + acute + acute + "Z");
+    const TextDocument doc(parser.screen);
+    TextSelection selection;
+    TextSearch search;
+    const auto verify = [&](const std::string& query, const std::string& expected) {
+        finish(search, doc, search.start(doc, query, {false, 1024}), 1);
+        const auto hit = search.match(doc, 0);
+        check(hit && selection.select_match(doc, *hit), "literal sub-cell selection failed");
+        check(selection.copy(doc, expected.size() - 1).status == SelectionCopyStatus::limit_exceeded &&
+              selection.copy(doc, expected.size()).text == expected, "selection leaked unmatched UTF-8 bytes");
+        return *hit;
+    };
+    verify("E", "e");
+    verify("E" + acute, "e" + acute);
+    verify(acute + cedilla, acute + cedilla);
+    verify(cedilla + "\n" + wide + acute, cedilla + "\r\n" + wide + acute);
+    verify("\n" + wide, "\r\n" + wide);
+    verify(cedilla + "\n", cedilla + "\r\n");
+    const auto first = verify(acute, acute);
+    check(first.leading_bytes == 1 && first.trailing_bytes == 2 && search.matches().size() == 3,
+          "lost separate combining hits in a shared cell");
+    check(selection.set(doc, first.range) && selection.copy(doc, 5).text == "e" + acute + cedilla,
+          "a normal cell selection inherited literal byte offsets");
+    for (const auto malformed : {SearchMatch{first.range, 2, 0}, SearchMatch{first.range, 0, 1},
+                                 SearchMatch{first.range, 3, 2}, SearchMatch{first.range, SIZE_MAX, 0}}) {
+        check(!selection.select_match(doc, malformed) && selection.empty(),
+              "cut UTF-8, empty or overflowing byte boundary accepted");
+    }
+    const auto second = *search.match(doc, 1), third = *search.match(doc, 2);
+    check(second.range.begin == third.range.begin && second.range.end == third.range.end &&
+          second.leading_bytes == 3 && third.leading_bytes == 5, "repeated hit identity missing");
+    const auto next = search.navigate(doc, SearchDirection::next, second.range.begin, false, second.leading_bytes);
+    const auto prev = search.navigate(doc, SearchDirection::previous, third.range.begin, false, third.leading_bytes);
+    check(next && next->index == 2 && prev && prev->index == 1, "navigation skipped a same-cell match");
+    check(selection.select_match(doc, third), "last mark could not be selected");
+    parser.feed("\x1b[2;1HX");
+    check(selection.copy(doc, 8).status == SelectionCopyStatus::invalidated && !search.match(doc, 2),
+          "stale offsets survived overwritten source text");
+    Parser soft(2, 2, 0);
+    soft.feed("Ae" + acute + "b" + cedilla);
+    const TextDocument joined(soft.screen);
+    finish(search, joined, search.start(joined, acute + "b"), 1);
+    const auto hit = search.match(joined, 0);
+    check(hit && selection.select_match(joined, *hit) && selection.copy(joined, 3).text == acute + "b",
+          "partial cells at a soft break changed the source");
 }
 static void options_and_navigation() {
     Parser parser(2, 40, 2); parser.feed("Needle needle NEEDLE \xc3\x84 \xc3\xa4");
@@ -275,7 +325,8 @@ static void explicit_partial_navigation_during_continuous_append() {
           "completed search keeps the separately verified normal wrapping contract");
 }
 int main() {
-    try { basic_matches(); wraps_newlines_and_unicode(); options_and_navigation(); generations_and_bounds();
+    try { basic_matches(); wraps_newlines_and_unicode(); literal_selection_inside_cells();
+          options_and_navigation(); generations_and_bounds();
           changing_text_and_eviction(); continuous_output_keeps_progress(); incremental_non_overlap_phase();
           long_query_and_partial_row_replacement(); growing_retained_document_adds_separator();
           explicit_partial_navigation_during_continuous_append();

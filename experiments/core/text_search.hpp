@@ -25,16 +25,18 @@ struct SearchStep {
     size_t work_used = 0, bytes_scanned = 0, rows_loaded = 0;
     bool accepted = false;
 };
-struct SearchMatch { TextRange range; };
 struct SearchNavigation { SearchMatch match; size_t index = 0; bool wrapped = false; };
 // Project policy: exact UTF-8 literal, optional ASCII-only case folding, no
 // Unicode normalization, non-overlapping matches. Soft wraps join; other row
-// boundaries are LF. Hits inside a combining cell cover the entire cell.
+// boundaries are LF. Preserve distinct hits even within a single cell.
 // notify_change() is required after mutations. It retains stable history
 // progress; readers MUST live-validate raw snapshots with match(doc,index).
 class TextSearch {
     struct ScannedRow { DocumentLineMetadata meta; size_t bytes = 0, prefix_before = 0; uint64_t successor_id = 0; };
-    struct Origin { TextPosition begin, end; };
+    struct Origin {
+        TextPosition begin, end;
+        size_t leading_bytes = 0, trailing_bytes = 0;
+    };
     uint64_t generation_ = 0, change_serial_ = 0, audit_serial_ = 0, document_epoch_ = 0;
     SearchStatus status_ = SearchStatus::idle;
     SearchOptions options_;
@@ -69,9 +71,6 @@ class TextSearch {
         if (!first || !second) return false;
         if (*first != *second) return *first < *second;
         return a.column < b.column;
-    }
-    static bool equal(const TextPosition& a, const TextPosition& b) {
-        return a == b;
     }
     static bool valid_utf8(const std::string& value) {
         uint32_t scalar = 0, minimum = 0; unsigned remaining = 0;
@@ -190,10 +189,7 @@ class TextSearch {
         const TextRange range{origins_[origin_head_].begin, origin.end};
         if (origins_.size() == query_.size() &&
             (ordered_doc_ ? range.end.line_id >= emit_from_id_ : current_rank_ >= emit_from_rank_)) {
-            // Several matching combining components can map to one cell.
-            if (matches_.empty() || !equal(matches_.back().range.begin, range.begin) ||
-                                    !equal(matches_.back().range.end, range.end))
-                matches_.push_back({range});
+            matches_.push_back({range, origins_[origin_head_].leading_bytes, origin.trailing_bytes});
             if (matches_.size() == options_.result_limit) cap_reached_ = true;
         }
         matched_ = 0; // Explicit non-overlap policy.
@@ -256,9 +252,11 @@ class TextSearch {
             while (span_ < spans.size() && byte_ >= spans[span_].byte_end) ++span_;
             if (span_ == spans.size()) throw std::logic_error("projected search byte has no cell span");
             const auto& span = spans[span_];
-            consume(static_cast<unsigned char>(text[byte_++]),
+            const auto index = byte_++;
+            consume(static_cast<unsigned char>(text[index]),
                     {{current_meta_.id, current_meta_.version, span.column_begin, document_epoch_},
-                     {current_meta_.id, current_meta_.version, span.column_end, document_epoch_}});
+                     {current_meta_.id, current_meta_.version, span.column_end, document_epoch_},
+                     index - span.byte_begin, span.byte_end - index - 1});
             ++progress.bytes_scanned; return true;
         }
         const auto index = doc.index_of(current_meta_.id);
@@ -371,13 +369,16 @@ public:
         return hit;
     }
     std::optional<SearchNavigation> navigate(const TextDocument& doc, SearchDirection direction,
-                                             std::optional<TextPosition> anchor = {}, bool allow_wrap = true) const {
+                                             std::optional<TextPosition> anchor = {}, bool allow_wrap = true,
+                                             size_t anchor_byte = 0) const {
         if (anchor && !doc.valid(*anchor)) return {};
         const bool next = direction == SearchDirection::next;
         for (int pass = 0; pass < (allow_wrap ? 2 : 1); ++pass) for (size_t offset = 0; offset < matches_.size(); ++offset) {
             const auto index = next ? offset : matches_.size() - 1 - offset;
             const auto hit = match(doc, index); if (!hit) continue;
-            const bool beyond = !anchor || (next ? before(doc, *anchor, hit->range.begin) : before(doc, hit->range.begin, *anchor));
+            const bool beyond = !anchor || (*anchor == hit->range.begin
+                ? (next ? anchor_byte < hit->leading_bytes : hit->leading_bytes < anchor_byte)
+                : (next ? before(doc, *anchor, hit->range.begin) : before(doc, hit->range.begin, *anchor)));
             if ((pass == 0 && beyond) || (pass == 1 && !beyond)) return SearchNavigation{*hit, index, pass == 1};
         }
         return {};

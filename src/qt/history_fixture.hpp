@@ -4,6 +4,7 @@
 #pragma once
 #include "../../experiments/conpty/session.hpp"
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -50,7 +51,7 @@ inline int history_child(const std::wstring& record_path = {}) {
     history_child_lines(output.get(), 161, 180, "TF_END2\r\nTF>");
     std::ofstream received;
     if (!record_path.empty()) {
-        received.open(record_path, std::ios::binary | std::ios::trunc);
+        received.open(std::filesystem::path(record_path), std::ios::binary | std::ios::trunc);
         if (!received) tf_conpty::fail("history child input record");
     }
     for (;;) {

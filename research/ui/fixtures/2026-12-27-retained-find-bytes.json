@@ -1,0 +1,35 @@
+{
+  "application": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "transport": "loopback Telnet",
+  "fresh_processes_per_case": 2,
+  "job_after_each": {"active": 0, "total": 1, "terminated": 0},
+  "rows": [
+    "TF0|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|ȩ́|Z",
+    "TF1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|1️⃣|Z",
+    "TF2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|中̈|Z",
+    "TF3|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|Z̖̖Z|Z"
+  ],
+  "phases": [
+    {"grid": [91, 25], "sent_hex": "1b5b324a1b5b481b5b333b31485446307c6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617c65cc81cca77c5a1b5b343b31485446317c6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617c31efb88fe283a37c5a1b5b353b31485446327c6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617ce4b8adcc887c5a1b5b363b31485446337c6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617c5acc96cc965a7c5a1b5b32353b31484c3e1b5b366e", "reply_hex": "1b5b32353b3352", "find_reply_hex": "1b5b32353b3352"},
+    {"grid": [91, 25], "sent_hex": "0d0a0d0a0d0a0d0a0d0a0d0a0d0a0d0a4c4956451b5b366e", "reply_hex": "1b5b32353b3552", "find_reply_hex": "1b5b32353b3552"},
+    {"grid": [61, 25], "sent_hex": "1b5b366e", "reply_hex": "1b5b32353b3552", "find_reply_hex": "1b5b32333b3552"},
+    {"grid": [91, 25], "sent_hex": "1b5b366e", "reply_hex": "1b5b32353b3552", "find_reply_hex": "1b5b32333b3552"},
+    {"grid": [91, 25], "sent_hex": "211b5b366e", "reply_hex": "1b5b32353b3652", "find_reply_hex": "1b5b32333b3652"}
+  ],
+  "modifier_control": {"keys": ["Control", "Shift", "Alt", "Meta", "AltGr"], "row2_xy_anchor_caret_before_after_each": [147, 36, 0, 0], "query": "e", "selections": ["e", "E", "E", "E", "E"]},
+  "find": [
+    {"query": "e", "after_return": [[61, 62, "e"]], "after_scroll": [[304, 305, "E"]]},
+    {"query": "̧́", "after_return": [[62, 66, "̧́"]]},
+    {"query": "̧|Z", "after_return": [[64, 68, "̧|Z"]]},
+    {"query": "|É", "after_return": [[60, 64, "|é"]]},
+    {"query": "1️", "after_return": [[128, 132, "1️"]]},
+    {"query": "️", "after_return": [[129, 132, "️"]]},
+    {"query": "̈", "after_return": [[200, 202, "̈"]]},
+    {"query": "̖", "after_return": [[267, 269, "̖"]]},
+    {"query": "|e", "after_return": [[60, 62, "|e"], [60, 62, "|e"], [60, 62, "|e"], [60, 62, "|e"]]},
+    {"query": "|E", "after_return": [[60, 62, "|e"], [60, 62, "|e"], [60, 62, "|e"], [60, 62, "|e"]]},
+    {"query": "̖", "after_return": [[267, 269, "̖"], [265, 267, "̖"], [267, 269, "̖"], [265, 267, "̖"]]}
+  ]
+}
