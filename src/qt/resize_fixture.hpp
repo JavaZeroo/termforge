@@ -2,8 +2,10 @@
 #pragma once
 #include "../../experiments/conpty/session.hpp"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
+#include <future>
 #include <limits>
 #include <optional>
 
@@ -142,6 +144,83 @@ inline void verify_win32_resize(HANDLE output, SizeReply& reply, const CONSOLE_S
         reply.win32_checks |= 16;
 }
 
+// Drive an interleaving using two real readers of the same console input.
+// Unlike the application under test these readers synchronize explicitly.
+// No input is synthesized in the child, including the keys after the drain.
+enum class ResizeRead : char {
+    normal = 'V', delayed_cursor = 'S', empty_queue = 'R', early_key = 'K',
+    no_query = 'N', same_limit = 'L', subsequent_peek = 'P', mode_change = 'M'
+};
+
+template<class Reply>
+void competing_resize(ResizeRead scenario, HANDLE input, HANDLE output, uint64_t nonce, const Reply& reply) {
+    const auto ready = [&] {
+        if (WaitForSingleObject(input, 3000) != WAIT_OBJECT_0)
+            throw std::runtime_error("competing input handle was not signalled");
+    };
+    const auto size = [](const INPUT_RECORD& record) {
+        if (record.EventType != WINDOW_BUFFER_SIZE_EVENT)
+            throw std::runtime_error("competing read expected a size event");
+        return record.Event.WindowBufferSizeEvent.dwSize;
+    };
+    ready();
+    DWORD n = 0;
+    std::array<INPUT_RECORD, 32> snapshot{};
+    if (!PeekConsoleInputW(input, snapshot.data(), 1, &n) || n != 1 || size(snapshot[0]).Y != 24 ||
+        !PeekConsoleInputW(input, snapshot.data(), static_cast<DWORD>(snapshot.size()), &n) || n != 2)
+        throw std::runtime_error("competing read expected two pending size notifications");
+    if (scenario != ResizeRead::no_query) {
+        CONSOLE_SCREEN_BUFFER_INFO info{};
+        if (!GetConsoleScreenBufferInfo(output, &info) || info.dwSize.X != 60 || info.dwSize.Y != 12)
+            throw std::runtime_error("competing read active size differs");
+    }
+    std::async(std::launch::async, [&] {
+        tf_conpty::Handle duplicate;
+        if (!DuplicateHandle(GetCurrentProcess(), input, GetCurrentProcess(), duplicate.put(),
+                             0, FALSE, DUPLICATE_SAME_ACCESS))
+            tf_conpty::fail("DuplicateHandle(competing read)");
+        std::array<INPUT_RECORD, 64> batch{};
+        const DWORD limit = static_cast<DWORD>(scenario == ResizeRead::same_limit ? snapshot.size() : batch.size());
+        DWORD drained = 0;
+        if (!ReadConsoleInputW(duplicate.get(), batch.data(), limit, &drained) || drained != 2 ||
+            WaitForSingleObject(duplicate.get(), 0) != WAIT_TIMEOUT)
+            throw std::runtime_error("competing size drain left the handle signalled");
+        for (DWORD i = 0; i < drained; ++i) {
+            const auto seen = size(snapshot[i]);
+            const auto current = size(batch[i]);
+            if (seen.X != current.X || seen.Y != current.Y)
+                throw std::runtime_error("competing drain differed from the peek");
+            reply(nonce, false, current);
+        }
+    }).get();
+
+    if (scenario == ResizeRead::subsequent_peek) {
+        ready();
+        INPUT_RECORD head{};
+        if (!PeekConsoleInputW(input, &head, 1, &n) || n != 1 || head.EventType != KEY_EVENT ||
+            head.Event.KeyEvent.uChar.UnicodeChar != L'T')
+            throw std::runtime_error("a consumed resize leaked into a later peek");
+    } else if (scenario == ResizeRead::mode_change) {
+        if (!SetConsoleMode(input, ENABLE_VIRTUAL_TERMINAL_INPUT) ||
+            !SetConsoleMode(input, ENABLE_VIRTUAL_TERMINAL_INPUT | ENABLE_WINDOW_INPUT))
+            tf_conpty::fail("SetConsoleMode(competing read reset)");
+    } else if (scenario == ResizeRead::early_key || scenario == ResizeRead::empty_queue) {
+        if (scenario == ResizeRead::early_key) ready();
+        DWORD queued = 0;
+        if (!GetNumberOfConsoleInputEvents(input, &queued) ||
+            (queued == 0) != (scenario == ResizeRead::empty_queue))
+            throw std::runtime_error("resize cleanup input arrived out of order");
+        INPUT_RECORD discarded{};
+        if (!ReadConsoleInputW(input, &discarded, 1, &n) || n != 1)
+            tf_conpty::fail("ReadConsoleInputW(competing discard)");
+        const auto acknowledged = size(discarded);
+        if (acknowledged.X != 60 || acknowledged.Y != 24 ||
+            !GetNumberOfConsoleInputEvents(input, &n) || n < queued)
+            throw std::runtime_error("stale cleanup consumed a key or returned the wrong size");
+        reply(nonce + 3, false, acknowledged);
+    }
+}
+
 // Entry before QApplication/GO parsing. The containing Session owns this child
 // and its blocking console read; the outer test Job keeps the fixed 25s bound.
 // Commands Q <nonce> CR and X <nonce> CR arrive through public Session input.
@@ -221,14 +300,16 @@ inline int size_child(const std::wstring& pipe_name) {
             command += character;
             continue;
         }
-        if (command.size() < 3 || std::string_view("QXFEBWAVS").find(command[0]) == std::string_view::npos ||
+        constexpr std::string_view races = "RKNLPM";
+        const bool competing = !command.empty() && races.find(command[0]) != races.npos;
+        if (command.size() < 3 || (!competing && std::string_view("QXFEBWAVS").find(command[0]) == std::string_view::npos) ||
             command[1] != ' ')
             throw std::runtime_error("Size child input command malformed");
         const auto nonce = size_nonce(std::string_view(command).substr(2));
         const bool exit = command[0] == 'X';
         const bool delayed_host = command[0] == 'S';
-        if (command[0] == 'A' || command[0] == 'V' || delayed_host) {
-            const bool alternate = command[0] == 'V' || delayed_host;
+        if (command[0] == 'A' || command[0] == 'V' || delayed_host || competing) {
+            const bool alternate = command[0] != 'A';
             if (!SetConsoleMode(input.get(), ENABLE_WINDOW_INPUT | (alternate ? ENABLE_VIRTUAL_TERMINAL_INPUT : 0)))
                 tf_conpty::fail("SetConsoleMode(Win32 window input)");
             if (alternate) {
@@ -250,8 +331,11 @@ inline int size_child(const std::wstring& pipe_name) {
                     // After entering the alternate buffer and the first resize
                     // event, the native size read has issued its cursor query.
                     // Advance before Qt dispatches that report.
-                    if (delayed_host && ++size_events == 3) write("\x1b[5;7H");
+                    ++size_events;
+                    if (delayed_host && size_events == 3) write("\x1b[5;7H");
                     reply(nonce, false, record.Event.WindowBufferSizeEvent.dwSize);
+                    if (competing && size_events == 1)
+                        competing_resize(static_cast<ResizeRead>(command[0]), input.get(), output.get(), nonce, reply);
                 }
                 if (record.EventType != KEY_EVENT || !record.Event.KeyEvent.bKeyDown) continue;
                 const auto& key = record.Event.KeyEvent;
