@@ -47,3 +47,20 @@ jobs:
           if ((Get-FileHash -LiteralPath $grid -Algorithm SHA256).Hash -ne "e45b90540c60346629101afb99a79b5ac4a2e5fe57eb307dcdae3dc2f8a7f076" -or
               (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne "2ffd9bf394707026bfaacd7ed1f137349af8a90fbef5faff582701da58595c0b") {throw "Archive observer identity differs"}
           python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --hosted-interaction --save-archive local/relocated.zip
+      - name: Prepare the existing Pinyin provider after all private desktops were released
+        timeout-minutes: 5
+        run: >-
+          & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe"
+          -NoProfile -NonInteractive -ExecutionPolicy Bypass
+          -File ./research/ime/prepare_hosted.ps1
+          -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
+      - name: Check Pinyin on the foreground desktop using the same verified archive
+        timeout-minutes: 3
+        env:
+          EXPECTED_ARCHIVE: 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4
+          EXPECTED_GRID: e45b90540c60346629101afb99a79b5ac4a2e5fe57eb307dcdae3dc2f8a7f076
+        run: >-
+          python -m tools.qt_archive_pinyin --archive local/relocated.zip
+          --grid-observer local/verification/build/qt-cpp/bin/Release/qt_archive_grid.exe
+          --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256 $env:EXPECTED_GRID
+          --environment local/qt-hosted-pinyin/environment.json

@@ -164,7 +164,12 @@ def exercise_find(display, native, sample):
     cw, ch = sample["cell_px"]
     # The marker in the primary buffer is one row below the calibration
     # marker. Two rows below that, A and the wide Han cell precede e + acute.
-    cell = round(x + 3 * cw), round(y + 3 * ch), round(cw), round(ch)
+    scale = display.dpi / 96
+    edge = lambda z: int(z + 0.5)
+    ax, ay = round(x / scale) * scale, round(y / scale) * scale
+    cell = edge(ax + 3 * cw), edge(ay + 3 * ch), edge(ax + 4 * cw) - edge(ax + 3 * cw), round(ch)
+    print('bounds predicted',cell,flush=True)
+    seen=set()
     columns, rows = sample["child_grid_and_cpr"]
 
     def grid(action="d"):
@@ -178,6 +183,17 @@ def exercise_find(display, native, sample):
 
     def highlighted(bgr):
         frame = _client(display.user, display.window)
+        fw,fh,p = frame
+        cols,rows = set(),set()
+        for j in range(cell[1]-5,cell[1]+ch+6):
+            for i in range(cell[0]-20,cell[0]+35):
+                idx=(j*fw+i)*4
+                if p[idx:idx+3]==bgr: cols.add(i);rows.add(j)
+        if cols:
+            rect=(min(cols),min(rows),max(cols)+1,max(rows)+1)
+            if (bgr,rect) not in seen:
+                print("highlight",bgr.hex(),rect,"marker",marker(*frame, 2),flush=True)
+                seen.add((bgr,rect))
         return marker(*frame, 2) == (x, y + ch, cw, ch) and find_highlight(frame, cell, bgr)
 
     opened = columns, rows - 2

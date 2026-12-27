@@ -18,15 +18,16 @@ def preview_ink(frame, sample, xy):
     """Count foreground inside the six synthetic cells, excluding the two-pixel caret."""
     width, height, pixels = frame
     x, y = sample["marker_px"]
-    cw, ch = map(int, sample["cell_px"])
-    left = x + (xy[0] - 5) * cw
-    top = y + (xy[1] - 3) * ch
-    check((cw, ch) == (9, 22) and left >= 0 and top >= 0 and left + 6 * cw <= width and top + ch <= height,
+    cw, ch = sample["cell_px"]
+    left_scale = 1.5
+    left = int(round(x / left_scale) * left_scale + (xy[0] - 5) * cw + 0.5)
+    top = int(y + (xy[1] - 3) * ch)
+    check((cw, ch) == (13.5, 33) and left >= 0 and top >= 0 and left + 6 * cw <= width and top + ch <= height,
           "unexpected preedit grid")
     count = 0
-    for row in range(top, top + ch - 2):
+    for row in range(top, top + ch - 3):
         start = 4 * (row * width + left) + 1
-        count += sum(value > 100 for value in pixels[start:start + 24 * cw:4])
+        count += sum(value > 100 for value in pixels[start:start + int(24 * cw):4])
     return count
 
 
@@ -59,7 +60,7 @@ def exercise(display, pid):
     user, window = display.user, display.window
     native = Foreground(display, pid)
     sample = display.result["client_samples"][-1]
-    check(display.dpi == 96 and sample["tab"] == 2, "expected the 96 DPI second tab")
+    check(display.dpi == 144 and sample["tab"] == 2, "expected the 144 DPI second tab")
     path = display.home / "pinyin.jsonl"
     thread = _checked(native.owner(window, None))
     layout = _win32(user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
@@ -111,7 +112,7 @@ def exercise(display, pid):
         time.sleep(0.55)
 
     def resize(dx, dy, target, xy):
-        _checked(move(window, None, 0, 0, width + 9 * dx, height + 22 * dy, 0x16))
+        _checked(move(window, None, 0, 0, width + round(13.5 * dx), height + 33 * dy, 0x16))
         display.until(lambda: console(display, "q", xy) == target, "Pinyin child grid did not follow the window")
 
     start = console(display, "p", first)
@@ -140,13 +141,13 @@ def exercise(display, pid):
 
     compose(moved, [COMMIT])
     observe("before-switch", moved, True)
-    native.drag((18, 12), (18, 12))
+    native.drag((27, 18), (27, 18))
     display.until(lambda: marker(*_client(user, window), 1), "first tab did not reactivate during preedit")
     console(display, "n", moved)
     trace_state(trace(), [COMMIT, LATIN])
     switch(0x804, 0x409)
     check(display.grid(1) == (80, 24), "unexpected input or grid in the reactivated first tab")
-    native.drag((98, 12), (98, 12))
+    native.drag((147, 18), (147, 18))
     display.until(lambda: marker(*_client(user, window), 1) is None, "second tab did not reactivate after Pinyin")
     check(console(display, "q", moved) == start and ink(moved) == 0, "Pinyin survived the focus change")
     native.owned_clipboard(display.hosted_clipboard_sequence)
