@@ -526,21 +526,12 @@ jobs:
           --commit $env:GITHUB_SHA --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
       - name: Prepare the same standalone Vim fixture
         run: ./tools/prepare_vim_test.ps1
-      - name: Prepare the existing Pinyin provider on the fresh runner for the packaged entry
-        if: inputs.qt_pinyin
-        timeout-minutes: 5
-        run: >-
-          & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe"
-          -NoProfile -NonInteractive -ExecutionPolicy Bypass
-          -File ./research/ime/prepare_hosted.ps1
-          -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
       - name: Require identical archive and observer hashes and exercise the relocated entry
         timeout-minutes: 4
         env:
           EXPECTED_ARCHIVE: ${{ needs.qt-cpp-windows.outputs.archive_sha256 }}
           EXPECTED_GRID: ${{ needs.qt-cpp-windows.outputs.grid_sha256 }}
           EXPECTED_OBSERVER: ${{ needs.qt-cpp-windows.outputs.observer_sha256 }}
-          WITH_PINYIN: ${{ inputs.qt_pinyin }}
         run: |
           $bin = "local/verification/build/qt-cpp/bin/Release"
           $grid = "$bin/qt_archive_grid.exe"
@@ -549,9 +540,25 @@ jobs:
               (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne $env:EXPECTED_OBSERVER) {
             throw "Archive observer identity differs from the original job"
           }
-          $extra = @()
-          if ($env:WITH_PINYIN -eq 'true') {
-            $extra = @('--hosted-pinyin', 'local/qt-hosted-pinyin/environment.json')
-          }
           python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 $env:EXPECTED_ARCHIVE `
-            --observer $observer --grid-observer $grid --hosted-interaction --vim-fixture local/r28-vim/fixture @extra
+            --observer $observer --grid-observer $grid --hosted-interaction --vim-fixture local/r28-vim/fixture `
+            --save-archive local/relocated.zip
+      - name: Prepare the existing Pinyin provider after all private desktops were released
+        if: inputs.qt_pinyin
+        timeout-minutes: 5
+        run: >-
+          & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe"
+          -NoProfile -NonInteractive -ExecutionPolicy Bypass
+          -File ./research/ime/prepare_hosted.ps1
+          -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
+      - name: Check Pinyin on the foreground desktop using the same verified archive
+        if: inputs.qt_pinyin
+        timeout-minutes: 3
+        env:
+          EXPECTED_ARCHIVE: ${{ needs.qt-cpp-windows.outputs.archive_sha256 }}
+          EXPECTED_GRID: ${{ needs.qt-cpp-windows.outputs.grid_sha256 }}
+        run: >-
+          python -m tools.qt_archive_pinyin --archive local/relocated.zip
+          --grid-observer local/verification/build/qt-cpp/bin/Release/qt_archive_grid.exe
+          --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256 $env:EXPECTED_GRID
+          --environment local/qt-hosted-pinyin/environment.json

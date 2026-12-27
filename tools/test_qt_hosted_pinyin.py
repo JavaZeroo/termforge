@@ -2,6 +2,7 @@
 from copy import deepcopy
 import json
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -123,6 +124,23 @@ class PinyinChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 ime.run(None, None)
         launch.assert_not_called()
+        with patch.object(ime.os, "environ", {}), self.assertRaisesRegex(RuntimeError, "disposable"):
+            packaged.run(None, None, None, None, None)
+
+    def test_changed_zip_or_grid_is_rejected_before_using_the_ime_or_unpacking(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(packaged, "require_hosted"), \
+                patch.object(packaged, "prepared_profile") as profile, \
+                patch.object(packaged.shutil, "unpack_archive") as unpack:
+            archive, grid = Path(tmp) / "verified.zip", Path(tmp) / "grid.exe"
+            archive.write_bytes(b"packaged")
+            grid.write_bytes(b"grid")
+            digest, observer = packaged.sha256_path(archive), packaged.sha256_path(grid)
+            with self.assertRaisesRegex(RuntimeError, "ZIP"):
+                packaged.run(archive, grid, None, observer, observer)
+            with self.assertRaisesRegex(RuntimeError, "observer"):
+                packaged.run(archive, grid, None, digest, digest)
+            profile.assert_not_called()
+            unpack.assert_not_called()
 
 
 if __name__ == "__main__":

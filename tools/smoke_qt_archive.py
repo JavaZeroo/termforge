@@ -451,7 +451,6 @@ def main():
     parser.add_argument("--grid-observer", type=Path, help="Check painted cell hits, CPR and real cmd child grids")
     parser.add_argument("--hosted-interaction", action="store_true",
                         help="Also check foreground clear, history, drag and paste on a disposable GitHub VM")
-    parser.add_argument("--hosted-pinyin", type=Path, help="Prepared IME identity on that same disposable VM")
     parser.add_argument("--vim-fixture", type=Path,
                         help="Exercise the pinned Vim and More in a real cmd tab at 96 DPI")
     parser.add_argument("--save-archive", type=Path, help="Keep the verified local ZIP at a new path outside staging")
@@ -468,12 +467,6 @@ def main():
         require_hosted()
         if not grid_observer:
             parser.error("--hosted-interaction requires --grid-observer")
-    if args.hosted_pinyin:
-        if not args.hosted_interaction:
-            parser.error("--hosted-pinyin requires --hosted-interaction")
-        from tools.qt_hosted_pinyin import prepared_profile
-        profile = prepared_profile(args.hosted_pinyin)
-        print("Microsoft Pinyin", profile["ime_binary"], flush=True)
     if grid_observer and (not grid_observer.is_file() or grid_observer.is_relative_to(stage)):
         parser.error("the grid observer must be a separate test executable")
     if observer_program and (not observer_program.is_file() or observer_program.is_relative_to(stage)):
@@ -502,8 +495,7 @@ def main():
         if args.hosted_interaction:
             hosted_home = work / "hosted interaction"
             hosted_home.mkdir()
-            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True, vim_fixture=vim_fixture,
-                            pinyin=bool(args.hosted_pinyin))
+            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True, vim_fixture=vim_fixture)
         cancel_home = work / "cancel home"
         cancel_home.mkdir()
         closed = launch(product, cancel_home, close_window=True)

@@ -1,12 +1,17 @@
-"""Opt-in Microsoft Pinyin observation of the unpacked entry on a disposable CI desktop."""
+"""Run Microsoft Pinyin against the previously checked ZIP on a disposable CI desktop."""
+import argparse
 import ctypes as c
 from ctypes import wintypes as w
 import json
+from pathlib import Path
+import shutil
+import tempfile
 import time
 
 from tools.qt_archive_display import _checked, _client, _focus, _rect, _win32, marker
 from tools.qt_archive_hosted import Foreground, require_hosted
-from tools.qt_hosted_pinyin import LATIN, COMMIT, candidate_rectangles, check
+from tools.qt_hosted_pinyin import LATIN, COMMIT, candidate_rectangles, check, prepared_profile
+from tools.stage_qt_product import sha256_path, verify_staging
 
 
 def preview_ink(frame, sample, xy):
@@ -149,3 +154,39 @@ def exercise(display, pid):
     result.update(grids=[start, narrow, start], received_hex=[COMMIT, LATIN], cancelled=True,
                   first_tab_no_extra_input=True, language_restored=True)
     return result
+
+
+def run(archive, grid, environment, expected_archive, expected_grid):
+    # Run only after the ordinary ZIP checks, including all private desktop
+    # creation and release, have completed on the same VM.
+    require_hosted()
+    check(archive.suffix.lower() == ".zip" and sha256_path(archive) == expected_archive,
+          "product ZIP differs from the original build")
+    check(sha256_path(grid) == expected_grid, "grid observer differs from the original build")
+    profile = prepared_profile(environment)
+    from tools.smoke_qt_archive import launch
+    with tempfile.TemporaryDirectory(prefix="TermForge Pinyin ") as tmp:
+        product, home = Path(tmp) / "extracted product", Path(tmp) / "private home"
+        home.mkdir()
+        shutil.unpack_archive(archive, product)
+        verified = verify_staging(product)
+        hosted = launch(product, home, grid_observer=grid, hosted=True, pinyin=True)
+        return {"schema": "termforge-qt-archive-pinyin-v1", "archive_sha256": expected_archive,
+                "manifest_sha256": verified["manifest_sha256"], "ime_binary": profile["ime_binary"],
+                "hosted_interaction": hosted}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, required=True)
+    parser.add_argument("--grid-observer", type=Path, required=True)
+    parser.add_argument("--environment", type=Path, required=True)
+    parser.add_argument("--expected-archive-sha256", required=True)
+    parser.add_argument("--expected-grid-sha256", required=True)
+    args = parser.parse_args()
+    print(json.dumps(run(args.archive.resolve(strict=True), args.grid_observer.resolve(strict=True),
+                         args.environment, args.expected_archive_sha256, args.expected_grid_sha256)))
+
+
+if __name__ == "__main__":
+    main()
