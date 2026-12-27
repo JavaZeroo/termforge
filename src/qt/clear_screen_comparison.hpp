@@ -9,7 +9,7 @@ void check_clear_history(const termforge::Screen& screen, const QJsonObject& sam
         require(!count, "clearing an empty or alternate page added history");
         return;
     }
-    const auto expected_rows = sample.value("after_scroll").toInt() + (name == "bottom" ? 1 : 0);
+    const auto expected_rows = sample.value("after_scroll").toInt(-1);
     require(count == static_cast<size_t>(expected_rows), "clear archived the wrong number of physical rows");
     const termforge::TextDocument document(screen);
     QJsonArray text;
@@ -23,14 +23,7 @@ void check_clear_history(const termforge::Screen& screen, const QJsonObject& sam
             ++line;
         }
     }
-    auto observed = sample.value("line_text").toArray();
-    // In the 91x25 Telnet negotiation WindTerm clamps CUP 25;91 to row 24.
-    // The Windows child can address the 25th row. Keep the difference visible.
-    if (name == "bottom") {
-        require(observed.size() == 2 && observed.last().toArray().at(0).toInt() == 23,
-                "bottom reference changed");
-        observed.replace(1, QJsonArray{24, observed.last().toArray().at(1)});
-    }
+    const auto observed = sample.value("line_text").toArray();
     require(body.empty() && text == observed, "clear altered historical text or soft wrapping");
 }
 
@@ -72,17 +65,7 @@ void check_clear_case(const std::filesystem::path& exe, const std::filesystem::p
             model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && model.active_processes_after() == 0, "clear transport or child failed");
     const auto reply = [&](int i) { return QByteArray::fromHex(replies.at(i).toString().toLatin1()).toStdString(); };
-    // The negotiated and reported capacity is 25 on both sides. In
-    // WindTerm both CUP and full-page scrolling stop at physical row 24.
-    // Preserve the addressable last row and origin-relative CPR here.
-    // Compare both post-clear CPRs verbatim in every case.
-    if (name == "history") require(reply(0) == "\x1b[24;5R", "history reference changed");
-    if (name == "bottom") require(reply(0) == "\x1b[24;91R", "last-row reference changed");
-    if (name == "origin") require(reply(0) == "\x1b[4;7R", "origin reference changed");
-    const auto before = name == "origin" ? std::string("\x1b[2;7R") :
-                        name == "history" ? std::string("\x1b[25;5R") :
-                        name == "bottom" ? std::string("\x1b[25;91R") : reply(0);
-    const std::string expected = before + "a" + reply(1) + reply(2);
+    const std::string expected = reply(0) + "a" + reply(1) + reply(2);
     const auto received = read_binary(phase / "replies");
     if (received != expected || termforge::qt::tui_test::input_bytes().substr(start) != expected) {
         std::cerr << "expected=" << hex(expected) << " child=" << hex(received) << '\n';
@@ -94,6 +77,8 @@ void check_clear_case(const std::filesystem::path& exe, const std::filesystem::p
         native[3 * 91 + 4] = 'X';
     }
     require(read_binary(phase / "cleared") == native, "first key overtook clear or damaged the alternate page");
+    require(read_binary(phase / "native-cursors") == hex(reply(1)) + "\n" + hex(reply(2)) + "\n",
+            "native and reported cursor positions diverged after local clear");
     native[alternate ? 3 * 91 + 5 : 0] = 'Y';
     require(read_binary(phase / "final") == native, "child wrote to stale native coordinates after clear");
     check_clear_history(model.screen(), sample);
@@ -113,7 +98,12 @@ void check_clear_case(const std::filesystem::path& exe, const std::filesystem::p
 int compare_clear_screen(const std::filesystem::path& exe, const std::filesystem::path& directory,
                          const std::filesystem::path& reference) {
     const auto fixture = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(reference))).object();
-    const auto cases = fixture.value("cases").toArray();
+    // Use replies measured after both NAWS notifications. The first 91x24
+    // frame can clamp CUP before a second notification establishes 91x25.
+    const auto timing = fixture.value("timing").toObject();
+    const auto cases = fixture.value("settled_cases").toArray();
+    require(timing.value("sent_settled").toArray() == QJsonArray{91, 25} &&
+            timing.value("matching_sessions_per_case").toInt() == 2, "missing stable payload grid");
     require(cases.size() == 13 && fixture.value("matching_sessions_per_case").toInt() == 2 &&
             fixture.value("columns").toInt() == 91 && fixture.value("rows").toInt() == 25,
             "incomplete clear reference");

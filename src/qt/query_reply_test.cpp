@@ -301,9 +301,11 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
             // Inspect cells before issuing another query. A later CPR must
             // not be able to mask an overtaking key or stale native content.
             write_binary("cleared", native_ascii_grid(output));
+            const auto cleared = native_text_cursor(output);
             const auto after = cpr("");
             const auto written = cpr("Y");
             write_binary("final", native_ascii_grid(output));
+            write_binary("native-cursors", cleared + native_text_cursor(output));
             write_binary(result, before + "a" + after + written);
             return 0;
         }
