@@ -77,6 +77,20 @@ class HistoryViewport {
     uint64_t layout_revision_ = 0;
     uint64_t projection_request_ = 0;
     bool following_ = true;
+    struct Growth {
+        uint64_t epoch, order, content;
+        int row, column;
+        size_t padding;
+    };
+    std::optional<Growth> growth_;
+    size_t maximum_top(const Screen& screen) const {
+        const auto live = screen.history_lines().size();
+        if (growth_ && growth_->epoch == screen.buffer_epoch() && growth_->order == screen.order_revision() &&
+            growth_->content == screen.content_revision() && growth_->row == screen.row &&
+            growth_->column == screen.column && growth_->padding <= live)
+            return live - growth_->padding;
+        return live;
+    }
     // A normal lead contains a base and its marks. A spill fragment occupies
     // one column but contains only zero-width scalars, including its first.
     // Imported cells must match one of these shapes before copying any bytes.
@@ -143,24 +157,49 @@ class HistoryViewport {
         following_ = true;
     }
 public:
+    // A growing editor can show earlier lines instead of newly allocated
+    // padding. Never change the application's window, cursor or saved text.
+    // The next content, cursor or structure change restores the live bottom.
+    void fill_growth_from_history(const Screen& screen, size_t added_rows) {
+        growth_.reset();
+        if (screen.active_buffer() != ScreenBuffer::primary) return;
+        const auto& lines = screen.visible_lines();
+        const auto count = (std::min)({added_rows, screen.history_lines().size(),
+                                       lines.size() - 1 - static_cast<size_t>(screen.row)});
+        size_t padding = 0;
+        while (padding < count) {
+            const auto& line = lines[lines.size() - 1 - padding];
+            if (line.content_columns || line.ending != LineEnding::none ||
+                std::any_of(line.begin(), line.end(), [](const Cell& cell) {
+                    return cell.written || cell.text != " " || !cell.style.plain();
+                })) break;
+            ++padding;
+        }
+        if (padding)
+            growth_ = Growth{screen.buffer_epoch(), screen.order_revision(), screen.content_revision(),
+                             screen.row, screen.column, padding};
+    }
     // A viewport is owned by exactly one session. Never share it across Screens.
     // A live anchor uses its exact rank; an evicted anchor keeps the existing
     // ordered-history fallback (first retained row at or after the id).
     size_t anchor_top(const Screen& screen) const {
-        if (const auto index = screen.locate(anchor_)) return (std::min)(*index, screen.history_lines().size());
-        return (std::min)(screen.lower_bound_line(anchor_), screen.history_lines().size());
+        const auto maximum = maximum_top(screen);
+        if (const auto index = screen.locate(anchor_)) return (std::min)(*index, maximum);
+        return (std::min)(screen.lower_bound_line(anchor_), maximum);
     }
     ViewportState reconcile(const Screen& screen) {
         sync_epoch(screen);
-        const size_t maximum = screen.history_lines().size();
+        const size_t maximum = maximum_top(screen);
+        if (maximum == screen.history_lines().size()) growth_.reset();
         const size_t top = following_ ? maximum : anchor_top(screen);
         anchor_ = screen.retained_line(top).id;
         return {top, screen.retained_size(), static_cast<size_t>(screen.height()), maximum, anchor_, following_};
     }
     ViewportState scroll_to(const Screen& screen, size_t top) {
         sync_epoch(screen);
-        top = (std::min)(top, screen.history_lines().size());
-        following_ = top == screen.history_lines().size();
+        const size_t maximum = maximum_top(screen);
+        top = (std::min)(top, maximum);
+        following_ = top == maximum;
         anchor_ = screen.retained_line(top).id;
         return reconcile(screen);
     }
@@ -521,7 +560,7 @@ public:
         result.mapping = ViewMapping(static_cast<size_t>(screen.width()), std::move(sources));
         // A paused historical view must not draw a live caret over unrelated text.
         if (result.viewport.following) {
-            result.cursor_row = screen.row;
+            result.cursor_row = screen.row + static_cast<int>(screen.history_lines().size() - result.viewport.top);
             result.cursor_column = screen.column;
         }
         return result;

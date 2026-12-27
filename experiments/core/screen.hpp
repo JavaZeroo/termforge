@@ -793,6 +793,15 @@ public:
         auto identity = next_id_;
         const int old_width = width();
         const auto has_text = [](const Cell& cell) { return cell.width > 0 && (cell.written || cell.text != " "); };
+        // A height-only upward translation moves complete physical rows into
+        // history, including empty rows that contribute a document separator.
+        // Require the cursor and every reported cell to agree on that shift.
+        // Width changes, permutations and maps with no evidence use the
+        // ordinary per-cell retention policy below.
+        const int shift = row - cursor_row;
+        bool translated = active_buffer_ == ScreenBuffer::primary && columns == old_width &&
+                          column == cursor_column && shift > 0 && shift <= height() - rows;
+        bool has_source = false;
         std::vector<bool> copied(static_cast<size_t>(height()) * old_width);
         std::vector<bool> reused(lines.size());
         PreparedResize next;
@@ -810,6 +819,8 @@ public:
                 if (index == -1) continue;
                 if (index < 0 || static_cast<size_t>(index) >= copied.size() || copied[index])
                     throw std::invalid_argument("host viewport has an invalid or duplicate source cell");
+                has_source = true;
+                if (index != (r + shift) * old_width + c) translated = false;
                 copied[index] = true;
                 const int source_row = index / old_width, source_column = index % old_width;
                 const auto& source = lines[source_row];
@@ -864,6 +875,11 @@ public:
         }
         size_t outgoing = 0;
         for (int r = 0; r < height(); ++r) {
+            if (translated && has_source && r < shift) {
+                ++outgoing;
+                if (active_history_limit()) next.outgoing.push_back(lines[r]);
+                continue;
+            }
             const auto lost = [&](size_t c) {
                 return c >= static_cast<size_t>(old_width) || !copied[r * old_width + c];
             };

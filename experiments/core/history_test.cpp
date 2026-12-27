@@ -287,8 +287,53 @@ static void clear_to_history() {
     }
 }
 
+static void display_growth() {
+    Parser p(3, 8, 8);
+    p.feed("A\r\nB\r\nC\r\nD\r\nE\r\nF\r\nG\r\nH");
+    HistoryViewport view, independent;
+    auto& screen = p.screen;
+    check(view.reconcile(screen).maximum_top == 5, "growth fixture history");
+    screen.resize_preserving(5, 8);
+    const auto source = metadata(screen);
+    view.fill_growth_from_history(screen, 2);
+    const auto page = view.snapshot(screen);
+    check(page.viewport.following && page.viewport.top == 3 && page.viewport.maximum_top == 3 &&
+          page.cursor_row == 4 && page.cursor_column == 1 && text(page.lines.front()) == "D" &&
+          text(page.lines.back()) == "H", "editor growth must expose the earlier rows and shift the painted caret");
+    check(independent.snapshot(screen).viewport.top == 5 && metadata(screen) == source && screen.row == 2,
+          "display growth changed the application or another reader");
+    const auto hit = page.mapping.hit(TextDocument(screen), 0, 0, ViewAffinity::leading);
+    check(hit && hit->line_id == screen.retained_line(3).id, "growth hit was mapped to the native top");
+    check(view.scroll_by(screen, -1).top == 2 && !view.following() &&
+          view.scroll_by(screen, 1).top == 3 && view.following(), "growth changed the step back to live output");
+    p.feed("!");
+    const auto after = view.snapshot(screen);
+    check(after.viewport.top == 5 && after.cursor_row == 2 && text(after.lines[2]) == "H!",
+          "new output did not restore the native bottom");
+    view.fill_growth_from_history(screen, 2);
+    p.feed("\x1b[4;1H");
+    check(view.reconcile(screen).top == 5, "cursor advanced beyond the displayed page");
+    p.feed("Y\x1b[1;1H");
+    view.fill_growth_from_history(screen, 2);
+    check(view.reconcile(screen).top == 4 && text(view.snapshot(screen).lines.back()) == "Y",
+          "growth covered written content below the cursor");
+    view.scroll_to(screen, 1);
+    p.feed("Z");
+    check(view.reconcile(screen).top == 1 && !view.following(), "growth unparked a history reader");
+    view.bottom(screen);
+    p.feed("\x1b[5;1H \x1b[1;1H");
+    view.fill_growth_from_history(screen, 2);
+    check(view.reconcile(screen).top == 5, "an explicit space was mistaken for allocation padding");
+    p.feed("\x1b[?1049h");
+    view.fill_growth_from_history(screen, 2);
+    check(view.reconcile(screen).top == 0 && view.following(), "growth crossed the alternate-buffer boundary");
+    p.feed("\x1b[?1049l");
+    check(view.reconcile(screen).top == 5, "growth returned in another buffer epoch");
+}
+
 int main() {
     try {
+        display_growth();
         clear_to_history();
         identity_and_versions(); endings_and_projection(); overwritten_wrap_gap();
         wrap_projection_across_chunks(); resized_wrap_projection(); viewport_content(); boundaries();

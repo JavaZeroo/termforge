@@ -130,6 +130,40 @@ static void host_resize_retains_only_proven_hard_breaks() {
     check(live[0].ending == LineEnding::none && live[1].ending == LineEnding::none &&
           !selection.reconcile(cropped), "lost or permuted source cells cannot prove the original hard break");
 }
+static void host_height_shift_preserves_empty_rows() {
+    // The first two blank rows still contribute two LF bytes to Find.
+    Parser p(5, 4, 3);
+    p.feed("\r\n\r\nAB\r\nCD\r\nZ");
+    TextDocument doc(p.screen);
+    TextSelection selection;
+    const auto blank = doc.meta(0).id, first = doc.meta(2).id;
+    check(selection.set(doc, {at(doc, 0, 0), at(doc, 2, 2)}), "select through empty line boundaries");
+    const std::vector<int> moved{8,9,-1,-1, 12,13,-1,-1, 16,-1,-1,-1};
+    p.screen.resize_from_host(3, 4, 2, 1, moved, "000");
+    check(p.screen.scrollback_lines() == 2 && doc.meta(0).id == blank && doc.meta(2).id == first &&
+          selection.copy(doc, 20).text == "\r\n\r\nAB", "host discarded blank top rows or changed the selection");
+    p.screen.resize_from_host(5, 4, 2, 1, {0,1,-1,-1, 4,5,-1,-1, 8,-1,-1,-1, -1,-1,-1,-1, -1,-1,-1,-1}, "00000");
+    check(p.screen.scrollback_lines() == 2 && doc.meta(2).id == first &&
+          selection.copy(doc, 20).text == "\r\n\r\nAB", "growth must not pull history back into view");
+    Parser limited(5, 4, 1);
+    limited.feed("\r\n\r\nAB\r\nCD\r\nZ");
+    const auto second = limited.screen.visible_lines()[1].id;
+    limited.screen.resize_from_host(3, 4, 2, 1, moved, "000");
+    check(limited.screen.scrollback_lines() == 1 && limited.screen.retained_line(0).id == second &&
+          limited.screen.discarded == 1, "blank rows must share the ordinary history limit");
+    for (const bool permuted : {false, true}) {
+        Parser different(5, 4, 3);
+        different.feed("\r\n\r\nAB\r\nCD\r\nZ");
+        auto map = moved;
+        if (permuted) std::swap(map[0], map[1]);
+        different.screen.resize_from_host(3, 4, permuted ? 2 : 1, 1, map, "000");
+        check(different.screen.scrollback_lines() == 0, "unproven shift invented empty history");
+    }
+    Parser none(5, 4, 3);
+    none.feed("\x1b[5;2H");
+    none.screen.resize_from_host(3, 4, 2, 1, std::vector<int>(12, -1), "000");
+    check(none.screen.scrollback_lines() == 0, "cursor alone cannot prove a viewport shift");
+}
 static void half_open_endpoint_boundary() {
     Parser parser(4,20,2); parser.feed("ONE\r\nTWO\r\n");
     TextDocument document(parser.screen); TextSelection selection;
@@ -247,10 +281,11 @@ int main() {
         wrap_boundaries_history_and_copy_budget();
         invalidation_and_geometry();
         host_resize_retains_only_proven_hard_breaks();
+        host_height_shift_preserves_empty_rows();
         half_open_endpoint_boundary();
         word_line_policy();
         empty_stale_and_capacity_boundaries();
         discard_reasons_are_reported();
-        std::cout << "selection contracts passed (9 independent groups)\n";
+        std::cout << "selection contracts passed (10 independent groups)\n";
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }
