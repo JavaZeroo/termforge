@@ -260,6 +260,9 @@ class ArchiveDisplay:
         tmp = name.with_suffix(".tmp")
         tmp.write_bytes(action.encode("ascii"))
         tmp.rename(name)
+        if action in ('y','z'):
+            self.until(lambda: (self.home / 'switch-now').exists(), 'hidden tab activation barrier did not arrive')
+            self.click(*tab_point(self.dpi, 1))
         return self.until(lambda: self._line(tab, step), f"no reply in tab {tab}, step {step} ({action})")
 
     def grid(self, tab):
@@ -320,7 +323,13 @@ class ArchiveDisplay:
         _checked(move(self.window, None, 0, 0, width - round(8 * cw), height - 3 * ch, 0x16))
         self.sample(2, "smaller", smaller)
         self.result["hidden_first"] = self.grid(1)
-        self.click(*tab_point(self.dpi, 1))
+        import os
+        command = os.environ["TF_R2_ORDER"]
+        assert command in ("y","z") and self.result["hidden_first"] == (80,24)
+        fields = self.request(1, command).split()
+        print("TF_REACTIVATION",self.dpi,command,' '.join(fields),flush=True)
+        assert fields[:-1] == (str(self.steps[1])+" grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20").split()
+        assert fields[-1] == (b"\x1b[24;80R" if command=="y" else b"\x1b[21;72R").hex()
         self.sample(1, "first-reactivated", smaller)
         _checked(move(self.window, None, 0, 0, width, height, 0x16))
         self.sample(1, "restored", initial)

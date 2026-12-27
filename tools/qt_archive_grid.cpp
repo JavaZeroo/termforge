@@ -126,11 +126,26 @@ void observe(const char* tab) {
             check(std::fclose(file) == 0);
             return;
         }
-        if (action == 'g') {
+        if (action == 'g' || action == 'y' || action == 'z') {
             CONSOLE_SCREEN_BUFFER_INFO info{};
             check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
+            const auto cross_activation = [&] {
+                check(id == "1" && info.dwSize.X == 80 && info.dwSize.Y == 24);
+                auto signal = std::fopen("switch-now", "wb");
+                check(signal && std::fclose(signal) == 0);
+                CONSOLE_SCREEN_BUFFER_INFO current{};
+                do {
+                    check(GetTickCount64() < deadline && GetConsoleScreenBufferInfo(output, &current) != FALSE);
+                    if (current.dwSize.X == 72 && current.dwSize.Y == 21 &&
+                        current.srWindow.Left == 0 && current.srWindow.Top == 0 &&
+                        current.srWindow.Right == 71 && current.srWindow.Bottom == 20) break;
+                    Sleep(1);
+                } while (true);
+            };
+            if (action == 'z') cross_activation();
             write(output, L"\x1b[500;500H");
             const auto reply = cpr();
+            if (action == 'y') cross_activation();
             const auto& r = info.srWindow;
             CONSOLE_SCREEN_BUFFER_INFO placed{};
             check(GetConsoleScreenBufferInfo(output, &placed) != FALSE);
