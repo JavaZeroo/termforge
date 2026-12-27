@@ -390,6 +390,12 @@ jobs:
                   failed.append(trial)
           print("Failed Vim live resizes", failed)
           sys.exit(bool(failed))
+      - name: Resize the original Vim, paste Unicode and copy the resized edit before saving
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: >-
+          python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe
+          --hosted-resize-paste local/r28-vim/fixture
       # Keep this configuration independent from the default/system-backend and
       # Alacritty reference jobs. The opt-in Windows test subset is incomplete
       # by design. No SDK, complete runtime folder or release package is published.

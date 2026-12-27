@@ -151,11 +151,38 @@ public:
     }
 };
 
-enum class Scenario { fixed, paste, resize_edit };
+// The first three characters were typed after the resize. Selecting them
+// with the wide character proves that a stale copy of the paste cannot pass.
+void copy_resized_edit(TerminalWidget& window) {
+    constexpr int prefix = 13; // TF_CANDIDATE_
+    const auto margin = window.content_margin();
+    const auto width = window.cell_width();
+    const QPointF first(margin + prefix * width + 1, margin + window.cell_height() / 2);
+    const QPointF last(margin + (prefix + 7) * width - 1, first.y());
+    QMouseEvent press(QEvent::MouseButtonPress, first, window.mapToGlobal(first),
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QMouseEvent move(QEvent::MouseMove, last, window.mapToGlobal(last),
+                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QMouseEvent release(QEvent::MouseButtonRelease, last, window.mapToGlobal(last),
+                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(&window, &press);
+    QApplication::sendEvent(&window, &move);
+    QApplication::sendEvent(&window, &release);
+    require(window.has_selection(), "resized Vim text was not selected");
+    const auto before = GetClipboardSequenceNumber();
+    QTest::keyClick(&window, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+    const auto read = SystemClipboardReader().read(window.winId());
+    require(window.last_copy().status == ClipboardWrite::Status::ok && GetClipboardSequenceNumber() != before &&
+            read.status == ClipboardRead::Status::ok && read.text == u"TUI\u4e2d-Z",
+            "resized Vim selection did not reach the Windows clipboard");
+}
+
+enum class Scenario { fixed, paste, resize_edit, resize_paste };
 
 QJsonObject scenario(const QString& source, Scenario scenario) {
-    const bool clipboard_paste = scenario == Scenario::paste;
-    const bool live_resize = scenario == Scenario::resize_edit;
+    const bool combined = scenario == Scenario::resize_paste;
+    const bool clipboard_paste = scenario == Scenario::paste || combined;
+    const bool live_resize = scenario == Scenario::resize_edit || combined;
     QElapsedTimer scenario_clock;
     scenario_clock.start();
     const auto checkpoint = [clipboard_paste, &scenario_clock](const char* phase) {
@@ -273,7 +300,7 @@ QJsonObject scenario(const QString& source, Scenario scenario) {
                 last_notice = notice;
             }
             return unexpected_dialog || (notice == "Pasted" &&
-                editor_grid(model, 80, 24, expected_file.toStdString(), true));
+                editor_grid(model, live_resize ? 60 : 80, live_resize ? 12 : 24, expected_file.toStdString(), true));
         }, "Vim did not insert the Unicode paste");
         require(!unexpected_dialog, "single-line Vim paste unexpectedly opened a dialog");
         checkpoint("pasted-grid-verified");
@@ -281,6 +308,11 @@ QJsonObject scenario(const QString& source, Scenario scenario) {
         edited_input += "\x1b[200~\xe4\xb8\xad-Z\x1b[201~";
         require(input_bytes() == edited_input, "Vim paste did not use one complete bracketed UTF-8 frame");
         checkpoint("paste-verified");
+        if (combined) {
+            copy_resized_edit(window);
+            require(input_bytes() == edited_input, "local Vim selection or copy wrote input bytes");
+            checkpoint("resized-copy-verified");
+        }
     }
     expected_file += '\n';
     if (!live_resize) require(!QFile::exists(resized), "unexpected VimResized during fixed-size edit");
@@ -337,7 +369,8 @@ QJsonObject scenario(const QString& source, Scenario scenario) {
     wait(model, [&] { return model.finished(); }, "Vim shell did not exit");
     require(model.error().isEmpty() && model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
             model.cleanup_verified() && model.active_processes_after() == 0, "incomplete Vim shell lifecycle");
-    const auto name = live_resize ? "vim-edit-live-resize" :
+    const auto name = combined ? "vim-live-resize-clipboard-roundtrip" :
+                      live_resize ? "vim-edit-live-resize" :
                       clipboard_paste ? "vim-fixed-grid-clipboard-paste" : "vim-fixed-grid-edit";
     return {{"scenario",name},{"vim_enter","80x24"},
             {"edit_input_hex",QString::fromLatin1(QByteArray::fromStdString(edited_input).toHex())},{"file_bytes",expected_file.size()},{"saved_hex",QString::fromLatin1(expected_file.toHex())},{"shell_answer",750},{"cleanup_verified",true}};
@@ -356,6 +389,7 @@ int main(int argc, char** argv) {
         const auto arguments = app.arguments();
         auto mode = Scenario::fixed;
         if (arguments.size() == 3 && arguments[1] == "--hosted-paste") mode = Scenario::paste;
+        else if (arguments.size() == 3 && arguments[1] == "--hosted-resize-paste") mode = Scenario::resize_paste;
         else if (arguments.size() == 3 && arguments[1] == "--live-resize") mode = Scenario::resize_edit;
         else if (arguments.size() != 2) return 2;
         std::cout << QJsonDocument(scenario(arguments.last(), mode)).toJson(QJsonDocument::Compact).constData() << '\n';
