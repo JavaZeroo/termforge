@@ -35,9 +35,12 @@ struct Style {
     bool strikethrough = false;
     bool hidden = false; // SGR 8/28: the cell keeps its background only.
     bool overline = false; // SGR 53/55: a line above the cell.
+    // DECSCA follows the pen and the cells it writes. It is independent
+    // of SGR and is never inherited by an erased cell.
+    bool protected_text = false;
     bool plain() const {
         return fg == -1 && bg == -1 && !bold && !dim && !underline && !reverse && !strikethrough && !hidden &&
-               !overline;
+               !overline && !protected_text;
     }
     void json(std::ostream& out) const {
         out << "{\"fg\":" << fg << ",\"bg\":" << bg << ",\"bold\":" << (bold ? "true" : "false");
@@ -49,6 +52,7 @@ struct Style {
         if (strikethrough) out << ",\"strikethrough\":true";
         if (hidden) out << ",\"hidden\":true";
         if (overline) out << ",\"overline\":true";
+        if (protected_text) out << ",\"protected\":true";
         out << '}';
     }
 };
@@ -328,7 +332,11 @@ class Screen {
         state.wrap_pending = false;
         state.last_row = state.last_column = -1;
     }
-    Cell blank() const { return {" ", 1, style, 0}; }
+    Cell blank() const {
+        Cell empty{" ", 1, style, 0};
+        empty.style.protected_text = false;
+        return empty;
+    }
     static int glyph_start(const Line& line, int at) {
         return at > 0 && line[at].width == 0 && line[at - 1].width == 2 ? at - 1 : at;
     }
@@ -393,6 +401,29 @@ class Screen {
     void clear_range(Line& line, int first, int last) {
         for (int c = first; c < last; ++c) break_glyph(line, c);
         finish_erasure(line, first, last);
+    }
+    // DECSEL/DECSED replace unprotected glyphs with blanks but keep their
+    // own rendition. Either half of a wide glyph names the entire glyph.
+    void selective_range(Line& line, int first, int last) {
+        changed(line);
+        materialize_columns(line);
+        int erased_from = first;
+        for (int c = glyph_start(line, first); c < last;) {
+            const int end = (std::min)(width(), c + (line[c].width == 2 ? 2 : 1));
+            if (line[c].style.protected_text) {
+                erased_from = end;
+            } else {
+                for (int i = c; i < end; ++i) {
+                    if (line[i].marks > Line::reserved_marks_per_cell) line.invalidate_mark_usage();
+                    replace_cell(line[i], Cell{" ", 1, line[i].style});
+                }
+            }
+            c = end;
+        }
+        if (last == width() && erased_from < last) {
+            line.content_columns = (std::min)(line.content_columns, static_cast<size_t>(erased_from));
+            finish_erasure(line, erased_from, last);
+        }
     }
     void clear_shift_gap(Line& line, int first, int last) {
         // The vacated cells can still contain the width of their old glyph.
@@ -1138,6 +1169,15 @@ public:
         if (destination + cells == width()) { column = width() - 1; wrap_pending = true; }
         else column = destination + cells;
     }
+    void selective_erase(int mode, bool display) {
+        if (mode < 0 || mode > 2) throw InputError("unsupported selective erase mode");
+        const int begin = display && mode != 0 ? 0 : row;
+        const int end = display && mode != 1 ? height() : row + 1;
+        for (int r = begin; r < end; ++r)
+            selective_range(lines[r], r == row && mode == 0 ? column : 0,
+                            r == row && mode == 1 ? column + 1 : width());
+        finish_cell_edit();
+    }
     void erase_line(int mode) {
         if (mode > 2) throw InputError("unsupported erase mode");
         auto& line = lines[row];
@@ -1292,7 +1332,10 @@ public:
     void sgr(const std::vector<int>& params) {
         Style next = style;
         for (int p : params) {
-            if (p == 0) next = {};
+            if (p == 0) {
+                next = {};
+                next.protected_text = style.protected_text;
+            }
             else if (p == 1) next.bold = true;
             else if (p == 2) next.dim = true;
             // SGR 22 means "normal intensity": it clears bold and faint together.

@@ -44,6 +44,12 @@ class Parser {
     bool bracketed_paste_ = false;
     MouseReporting mouse_;
     void dispatch(unsigned char final) {
+        if (csi_prefix == '"') {
+            if (final != 'q' || params.size() != 1 || params[0] > 2)
+                throw InputError("unsupported DECSCA parameter or final");
+            screen.style.protected_text = params[0] == 1;
+            return;
+        }
         if (csi_prefix == '>') {
             // Secondary device attributes observed in the fixed WindTerm peer.
             if (final == 'c' && params.size() == 1 && params[0] == 0) {
@@ -53,6 +59,10 @@ class Parser {
             throw InputError("unsupported secondary CSI command");
         }
         if (csi_prefix == '?') {
+            if ((final == 'J' || final == 'K') && params.size() == 1) {
+                screen.selective_erase(params[0], final == 'J');
+                return;
+            }
             // Win32 console input can request tracking and SGR in one DECSET.
             // Validate the entire list before applying it in either parser mode.
             if ((final == 'h' || final == 'l') && !params.empty() &&
@@ -195,6 +205,8 @@ class Parser {
             if (state == State::csi) {
                 if (++sequence_bytes > 32) throw std::runtime_error("CSI exceeds limit");
                 if ((c == '?' || c == '>') && sequence_bytes == 1) { csi_prefix = c; continue; }
+                if (!csi_prefix && c == '"') { csi_prefix = c; continue; }
+                if (csi_prefix == '"' && c != 'q') throw InputError("unsupported CSI intermediate");
                 if (c >= '0' && c <= '9') {
                     if (params.back() > 9999) throw std::runtime_error("CSI parameter exceeds limit");
                     params.back() = params.back() * 10 + c - '0';
@@ -351,7 +363,11 @@ class Parser {
                 reset_sequence(); return;
             }
             if (state == State::csi_ignore) return;
-            if ((c == '?' || c == '>') && sequence_bytes == 1) csi_prefix = c;
+            // DECSCA uses the double-quote intermediate followed by q.
+            // Any parameter byte after the intermediate invalidates the CSI.
+            if (csi_prefix == '"') ignore_sequence(State::csi_ignore);
+            else if (!csi_prefix && c == '"') csi_prefix = c;
+            else if ((c == '?' || c == '>') && sequence_bytes == 1) csi_prefix = c;
             else if (c >= '0' && c <= '9') {
                 if (params.back() > 9999) ignore_sequence(State::csi_ignore);
                 else params.back() = params.back() * 10 + c - '0';

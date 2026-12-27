@@ -18,6 +18,62 @@ std::string row_text(const termforge::Screen& screen, int row) {
     return text;
 }
 
+void check_selective_erase(termforge::ParseMode mode) {
+    using namespace termforge;
+    const std::string protect = "\x1b[1\"q", normal = "\x1b[0\"q";
+    const std::string source = "F" + protect + "X" + normal + "!\x1b[6;1HA" + protect + "BC" + normal +
+                               "YZ\x1b[12;1HTail\x1b[6;3H";
+    for (int line = 0; line <= 1; ++line) {
+        const auto command = [&](int n) {
+            return "\x1b[?" + std::to_string(n) + (line ? "K" : "J");
+        };
+        Parser p(12, 15, 25, mode, EraseHistory::archive_primary);
+        p.feed(source);
+        p.feed(command(1));
+        require(row_text(p.screen, 0) == (line ? "FX!" : " X") && row_text(p.screen, 5) == " BCYZ" &&
+                row_text(p.screen, 11) == "Tail", "selective prefix lost protected cells or crossed a row");
+        p.feed(command(0));
+        require(row_text(p.screen, 5) == " BC" && row_text(p.screen, 11) == (line ? "Tail" : ""),
+                "selective suffix did not stop at the right boundary");
+        p.feed(command(2) + "\x1b[6n");
+        require(row_text(p.screen, 5) == " BC" && !p.screen.scrollback_lines() &&
+                p.take_replies() == std::vector<std::string>{"\x1b[6;3R"}, "DECSED archived a page or moved CPR");
+    }
+
+    Parser p(4, 16, 5, mode, EraseHistory::archive_primary);
+    const auto send = [&](const std::string& input) {
+        for (char ch : input) p.feed(std::string_view(&ch, 1));
+    };
+    send("\x1b[42mA" + protect + "BC\x1b[0mD\x1b[2\"qEF\x1b[?2K");
+    const auto& row = p.screen.visible_lines().front();
+    require(row_text(p.screen, 0) == " BCD" && row[0].style.bg == 2 && row[1].style.bg == 2 &&
+            row[3].style.protected_text && row[3].style.bg == -1 && !row[4].style.protected_text,
+            "protection and rendition did not vary independently");
+    send("\x1b[3GX\x1b[?2J");
+    require(row_text(p.screen, 0) == " B D", "overwrite left previous protection in place");
+    send("\x1b[H\x1b[2KA" + protect + "\xe4\xb8\xad\xcc\x81" + normal + "Z\x1b[3G\x1b[?K\x1b[?1K");
+    require(row_text(p.screen, 0) == " \xe4\xb8\xad\xcc\x81" && row[1].width == 2 && !row[2].width &&
+            row[2].style.protected_text, "selective erase split a protected wide glyph");
+    send("\x1b[H\x1b[2K\xe4\xb8\xad!\x1b[2G\x1b[?K");
+    require(row_text(p.screen, 0).empty() && row[0].width == 1 && row[1].width == 1,
+            "selective erase left a half glyph");
+    send("\x1b[H" + protect + "XY\x1b[?1049hXY\x1b[?2K");
+    require(row_text(p.screen, 0).empty(), "primary protection escaped into alternate");
+    send("\x1b[?1049lZ\x1b[?2K");
+    require(row_text(p.screen, 0) == "XYZ", "alternate return lost primary protection");
+    send("\x1b[\"q\x1b[HABC\x1b[?J\x1b[?2K");
+    require(row_text(p.screen, 0).empty(), "omitted DECSCA did not reset protection");
+    send(protect + "\x1b" "cTEST\x1b[?2K");
+    require(!p.screen.style.protected_text && row_text(p.screen, 0).empty(), "RIS did not reset protection");
+    if (mode == ParseMode::recovery) {
+        Parser negative(4, 16, 5, mode, EraseHistory::archive_primary);
+        negative.feed("old\x1b[2Jlive\x1b[?3J\x1b[?2;0J\x1b[1\"2q\x1b[1;2\"q\x1b[9\"q\x1b[1\"K");
+        require(negative.screen.scrollback_lines() == 1 && row_text(negative.screen, 0) == "   live" &&
+                !negative.screen.style.protected_text && negative.diagnostics().ignored_sequences == 6,
+                "malformed protection or erase changed the page");
+    }
+}
+
 void check_edit_mark_attachment(termforge::ParseMode mode) {
     const std::string acute = "\xcc\x81";
     const std::string cedilla = "\xcc\xa7";
@@ -473,6 +529,8 @@ int main() {
                 "default style JSON shape changed");
     }
     check_isolated_nonspacing_marks();
+    check_selective_erase(termforge::ParseMode::strict);
+    check_selective_erase(termforge::ParseMode::recovery);
     check_edit_mark_attachment(termforge::ParseMode::strict);
     check_edit_mark_attachment(termforge::ParseMode::recovery);
     check_vertical_mark_attachment(termforge::ParseMode::strict);

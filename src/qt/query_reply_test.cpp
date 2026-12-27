@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -244,7 +245,7 @@ std::string native_style_grid(HANDLE output) {
     return result;
 }
 
-enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, native_text, streamed_writes, gated_grid, attributes, local_clear };
+enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, native_text, streamed_writes, gated_grid, erase_grid, attributes, local_clear };
 
 // Independent of the CPR channel (which comes from the Qt session). The
 // attribute and clear-screen samples are all single-unit ASCII.
@@ -265,6 +266,7 @@ std::string native_ascii_grid(HANDLE output) {
 
 #include "dense_mark_comparison.hpp"
 #include "native_text_positions.hpp"
+#include "erase_display_comparison.hpp"
 
 int query_child(const std::filesystem::path& result, CursorTrace trace = CursorTrace::single_query,
                 bool wait_for_copy = false, bool dense_marks = false) {
@@ -319,7 +321,8 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
             while (std::getline(phases, line)) {
                 const auto phase = std::to_string(count);
                 const bool gated = trace == CursorTrace::saved_resize || trace == CursorTrace::content ||
-                                   trace == CursorTrace::style_grid || trace == CursorTrace::gated_grid;
+                                   trace == CursorTrace::style_grid || trace == CursorTrace::gated_grid ||
+                                   trace == CursorTrace::erase_grid;
                 if (gated) {
                     const auto deadline = GetTickCount64() + child_reply_timeout_ms;
                     while (!std::filesystem::exists("release-" + phase) && GetTickCount64() < deadline) Sleep(2);
@@ -340,9 +343,11 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                 replies << hex(received) << std::endl;
                 require(bool(replies) && complete && !timed_out, "Cursor phase reply incomplete");
                 if (gated) {
-                    if (trace == CursorTrace::gated_grid) {
+                    if (trace == CursorTrace::gated_grid || trace == CursorTrace::erase_grid) {
                         CONSOLE_SCREEN_BUFFER_INFO info{};
                         require(GetConsoleScreenBufferInfo(output, &info), "child console dimensions unavailable");
+                        if (trace == CursorTrace::erase_grid)
+                            write_binary("erased-" + phase, erase_native_grid(output, info));
                         if (dense_marks) write_binary("dense-grid-" + phase, dense_native_grid(output, info));
                         write_binary("cursor-" + phase, std::to_string(info.dwCursorPosition.Y - info.srWindow.Top + 1) +
                                      ";" + std::to_string(info.dwCursorPosition.X - info.srWindow.Left + 1));
@@ -1388,6 +1393,10 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
     const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
+    if (argc == 2 && std::string_view(argv[1]) == "--erase-grid-child")
+        return query_child("replies.hex", CursorTrace::erase_grid);
+    const bool erase = argc == 3 && std::string_view(argv[1]) == "--erase-display-reference";
+    const bool selective = argc == 3 && std::string_view(argv[1]) == "--selective-erase-reference";
     const bool local_clear = argc == 3 && std::string_view(argv[1]) == "--clear-reference";
     if (argc == 2 && std::string_view(argv[1]) == "--clear-child")
         return query_child("replies", CursorTrace::local_clear);
@@ -1434,8 +1443,8 @@ int main(int argc, char** argv) {
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !local_clear && !attributes && !focus_query && !focus && !words && !unicode && !modifier_scalars && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !find_grid && !find_navigation && !retained_emoji && !retained_find && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--modifier-scalar-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--find-grid-reference FILE|--find-navigation-reference FILE|--retained-emoji-reference FILE|--hosted-retained-emoji FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--retained-find-reference FILE|--hosted-retained-find FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !erase && !selective && !local_clear && !attributes && !focus_query && !focus && !words && !unicode && !modifier_scalars && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !find_grid && !find_navigation && !retained_emoji && !retained_find && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--erase-display-reference FILE|--selective-erase-reference FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--modifier-scalar-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--find-grid-reference FILE|--find-navigation-reference FILE|--retained-emoji-reference FILE|--hosted-retained-emoji FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--retained-find-reference FILE|--hosted-retained-find FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1471,6 +1480,7 @@ int main(int argc, char** argv) {
         if (dense_marks) return compare_dense_mark_reflow(exe, directory);
         if (isolated_marks) return compare_isolated_mark_display(exe, directory, hosted_isolated);
 
+        if (erase || selective) return compare_erase(exe, directory, argv[2], selective);
         if (local_clear) return compare_clear_screen(exe, directory, argv[2]);
         if (attributes) return compare_attribute_forms(exe, directory, argv[2]);
         if (primary) return compare_primary_queries(exe, directory, argv[2]);
