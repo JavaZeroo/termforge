@@ -59,7 +59,8 @@ class Fixture:
             "MIT": b"MIT fixture license text\n",
             "LGPL-3.0-only": b"LGPL fixture license text\n",
         }
-        self.members = {}
+        self.members = {PREFIX + ".tag": b"a" * 40 + b"\n",
+                        PREFIX + ".cmake.conf": b'set(QT_REPO_MODULE_VERSION "6.10.3")\n'}
         for identifier, data in self.license_texts.items():
             self.members[PREFIX + f"LICENSES/{identifier}.txt"] = data
         self.members[PREFIX + "src/3rdparty/zlib/LICENSE"] = b"upstream zlib license text\n"
@@ -132,6 +133,9 @@ class Fixture:
                  "relatedSpdxElement": "SPDXRef-Package-toolmod", "relationshipType": "DEPENDS_ON"},
             ],
         }
+        for index in (0, 2):
+            self.sbom["packages"][index].update(
+                versionInfo="6.10.3", downloadLocation="git://code.qt.io/qt/qtbase.git@" + "a" * 40)
         self.sbom_path = self.base / "qtbase.spdx.json"
         self.write_sbom()
 
@@ -142,6 +146,8 @@ class Fixture:
         self.qt_manifest = {
             "version": "6.10.3",
             "source": {
+                "module": "qtbase", "commit": "a" * 40,
+                "version_tag": "v6.10.3", "repository": "https://code.qt.io/qt/qtbase.git",
                 "source_archive_url": "https://download.qt.io/qtbase-everywhere-src-6.10.3.tar.xz",
                 "source_archive_bytes": len(self.archive_bytes),
                 "source_archive_sha256": digest(self.archive_bytes),
@@ -237,6 +243,29 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaises(builder.InventoryError) as raised:
             fixture.run("build")
         self.assertIn("sbom_manifest_identity", str(raised.exception))
+
+    def test_deployed_plugin_must_match_library_source_even_with_an_updated_sbom_hash(self):
+        fixture = self.fixture
+        fixture.sbom["packages"][2]["downloadLocation"] = "git://code.qt.io/qt/qtbase.git@" + "b" * 40
+        fixture.write_sbom()
+        fixture.qt_manifest["license"]["evidence"]["sdk_sbom_sha256"] = digest(fixture.sbom_path.read_bytes())
+        (fixture.root / "third_party/qt/manifest.json").write_text(json.dumps(fixture.qt_manifest), encoding="utf-8")
+        with self.assertRaisesRegex(builder.InventoryError, "qt_module_source:platforms/qwindows.dll"):
+            fixture.run("build")
+
+    def test_version_and_commit_are_checked_inside_source_archive(self):
+        for name, value in ((".tag", b"b" * 40 + b"\n"),
+                            (".cmake.conf", b'set(QT_REPO_MODULE_VERSION "6.10.2")\n')):
+            with self.subTest(member=name):
+                fixture = Fixture(self)
+                fixture.members[PREFIX + name] = value
+                archive = write_archive(fixture.archive_path, fixture.members)
+                fixture.qt_manifest["source"].update(source_archive_bytes=len(archive),
+                                                      source_archive_sha256=digest(archive))
+                (fixture.root / "third_party/qt/manifest.json").write_text(
+                    json.dumps(fixture.qt_manifest), encoding="utf-8")
+                with self.assertRaisesRegex(builder.InventoryError, "qt_archive_revision"):
+                    fixture.run("build")
 
     def test_missing_deployed_file_or_license_text_fails_closed(self):
         fixture = Fixture(self)

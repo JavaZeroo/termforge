@@ -44,11 +44,11 @@ MAX_DETAIL = 8
 if __package__:
     from tools.prepare_qt_build import CONPTY_SOURCE_MANIFEST, tree_identity
     from tools.build_qt_component_inventory import (derive_deployed_files, license_ids,
-                                                    sbom_component_map)
+                                                    qt_source_identity, sbom_component_map, InventoryError)
 else:  # pragma: no cover - direct script execution is diagnostic only
     from prepare_qt_build import CONPTY_SOURCE_MANIFEST, tree_identity
     from build_qt_component_inventory import (derive_deployed_files, license_ids,
-                                              sbom_component_map)
+                                              qt_source_identity, sbom_component_map, InventoryError)
 
 
 class StagingError(Exception):
@@ -310,7 +310,9 @@ def load_component_inventory(root: Path, dependencies: Path, contract: dict) -> 
         sbom = json.loads(sbom_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
         raise StagingError("component_inventory_sbom_missing") from None
-    if inventory.get("sbom", {}).get("sha256") != sha256_path(sbom_path):
+    qt_manifest = read_json(root / "third_party" / "qt" / "manifest.json")
+    sbom_pin = qt_manifest.get("license", {}).get("evidence", {}).get("sdk_sbom_sha256")
+    if inventory.get("sbom", {}).get("sha256") != sbom_pin or sbom_pin != sha256_path(sbom_path):
         raise StagingError("component_inventory_sbom_identity")
     try:
         recomputed = sbom_component_map(sbom, deployed)
@@ -349,8 +351,11 @@ def load_component_inventory(root: Path, dependencies: Path, contract: dict) -> 
                 sha256_path(source) != identity.get("sha256")):
             raise StagingError(f"component_license_identity:{identifier}")
 
-    qt_source = read_json(root / "third_party" / "qt" / "manifest.json").get("source") or {}
-    if inventory.get("source", {}).get("sha256") != qt_source.get("source_archive_sha256"):
+    try:
+        qt_source = qt_source_identity(qt_manifest, recomputed)
+    except InventoryError:
+        raise StagingError("component_inventory_source_identity") from None
+    if inventory.get("source") != qt_source:
         raise StagingError("component_inventory_source_identity")
     if inventory.get("qt_version") != summary_qt_version(root):
         raise StagingError("component_inventory_schema")
@@ -584,6 +589,9 @@ def notices_text(contract: dict, source: dict, summary: dict, observed_os: list[
         f"  {QT_INVENTORY_STAGED} and {QT_NOTICES_PATH}; canonical Qt license texts under",
         f"  {QT_LICENSE_DIR}/. {len(inventory['components'])} deployed third-party components",
         "  are traced from the pinned SDK SBOM and source attributions.",
+        f"  qtbase source {inventory['source']['version_tag']} at {inventory['source']['commit']}",
+        f"  {inventory['source']['url']}",
+        f"  SHA-256 {inventory['source']['sha256']} ({inventory['source']['bytes']} bytes).",
         f"Microsoft Windows Console ConPTY {conpty}: MIT; bundled at conpty-backend/LICENSE.{conpty_notice}",
         f"Microsoft Visual C++ v14 Runtime {runtime}: bundled with its original license",
         "  and NOTICE at LICENSE-MICROSOFT-VC-REDIST.docx and NOTICE.txt.",

@@ -6,7 +6,10 @@
   "source": {
     "url": "https://download.qt.io/archive/qt/6.10/6.10.3/submodules/qtbase-everywhere-src-6.10.3.tar.xz",
     "bytes": 50509856,
-    "sha256": "383dc907816338f0cba72088a524c07458dfc69ce684ca9132fcc4fe91c24b0b"
+    "sha256": "383dc907816338f0cba72088a524c07458dfc69ce684ca9132fcc4fe91c24b0b",
+    "repository": "https://code.qt.io/qt/qtbase.git",
+    "version_tag": "v6.10.3",
+    "commit": "7ddbc87d8e14ce51d2957ea72d0a6077593d5ff4"
   },
   "sbom": {
     "path": "sbom/qtbase-6.10.3.spdx.json",

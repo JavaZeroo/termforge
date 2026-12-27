@@ -114,6 +114,12 @@ class Fixture:
         qt_manifest = {
             "version": "6.10.3", "architecture": "win64_msvc2022_64",
             "official_binary_archive": {"sha256": "a" * 64},
+            "source": {
+                "module": "qtbase", "commit": "d" * 40, "version_tag": "v6.10.3",
+                "repository": "https://code.qt.io/qt/qtbase.git",
+                "source_archive_url": "https://download.qt.io/qtbase-everywhere-src-6.10.3.tar.xz",
+                "source_archive_bytes": 1234, "source_archive_sha256": "e" * 64,
+            },
             "license": {"bundled_text_files": [{
                 "spdx": "LGPL-3.0-only", "path": "LICENSES/LGPL-3.0-only.txt",
                 "bytes": len(license_data), "sha256": digest(license_data)}]},
@@ -195,7 +201,8 @@ class Fixture:
             module = modules.get(name, "Plugin" + str(index))
             package_id = f"SPDXRef-Package-{index}"
             file_id = f"SPDXRef-File-{index}"
-            packages.append({"SPDXID": package_id, "name": module})
+            packages.append({"SPDXID": package_id, "name": module, "versionInfo": "6.10.3",
+                             "downloadLocation": "git://code.qt.io/qt/qtbase.git@" + "d" * 40})
             files.append({"SPDXID": file_id,
                           "fileName": ("./bin/" + name) if "/" not in name else ("./plugins/" + name)})
             relationships.append({"spdxElementId": package_id, "relatedSpdxElement": file_id,
@@ -236,7 +243,9 @@ class Fixture:
             "schema": stage_qt_product.COMPONENT_SCHEMA,
             "review_status": "materials_prepared_user_review_pending",
             "qt_version": "6.10.3",
-            "source": {"sha256": None},
+            "source": {"sha256": "e" * 64, "bytes": 1234, "commit": "d" * 40,
+                       "url": "https://download.qt.io/qtbase-everywhere-src-6.10.3.tar.xz",
+                       "repository": "https://code.qt.io/qt/qtbase.git", "version_tag": "v6.10.3"},
             "sbom": {"sha256": digest(sbom_data)},
             "deployed_files": deployed_files,
             "components": {
@@ -261,7 +270,10 @@ class Fixture:
         }
         (self.root / "third_party/qt/components.json").write_text(
             json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
-        qt_manifest = json.loads((self.root / "third_party/qt/manifest.json").read_text(encoding="utf-8"))
+        qt_manifest = self.qt_manifest
+        qt_manifest["license"]["evidence"] = {"sdk_sbom_sha256": digest(sbom_data)}
+        (self.root / "third_party/qt/manifest.json").write_text(
+            json.dumps(qt_manifest, indent=2) + "\n", encoding="utf-8")
         self.write_preparation_summary(qt_manifest)
 
     def write_preparation_summary(self, qt_manifest: dict):
@@ -553,6 +565,14 @@ class StagingTests(unittest.TestCase):
         self.assert_failure("missing_product_file:termforge_qt_shell.exe")
 
     def test_component_inventory_and_license_evidence_fail_closed(self):
+        with self.subTest("wrong source commit in bundled inventory"):
+            fixture = Fixture(self)
+            path = fixture.root / "third_party/qt/components.json"
+            data = json.loads(path.read_bytes())
+            data["source"]["commit"] = "c" * 40
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(stage_qt_product.StagingError, "component_inventory_source_identity"):
+                fixture.stage()
         with self.subTest("missing canonical license text"):
             fixture = Fixture(self)
             (fixture.root / "third_party/qt/LICENSES/Zlib.txt").unlink()

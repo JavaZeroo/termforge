@@ -35,6 +35,7 @@
     "module": "qtbase",
     "version_tag": "v6.10.3",
     "repository": "https://code.qt.io/qt/qtbase.git",
+    "commit": "7ddbc87d8e14ce51d2957ea72d0a6077593d5ff4",
     "source_archive_url": "https://download.qt.io/archive/qt/6.10/6.10.3/submodules/qtbase-everywhere-src-6.10.3.tar.xz",
     "source_archive_downloaded_for_this_record": true,
     "source_archive_bytes": 50509856,

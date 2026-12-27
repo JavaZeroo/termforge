@@ -196,8 +196,44 @@ def sbom_component_map(sbom: dict, deployed_names: list[str]) -> dict[str, dict]
                 "depth": detail["depth"],
                 "package": package,
             }
-        result[name] = {"module": packages[owners[0]].get("name"), "components": components}
+        owner = packages[owners[0]]
+        result[name] = {"module": owner.get("name"), "components": components,
+                        "module_version": owner.get("versionInfo"), "module_source": owner.get("downloadLocation")}
     return result
+
+
+def qt_source_identity(manifest: dict, modules: dict) -> dict:
+    """Match every deployed library/plugin owner to the pinned qtbase revision."""
+    source = manifest.get("source") or {}
+    version = manifest.get("version")
+    commit = source.get("commit")
+    size, digest = source.get("source_archive_bytes"), source.get("source_archive_sha256")
+    if (not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version) or
+            source.get("module") != "qtbase" or source.get("version_tag") != f"v{version}" or
+            source.get("repository") != "https://code.qt.io/qt/qtbase.git" or
+            not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit) or
+            not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest) or
+            type(size) is not int or size <= 0 or not modules):
+        raise InventoryError("qt_source_pin")
+    url = source.get("source_archive_url")
+    if not isinstance(url, str) or not url.startswith("https://download.qt.io/") or not url.endswith(
+            f"/qtbase-everywhere-src-{version}.tar.xz"):
+        raise InventoryError("qt_source_url")
+    for name, details in modules.items():
+        if (details["module_version"] != version or
+                details["module_source"] != f"git://code.qt.io/qt/qtbase.git@{commit}"):
+            raise InventoryError(f"qt_module_source:{name}")
+    return {"url": url, "bytes": size, "sha256": digest, "repository": source["repository"],
+            "version_tag": source["version_tag"], "commit": commit}
+
+
+def check_source_members(source: dict, members: dict[str, bytes]) -> None:
+    tag = members.get(SOURCE_PREFIX + ".tag", b"")
+    config = members.get(SOURCE_PREFIX + ".cmake.conf", b"")
+    versions = re.findall(rb'^set\(QT_REPO_MODULE_VERSION "([^"]+)"\)$', config, flags=re.MULTILINE)
+    if (tag != source["commit"].encode("ascii") + b"\n" or
+            versions != [source["version_tag"][1:].encode("ascii")]):
+        raise InventoryError("qt_archive_revision")
 
 
 def load_source(archive_path: Path) -> tuple[dict[str, bytes], dict[tuple[str, int], dict], set[str]]:
@@ -296,6 +332,7 @@ def derive_inventory(source_archive: Path, sbom: dict, sbom_sha256: str, sdk_dir
                      contract: dict, qt_manifest: dict) -> tuple[dict, dict[str, bytes]]:
     deployed_names = derive_deployed_files(contract)
     sbom_map = sbom_component_map(sbom, deployed_names)
+    source_identity = qt_source_identity(qt_manifest, sbom_map)
     license_texts, attributions, archive_names = load_source(source_archive)
 
     packages, files, _, contained_by, depends = sbom_indexes(sbom)
@@ -380,7 +417,9 @@ def derive_inventory(source_archive: Path, sbom: dict, sbom_sha256: str, sdk_dir
             license_members_by_component[identifier] = license_members
 
     needed_members = {member for members in license_members_by_component.values() for member in members}
-    member_bytes = read_members(source_archive, needed_members) if needed_members else {}
+    needed_members.update({SOURCE_PREFIX + ".tag", SOURCE_PREFIX + ".cmake.conf"})
+    member_bytes = read_members(source_archive, needed_members)
+    check_source_members(source_identity, member_bytes)
     for identifier, members in license_members_by_component.items():
         components[identifier]["attribution"]["license_files"] = [
             {"member": member, "bytes": len(member_bytes[member]),
@@ -453,18 +492,13 @@ def derive_inventory(source_archive: Path, sbom: dict, sbom_sha256: str, sdk_dir
                                 "(no dependency path from a deployed Qt module/plugin).")
             declared_not_deployed.append(record)
 
-    qt_manifest_source = qt_manifest.get("source") or {}
     inventory = {
         "schema": SCHEMA,
         "scope": ("Qt 6.10.3 third-party component and license evidence for the fixed Windows x64 "
                   "product staging. Materials for review; not a legal redistribution conclusion."),
         "review_status": "materials_prepared_user_review_pending",
         "qt_version": qt_manifest.get("version"),
-        "source": {
-            "url": qt_manifest_source.get("source_archive_url"),
-            "bytes": qt_manifest_source.get("source_archive_bytes"),
-            "sha256": qt_manifest_source.get("source_archive_sha256"),
-        },
+        "source": source_identity,
         "sbom": {
             "path": "sbom/qtbase-6.10.3.spdx.json",
             "sha256": sbom_sha256,
@@ -634,6 +668,7 @@ def run(arguments, write: bool) -> dict:
             "deployed_files": len(inventory["deployed_files"]),
             "sbom_sha256": inventory["sbom"]["sha256"],
             "source_archive_sha256": inventory["source"]["sha256"],
+            "qtbase_commit": inventory["source"]["commit"],
             "scope": "Inventory/license evidence only; no redistribution or platform acceptance."}
 
 
