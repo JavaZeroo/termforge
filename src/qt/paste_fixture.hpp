@@ -3,6 +3,7 @@
 #pragma once
 #include "../../experiments/conpty/session.hpp"
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -25,7 +26,7 @@ inline int paste_child(const std::wstring& path, bool switch_paste_mode = false)
         !SetConsoleCP(CP_UTF8) || !SetConsoleOutputCP(CP_UTF8) ||
         !SetConsoleMode(output.get(), ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING))
         tf_conpty::fail("SetConsoleMode(paste child)");
-    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    std::ofstream file(std::filesystem::path(path), std::ios::binary | std::ios::trunc);
     if (!file) tf_conpty::fail("paste child input file");
     const char ready[] = "PASTE_READY\r\n";
     DWORD written = 0;

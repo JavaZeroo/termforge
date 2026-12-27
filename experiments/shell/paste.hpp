@@ -2,10 +2,12 @@
 #pragma once
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace tf_shell {
 // Clipboard validation and text encoding precede any terminal framing.
@@ -106,6 +108,16 @@ class PasteTransfer {
     PasteProgress progress_;
     size_t chunk_written_ = 0;
     bool writer_claimed_ = false;
+    std::function<void()> completion_;
+
+    // A close or writer failure can arrive while the queue itself is locked.
+    // Observers may inspect the final progress or post work, never call the queue.
+    void publish_if_finished(std::unique_lock<std::mutex>& lock) {
+        if (!completion_ || !paste_terminal(progress_.state)) return;
+        auto notify = std::exchange(completion_, {});
+        lock.unlock();
+        notify();
+    }
 public:
     static constexpr size_t chunk_limit = 1024;
     PasteTransfer(uint64_t target, PreparedPaste&& prepared, bool confirmed = false, bool bracketed = false) {
@@ -126,6 +138,14 @@ public:
         if (bytes_.empty()) progress_.state = PasteState::completed;
     }
     PasteProgress progress() const { std::lock_guard<std::mutex> lock(mutex_); return progress_; }
+    // The writer can already have finished by the time the UI subscribes.
+    // Deliver once on the registering or completing thread. The callback must not throw.
+    void on_finished(std::function<void()> notify) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (!notify || completion_) throw std::logic_error("invalid paste completion observer");
+        completion_ = std::move(notify);
+        publish_if_finished(lock);
+    }
     bool claim_writer() {
         std::lock_guard<std::mutex> lock(mutex_);
         if (writer_claimed_) return false;
@@ -155,28 +175,31 @@ public:
         chunk_written_ += count; progress_.sent += count;
     }
     void finish_chunk() {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::mutex> lock(mutex_);
         if (!progress_.in_flight || chunk_written_ != progress_.in_flight)
             throw std::logic_error("paste chunk did not finish writing");
         progress_.in_flight = 0; chunk_written_ = 0;
         if (progress_.state == PasteState::cancelling) progress_.state = PasteState::cancelled;
         else if (progress_.sent == progress_.total) progress_.state = PasteState::completed;
         if (paste_terminal(progress_.state)) { std::string{}.swap(bytes_); progress_.retained_capacity = bytes_.capacity(); }
+        publish_if_finished(lock);
     }
     void cancel() {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::mutex> lock(mutex_);
         if (!paste_terminal(progress_.state))
             progress_.state = progress_.in_flight ? PasteState::cancelling : PasteState::cancelled;
         if (progress_.state == PasteState::cancelled) { std::string{}.swap(bytes_); progress_.retained_capacity = bytes_.capacity(); }
+        publish_if_finished(lock);
     }
     // Writer-only, after the failed/cancelled OS write has returned. UI callers
     // use cancel(), which never invalidates an outstanding acknowledgement.
     void fail(const std::string& error) {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::mutex> lock(mutex_);
         if (paste_terminal(progress_.state)) return;
         progress_.state = PasteState::failed; progress_.error = error;
         progress_.in_flight = 0; chunk_written_ = 0;
         std::string{}.swap(bytes_); progress_.retained_capacity = bytes_.capacity();
+        publish_if_finished(lock);
     }
 };
 } // namespace tf_shell

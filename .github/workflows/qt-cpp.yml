@@ -9,6 +9,10 @@ on:
         description: Check ten independent Vim edits with a live 80x24 to 60x12 resize
         type: boolean
         default: false
+      vim_paste_repeat:
+        description: Check ten independent fixed-size Vim clipboard edits
+        type: boolean
+        default: false
       windows_verification:
         description: Keep the project and fixed ConPTY binaries for one day for isolated Windows 11 verification
         type: boolean
@@ -98,9 +102,23 @@ jobs:
       - name: Paste Unicode into the fixed Vim and verify its saved file and restored shell
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows
-        run: >-
-          python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe
-          --hosted-paste local/r28-vim/fixture
+          PASTE_TRIALS: ${{ inputs.vim_paste_repeat && '10' || '1' }}
+        shell: python
+        run: |
+          import os, subprocess, sys
+          failed = []
+          count = int(os.environ["PASTE_TRIALS"])
+          for trial in range(1, count + 1):
+              print(f"Vim clipboard edit {trial}/{count}", flush=True)
+              result = subprocess.run([
+                  sys.executable, "src/qt/run_smoke.py",
+                  "build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe",
+                  "--hosted-paste", "local/r28-vim/fixture",
+              ])
+              if result.returncode:
+                  failed.append(trial)
+          print("Failed Vim clipboard edits", failed)
+          sys.exit(bool(failed))
       - name: Verify a native mouse drag reaches both VT and Win32 children
         env:
           TERMFORGE_QT_QPA_PLATFORM: windows

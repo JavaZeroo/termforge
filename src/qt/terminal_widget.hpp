@@ -354,6 +354,15 @@ class TerminalWidget final : public QWidget {
         try {
             auto transfer = std::make_shared<tf_shell::PasteTransfer>(
                 paste_target_, std::move(prepared), confirmed, model_.bracketed_paste());
+            // Use the application as the dispatch context. A tab can disappear
+            // while its input writer is finishing, so dereference it only on the GUI thread.
+            transfer->on_finished([self = QPointer<TerminalWidget>(this),
+                                   completed = std::weak_ptr<tf_shell::PasteTransfer>(transfer)] {
+                QMetaObject::invokeMethod(qApp, [self, completed] {
+                    if (self && self->paste_transfer_ && self->paste_transfer_ == completed.lock())
+                        self->finish_paste_write();
+                }, Qt::QueuedConnection);
+            });
             if (!model_.begin_paste(transfer)) {
                 set_paste_notice(QStringLiteral("Paste failed: input unavailable"));
                 return;
@@ -363,14 +372,9 @@ class TerminalWidget final : public QWidget {
             set_paste_notice(QStringLiteral("Paste failed: ") + QString::fromUtf8(error.what()));
             return;
         }
-        check_paste_completion();
     }
-    void check_paste_completion() {
+    void finish_paste_write() {
         const auto progress = paste_transfer_->progress();
-        if (!tf_shell::paste_terminal(progress.state)) {
-            QTimer::singleShot(5, this, [this] { check_paste_completion(); });
-            return;
-        }
         if (progress.state == tf_shell::PasteState::completed) set_paste_notice(QStringLiteral("Pasted"));
         else if (progress.state == tf_shell::PasteState::cancelled) set_paste_notice(QStringLiteral("Paste cancelled"));
         else set_paste_notice(QStringLiteral("Paste failed: ") + QString::fromStdString(progress.error));

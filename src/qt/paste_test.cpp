@@ -152,6 +152,15 @@ int main(int argc, char** argv) {
         // Keyboard single-line: immediate, exactly once, no confirmation.
         fake->value = {ClipboardRead::Status::ok, u"TF-PASTE", {}};
         QTest::keyClick(&terminal, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+        // Only posted events may drive the clipboard result and the final write
+        // notification here. Qt timers are deliberately not dispatched.
+        QElapsedTimer paste_clock;
+        paste_clock.start();
+        while (terminal.paste_notice() != QStringLiteral("Pasted") && paste_clock.elapsed() < 4000) {
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        require(terminal.paste_notice() == QStringLiteral("Pasted"), "paste completion depended on a timer");
         await([&] { return terminal.paste_notice() == QStringLiteral("Pasted") && read_file(child_input) == "TF-PASTE"; }, model, lifecycle, "single-line paste bytes differ");
         require(terminal.paste_notice() == QStringLiteral("Pasted"), "single-line paste did not report success");
 

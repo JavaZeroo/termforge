@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
@@ -155,8 +156,11 @@ enum class Scenario { fixed, paste, resize_edit };
 QJsonObject scenario(const QString& source, Scenario scenario) {
     const bool clipboard_paste = scenario == Scenario::paste;
     const bool live_resize = scenario == Scenario::resize_edit;
-    const auto checkpoint = [clipboard_paste](const char* phase) {
-        if (clipboard_paste) std::cerr << "Vim hosted paste checkpoint=" << phase << '\n';
+    QElapsedTimer scenario_clock;
+    scenario_clock.start();
+    const auto checkpoint = [clipboard_paste, &scenario_clock](const char* phase) {
+        if (clipboard_paste) std::cerr << "Vim hosted paste checkpoint=" << phase
+                                      << " elapsed_ms=" << scenario_clock.elapsed() << '\n';
     };
     if (clipboard_paste) {
         require(qgetenv("GITHUB_ACTIONS") == "true" && qgetenv("RUNNER_ENVIRONMENT") == "github-hosted" &&
@@ -264,7 +268,8 @@ QJsonObject scenario(const QString& source, Scenario scenario) {
         wait(model, [&] {
             const auto notice = window.paste_notice();
             if (notice != last_notice) {
-                std::cerr << "Vim hosted paste notice=" << notice.toStdString() << '\n';
+                std::cerr << "Vim hosted paste notice=" << notice.toStdString()
+                          << " elapsed_ms=" << scenario_clock.elapsed() << '\n';
                 last_notice = notice;
             }
             return unexpected_dialog || (notice == "Pasted" &&

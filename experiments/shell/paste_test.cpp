@@ -62,8 +62,13 @@ int main() {
         auto payload = prepare_paste(std::u16string(10000, u'\u6c49'));
         const auto expected = payload.bytes;
         PasteTransfer complete(41, std::move(payload));
+        int completions = 0;
+        PasteProgress reported;
+        complete.on_finished([&] { ++completions; reported = complete.progress(); });
+        rejects([&] { complete.on_finished([] {}); }, "two pending completion observers");
         std::string received;
         while (!paste_terminal(complete.progress().state)) {
+            check(!completions, "notified before the final write");
             auto chunk = complete.take_chunk();
             check(chunk.size() <= 1024 && chunk.size() % 3 == 0, "scalar-safe bounded chunks");
             rejects([&] { complete.take_chunk(); }, "only one writer chunk");
@@ -72,19 +77,37 @@ int main() {
             received += chunk; complete.finish_chunk();
         }
         auto progress = complete.progress();
+        complete.cancel();
+        complete.fail("late failure");
+        check(completions == 1 && reported.state == PasteState::completed && reported.sent == expected.size(),
+              "completion must be observable exactly once and outside the transfer lock");
         check(progress.target == 41 && progress.sent == expected.size() && progress.accepted == progress.sent && received == expected,
               "full ordered transfer and stable target");
         PasteTransfer cancel(73, prepare_paste(std::u16string(5000, u'x')));
+        cancel.on_finished([&] { ++completions; reported = cancel.progress(); });
         auto first = cancel.take_chunk(); cancel.acknowledge_written(17);
         std::thread cancellation([&] { cancel.cancel(); }); cancellation.join();
         progress = cancel.progress();
+        check(completions == 1, "in-flight cancellation is not final");
         check(progress.accepted == first.size() && progress.sent == 17 && progress.state == PasteState::cancelling, "in-flight cancellation accounting");
         cancel.acknowledge_written(first.size() - 17); cancel.finish_chunk();
         progress = cancel.progress();
+        check(completions == 2 && reported.state == PasteState::cancelled && reported.sent == first.size(),
+              "cancelled write completion missing");
         check(progress.state == PasteState::cancelled && progress.sent == first.size() && cancel.take_chunk().empty(), "cancelled complete prefix");
         PasteTransfer before(8, prepare_paste(u"never sent")); before.cancel();
+        before.on_finished([&] { ++completions; reported = before.progress(); });
+        check(completions == 3 && reported.state == PasteState::cancelled, "lost prior cancellation");
         check(before.progress().accepted == 0 && before.take_chunk().empty(), "cancel before writer");
-        PasteTransfer broken(9, prepare_paste(u"abcdef")); broken.take_chunk(); broken.acknowledge_written(2); broken.fail("transport closed");
+        PasteTransfer broken(9, prepare_paste(u"abcdef")); broken.take_chunk(); broken.acknowledge_written(2);
+        broken.on_finished([&] { ++completions; reported = broken.progress(); });
+        std::thread failure([&] { broken.fail("transport closed"); });
+        failure.join();
+        check(completions == 4 && reported.state == PasteState::failed && reported.error == "transport closed",
+              "missing writer failure");
+        PasteTransfer empty_transfer(10, prepare_paste(u""));
+        empty_transfer.on_finished([&] { ++completions; reported = empty_transfer.progress(); });
+        check(completions == 5 && reported.state == PasteState::completed && !reported.total, "empty paste");
         check(broken.progress().sent == 2 && broken.progress().accepted == 6 && broken.progress().state == PasteState::failed,
               "partial transport failure remains distinct");
         std::cout << "paste policies, bounded Unicode transfer, exact acknowledgement and cancellation passed\n";
