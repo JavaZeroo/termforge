@@ -31,48 +31,49 @@ jobs:
           python -m tools.qt_candidate_transfer restore
           --source local/verification/local/windows-verification --archives local/qt-downloads
           --commit 05845d8e2f37d63bdfa6bf80f09ee8024e89474c --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
-      - name: Build an independent two-row calibration probe and stage the matching Vim
-        run: |
-          cmake -S . -B local/display-tools -A x64
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build local/display-tools --config Release --target qt_archive_grid
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $hash = (Get-FileHash -LiteralPath local/display-tools/bin/Release/qt_archive_grid.exe -Algorithm SHA256).Hash.ToLower()
-          Write-Host "New calibration observer $hash"
-          "CALIBRATION_GRID=$hash" >> $env:GITHUB_ENV
-          ./tools/prepare_vim_test.ps1
+      - name: Obtain the exact runtime file identities once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52087812577 --repo $env:GITHUB_REPOSITORY --name qt-cpp-runtime-manifests --dir local/manifests
+      - name: Recover the two separate observers from their own runtime manifests
+        run: python -m tools.probe_recovery
       - name: Select 150 percent in Windows display settings on the disposable runner
         env:
           TERMFORGE_HOSTED_DISPLAY: '144'
         shell: powershell
         run: .\tools\inspect_hosted_display.ps1
-      - name: Verify actual monitor and fresh top-level window DPI
-        if: always()
+      - name: Verify actual DPI
+        id: highdpi
         shell: powershell
         run: .\tools\probe_windows_display_environment.ps1
-      - name: Verify the observed product, keyboard, mouse and client on one monitor
-        timeout-minutes: 4
+      - name: Compare native Windows terminal glyph ink in two fresh processes
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
         run: |
-          $bin = "local/verification/build/qt-cpp/bin/Release"
-          $grid = "local/display-tools/bin/Release/qt_archive_grid.exe"
-          $observer = "$bin/qt_archive_observer.exe"
-          if ((Get-FileHash -LiteralPath $grid -Algorithm SHA256).Hash -ne $env:CALIBRATION_GRID -or
-              (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne "2ffd9bf394707026bfaacd7ed1f137349af8a90fbef5faff582701da58595c0b") {throw "Archive observer identity differs"}
-          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --hosted-interaction --session-cycles --expected-dpi 144 --vim-fixture local/r28-vim/fixture --save-archive local/relocated.zip
-      - name: Prepare the existing Pinyin provider after all private desktops were released
+          foreach ($attempt in 1..2) {
+            python src/qt/run_smoke.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe --native-glyph-reference research/ui/fixtures/2026-12-02-native-glyphs.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Verify twelve keycap faces, adjacent cells and source bytes in native Windows windows
+        if: ${{ !cancelled() && steps.highdpi.outcome == 'success' }}
+        env:
+          TERMFORGE_QT_QPA_PLATFORM: windows
+        run: >-
+          python src/qt/check_keycap_cells.py build/qt-cpp/qt-query-reply-bin/Release/qt_query_reply_test.exe
+          research/ui/fixtures/2026-12-02-keycap-base-set.json
+      - name: Enable the existing Microsoft Pinyin profile on this disposable Windows runner
+        if: ${{ !cancelled() && steps.highdpi.outcome == 'success' }}
         timeout-minutes: 5
+        id: pinyin
         run: >-
           & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe"
           -NoProfile -NonInteractive -ExecutionPolicy Bypass
           -File ./research/ime/prepare_hosted.ps1
           -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
-      - name: Check Pinyin on the foreground desktop using the same verified archive
+      - name: Verify eight independent Qt receivers through the GUI thread and real Microsoft Pinyin
+        if: ${{ !cancelled() && steps.highdpi.outcome == 'success' }}
         timeout-minutes: 3
-        env:
-          EXPECTED_ARCHIVE: 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4
-
         run: >-
-          python -m tools.qt_archive_pinyin --archive local/relocated.zip
-          --grid-observer local/display-tools/bin/Release/qt_archive_grid.exe
-          --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256  $env:CALIBRATION_GRID --expected-dpi 144
-          --environment local/qt-hosted-pinyin/environment.json
+          python -m tools.qt_hosted_pinyin
+          --exe build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
+          --environment local/qt-hosted-pinyin/environment.json --expected-dpi 144

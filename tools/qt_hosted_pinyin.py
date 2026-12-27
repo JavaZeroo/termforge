@@ -10,7 +10,7 @@ import subprocess
 import time
 
 from experiments.conpty.run import OwnedJob
-from tools.qt_archive_display import _checked, _monitors, _rect, _win32
+from tools.qt_archive_display import _checked, _monitors, _rect, _win32, require_monitor
 from tools.qt_archive_hosted import Foreground, require_hosted
 
 
@@ -188,16 +188,26 @@ def verify_targets(snapshot):
     return {"received_hex": files, "exit_codes": [t["completion"]["code"] for t in targets]}
 
 
+def physical_point(position, dpi):
+    # Qt's global coordinates are logical on this single screen with origin
+    # (0, 0). The Win32 sender separately verifies each actual HWND hit.
+    if len(position) != 2 or dpi not in (96, 144):
+        raise ValueError("unknown Qt point or display scale")
+    return tuple(round(coord * dpi / 96) for coord in position)
+
+
 class Observer:
-    def __init__(self, process, directory):
+    def __init__(self, process, directory, expected_dpi):
         self.process, self.directory, self.step = process, directory, 0
         self.user = c.WinDLL("user32", use_last_error=True)
         _checked(_win32(self.user, "SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4))
         ready = self.read("ready", 15)
         self.window = int(ready["window"], 16)
         self.native = Foreground(self, process.pid)
-        dpi = _checked(_win32(self.user, "GetDpiForWindow", w.UINT, w.HWND)(self.window))
-        check(dpi == 96, "the hosted driver uses unscaled 96 DPI coordinates")
+        self.dpi = _checked(_win32(self.user, "GetDpiForWindow", w.UINT, w.HWND)(self.window))
+        screens = _monitors(self.user)
+        self.monitor_dpi = require_monitor(self.user, self.window, self.dpi, screens, expected_dpi)
+        check(screens[0][:2] == [0, 0], "the hosted screen must start at the desktop origin")
         rows = ready["targets"]
         check(len(rows) == 8 and len({r["child"] for r in rows}) == 8 and
               all(r["launched"] and r["running"] and r["child"] and not r["received_hex"] for r in rows),
@@ -277,6 +287,10 @@ class Observer:
 
     def exercise(self):
         native = self.native
+
+        def click(point):
+            native.click_screen(physical_point(point, self.dpi))
+
         state = self.focused("initial", 0, active=False)
         if not pinyin(state):
             check(int(state["profile"]["thread_hkl"], 16) & 0xffff == 0x409, "unknown initial input language")
@@ -287,9 +301,9 @@ class Observer:
             native.chord(0x10)
             state = self.focused("native-mode", 0)
         emoji = state["targets"][0]["emoji"]
-        native.click_screen(emoji)
+        click(emoji)
         time.sleep(0.065)
-        native.click_screen(emoji)
+        click(emoji)
         state = self.focused("A-double-click", 0)
         check(state["targets"][0]["selected_emoji"], "emoji double-click did not select the synthetic glyph")
         previous = native.sequence()
@@ -299,7 +313,7 @@ class Observer:
         self.until(lambda: native.sequence() not in (previous, 0), "emoji copy did not change the clipboard")
         copied = native.owned_clipboard()
         state = self.compose(0, "A")
-        native.click_screen(state["targets"][1]["tab"])
+        click(state["targets"][1]["tab"])
         state = self.focused("A-to-B", 1)
         check(commits(state, 0) == [LATIN] and state["targets"][0]["received_hex"] == LATIN,
               "focus change failed to commit to A alone")
@@ -343,7 +357,7 @@ class Observer:
         windows = [composing, output["candidate_rects"], resized, state["candidate_rects"]]
         check(commits(state, 1) == [COMMIT] and state["targets"][1]["received_hex"] == EMOJI + COMMIT,
               "B did not receive exactly one selected phrase")
-        native.click_screen(state["targets"][0]["tab"])
+        click(state["targets"][0]["tab"])
         self.compose(0, "A-again")
         native.chord(0x1B)
         state = self.focused("A-cancel", 0)
@@ -352,23 +366,23 @@ class Observer:
         native.chord(0x11, ord("C"))
         state = self.focused("A-control", 0)
         check(state["targets"][0]["received_hex"] == LATIN + "03", "Ctrl+C was not delivered to A")
-        native.click_screen(state["targets"][2]["tab"])
+        click(state["targets"][2]["tab"])
         state = self.compose(2, "C")
-        native.click_screen(state["targets"][2]["close"])
+        click(state["targets"][2]["close"])
         self.focused("C-closed", 3, delay=0.65)
         self.compose(3, "D")
         self.focused("D-request-exit", 3, action="error")
         state = self.focused("D-exited", 3, delay=0.7)
         check(state["targets"][3]["completion"].get("code") == 23, "D did not exit before switching")
-        native.click_screen(state["targets"][0]["tab"])
+        click(state["targets"][0]["tab"])
         self.focused("D-to-A", 0)
         self.capture("finish", action="finish")
         complete = self.read("complete", 10)
-        return {**verify_targets(complete), "grids": [old_grid, after_output, target["grid"]], "dpi": 96,
-                "text_input_rects": windows, "profile": PROFILE}
+        return {**verify_targets(complete), "grids": [old_grid, after_output, target["grid"]],
+                "dpi": self.dpi, "monitor_dpi": self.monitor_dpi, "text_input_rects": windows, "profile": PROFILE}
 
 
-def run(binary, directory):
+def run(binary, directory, expected_dpi=96):
     require_hosted()
     check(not directory.exists(), "a new observation directory is required")
     env = dict(os.environ, TERMFORGE_QT_NATIVE_IME_LEASE="isolated-vm", QT_QPA_PLATFORM="windows")
@@ -381,7 +395,7 @@ def run(binary, directory):
         assigned = True
         with process.stdin:
             process.stdin.write(b"GO\n")
-        summary = Observer(process, directory).exercise()
+        summary = Observer(process, directory, expected_dpi).exercise()
         check(process.wait(timeout=10) == 0, "Qt observer failed")
         accounting = job.drain()
         check(not accounting["active"] and accounting["total"] >= 17, "incomplete Job accounting")
@@ -414,6 +428,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--environment", type=Path, required=True)
+    parser.add_argument("--expected-dpi", type=int, choices=(96, 144), default=96)
     args = parser.parse_args()
     environment = prepared_profile(args.environment)
     binary = args.exe.resolve(strict=True)
@@ -421,7 +436,8 @@ def main():
           "unexpected native observer")
     print("Microsoft Pinyin", environment["ime_binary"], "Qt observer", hashlib.sha256(binary.read_bytes()).hexdigest(),
           flush=True)
-    result = run(binary, args.environment.resolve().parent / "qt-tabs")
+    name = "qt-tabs" if args.expected_dpi == 96 else f"qt-tabs-{args.expected_dpi}"
+    result = run(binary, args.environment.resolve().parent / name, args.expected_dpi)
     print(json.dumps({"schema": "termforge-qt-hosted-pinyin-v1", **result}))
 
 
