@@ -206,7 +206,7 @@ def exercise(display, pid):
     return result
 
 
-def run(archive, grid, environment, expected_archive, expected_grid, expected_dpi=96):
+def run(archive, grid, environment, expected_archive, expected_grid, expected_dpi=96, *, eight_tabs=False):
     # Run only after the ordinary ZIP checks, including all private desktop
     # creation and release, have completed on the same VM.
     require_hosted()
@@ -221,9 +221,15 @@ def run(archive, grid, environment, expected_archive, expected_grid, expected_dp
         shutil.unpack_archive(archive, product)
         verified = verify_staging(product)
         hosted = launch(product, home, grid_observer=grid, hosted=True, pinyin=True, expected_dpi=expected_dpi)
-        return {"schema": "termforge-qt-archive-pinyin-v1", "archive_sha256": expected_archive,
-                "manifest_sha256": verified["manifest_sha256"], "ime_binary": profile["ime_binary"],
-                "hosted_interaction": hosted}
+        result = {"schema": "termforge-qt-archive-pinyin-v1", "archive_sha256": expected_archive,
+                  "manifest_sha256": verified["manifest_sha256"], "ime_binary": profile["ime_binary"],
+                  "hosted_interaction": hosted}
+        if eight_tabs:
+            peers = Path(tmp) / "eight sessions"
+            peers.mkdir()
+            result["eight_tab_interaction"] = launch(product, peers, grid_observer=grid, hosted=True, pinyin=True,
+                                                     expected_dpi=expected_dpi, eight_tabs=True)
+        return result
 
 
 def main():
@@ -234,9 +240,11 @@ def main():
     parser.add_argument("--expected-archive-sha256", required=True)
     parser.add_argument("--expected-grid-sha256", required=True)
     parser.add_argument("--expected-dpi", type=int, choices=(96, 144), default=96)
+    parser.add_argument("--eight-tabs", action="store_true", help="Repeat with six additional idle receivers")
     args = parser.parse_args()
     print(json.dumps(run(args.archive.resolve(strict=True), args.grid_observer.resolve(strict=True),
-                         args.environment, args.expected_archive_sha256, args.expected_grid_sha256, args.expected_dpi)))
+                         args.environment, args.expected_archive_sha256, args.expected_grid_sha256, args.expected_dpi,
+                         eight_tabs=args.eight_tabs)))
 
 
 if __name__ == "__main__":

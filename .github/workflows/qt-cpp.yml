@@ -47,7 +47,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify preparation failure contracts
-        run: python -m unittest tools.test_prepare_qt_build tools.test_prepare_msvc_runtime tools.test_msvc_runtime tools.test_stage_qt_product tools.test_build_qt_component_inventory tools.test_qt_archive_display tools.test_qt_archive_cycles tools.test_qt_archive_hosted tools.test_qt_archive_tui tools.test_qt_source_replacement tools.test_qt_hosted_pinyin -v
+        run: python -m unittest tools.test_prepare_qt_build tools.test_prepare_msvc_runtime tools.test_msvc_runtime tools.test_stage_qt_product tools.test_build_qt_component_inventory tools.test_qt_archive_display tools.test_qt_archive_cycles tools.test_qt_archive_peers tools.test_qt_archive_hosted tools.test_qt_archive_tui tools.test_qt_source_replacement tools.test_qt_hosted_pinyin -v
       - uses: ./.github/actions/build-fixed-conpty
         with:
           verify-marked-rows: 'true'
@@ -593,7 +593,7 @@ jobs:
           }
           python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 $env:EXPECTED_ARCHIVE `
             --observer $observer --grid-observer $grid --hosted-interaction --vim-fixture local/r28-vim/fixture `
-            --session-cycles --expected-dpi ${{ matrix.dpi }} --save-archive local/relocated.zip
+            --session-cycles --eight-tabs --expected-dpi ${{ matrix.dpi }} --save-archive local/relocated.zip
       - name: Prepare the existing Pinyin provider after all private desktops were released
         if: inputs.qt_pinyin
         timeout-minutes: 5
@@ -612,4 +612,4 @@ jobs:
           python -m tools.qt_archive_pinyin --archive local/relocated.zip
           --grid-observer local/verification/build/qt-cpp/bin/Release/qt_archive_grid.exe
           --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256 $env:EXPECTED_GRID
-          --environment local/qt-hosted-pinyin/environment.json --expected-dpi ${{ matrix.dpi }}
+          --environment local/qt-hosted-pinyin/environment.json --eight-tabs --expected-dpi ${{ matrix.dpi }}
