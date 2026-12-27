@@ -18,7 +18,7 @@ from research.ime import inventory_hosted as inventory
 FIXTURE_CHECKPOINT_STAGES = frozenset((
     "fixture-ready", "go-received", "ast-started", "ast-ended", "worker-entered",
     "progress-started", "progress-ended", "progress-failed", "worker-returned",
-    "report-built", "report-serialized", "report-emitted", "writer-returned",
+    "report-built", "report-command-ready", "report-serialized", "report-emitted", "writer-returned",
 ))
 
 
@@ -500,8 +500,18 @@ $offline = Get-QueryContract ([pscustomobject]@{ParameterSets = @(
         self.assertIsNone(result["offline"]["online_parameter_set"])
         self.assertIn("Online", result["offline"]["missing_parameters"])
 
-    @staticmethod
-    def failed_progress_body(pause_final=False):
+    # The stubbed progress writer uses only the CLR. The first JSON command
+    # in this process can therefore be the *final* report, on the deadline.
+    # Resolve only its built-in cmdlet, separately from the conversion itself.
+    REPORT_COMMAND = r"""
+$convert = Get-Command -Name 'Microsoft.PowerShell.Utility\ConvertTo-Json' -CommandType Cmdlet -ErrorAction Stop
+if ($convert.ModuleName -cne 'Microsoft.PowerShell.Utility' -or $convert.Name -cne 'ConvertTo-Json') {
+    throw 'Unexpected report serializer'
+}
+"""
+
+    @classmethod
+    def failed_progress_body(cls, pause_final=False):
         body = r"""
 $Operation = 'powershell'; $phase = $Operation
 $report = [ordered]@{status = 'failed'; data = [ordered]@{}}
@@ -528,12 +538,30 @@ Save-FixtureCheckpoint 'worker-returned'
 $fixtureReport = @{status=$report.status; error=$report.data.error; states=$script:states; state_timeline=@($script:stateTimeline);
   ast_parse_milliseconds=$fixtureAstParseMilliseconds}
 Save-FixtureCheckpoint 'report-built'
-$json = $fixtureReport | ConvertTo-Json -Depth 8 -Compress
+__REPORT_COMMAND__
+Save-FixtureCheckpoint 'report-command-ready'
+$json = $fixtureReport | & $convert -Depth 8 -Compress
 Save-FixtureCheckpoint 'report-serialized'
 Write-ReportJson $json
 Save-FixtureCheckpoint 'writer-returned'
 """
-        return body.replace("__PAUSE_FINAL__", "[Threading.Thread]::Sleep(20000);" if pause_final else "")
+        return body.replace("__REPORT_COMMAND__", cls.REPORT_COMMAND).replace(
+            "__PAUSE_FINAL__", "[Threading.Thread]::Sleep(20000);" if pause_final else "")
+
+    def test_report_command_does_not_require_unqualified_module_discovery(self):
+        # This policy is scoped to the counterexample's fresh child only.
+        # A preloaded Utility module would allow both spellings to resolve.
+        result = self.pure_script(r"""
+$PSModuleAutoLoadingPreference = 'ModuleQualified'
+$loaded = [bool](Get-Module -Name Microsoft.PowerShell.Utility)
+$unqualified = $true
+try { $null = @{status='failed'} | ConvertTo-Json -Depth 8 -Compress }
+catch [Management.Automation.CommandNotFoundException] { $unqualified = $false }
+""" + self.REPORT_COMMAND + r"""
+@{status='failed'; loaded=$loaded; unqualified=$unqualified} | & $convert -Depth 8 -Compress
+""")
+        self.assertEqual(result["unqualified"], result["loaded"])
+        self.assertEqual(result["status"], "failed")
 
     def test_failed_final_progress_cannot_return_complete(self):
         result = self.pure_script(self.failed_progress_body(), lifecycle=True)
@@ -553,7 +581,7 @@ Save-FixtureCheckpoint 'writer-returned'
         self.assertEqual([row["stage"] for row in result["process"]["checkpoint_observation"]["events"]],
             ["fixture-ready", "go-received", "ast-started", "ast-ended", "worker-entered",
              "progress-started", "progress-ended", "progress-failed", "worker-returned",
-             "report-built", "report-serialized", "report-emitted", "writer-returned"])
+             "report-built", "report-command-ready", "report-serialized", "report-emitted", "writer-returned"])
         self.assertEqual(result["process"]["checkpoint_observation"]["status"], "observed")
 
     def test_lifecycle_timeout_is_preserved_after_owned_cleanup(self):
