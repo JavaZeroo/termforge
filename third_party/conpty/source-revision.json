@@ -1,6 +1,6 @@
 {
   "name": "Microsoft Windows Console ConPTY (TermForge source revision)",
-  "version": "1.25.260930003-termforge.15",
+  "version": "1.25.260930003-termforge.16",
   "architecture": "win-x64",
   "license": "MIT",
   "source_commit": "dc8ae365847d41f62d1ebca93815bb00959bc12f",
@@ -11,6 +11,7 @@
   "notice_sha256": "e7fbaadee6ab20c28b87730a510ee5f5815d8fb4bd88d1d54d282dc2a74c0726",
   "configured_creation_flags": 88,
   "layout_sources": {
+    "experiments/core/device_attributes.hpp": "2a196b11b4a499d2851e3618b28952616055f303489d43c424fed4b09ca9b33e",
     "experiments/conpty/upstream/termforge_mouse_bytes.hpp": "fa4a44a44243ba0302e5b748161581e158ff670b011ccedbf088f4ed833c9c60",
     "experiments/conpty/upstream/termforge_resize_ack.hpp": "e4f5cbaf1a546d732727669ac3309c562b57f7f43e80aa612090f1f0ddef0fe3",
     "experiments/conpty/upstream/termforge_mark_layout.hpp": "e6a174e4a4581ac9645073b0c0e431de161b40a7923fdb221f50c76cc47f5672",

@@ -17,6 +17,7 @@ experiments/conpty/upstream/termforge_mark_layout.hpp text eol=lf
 experiments/conpty/upstream/termforge_resize_ack.hpp text eol=lf
 experiments/conpty/upstream/termforge_mouse_bytes.hpp text eol=lf
 experiments/core/grapheme_capacity.hpp text eol=lf
+experiments/core/device_attributes.hpp text eol=lf
 experiments/core/unicode_width.hpp text eol=lf
 third_party/qt/LICENSES/*.txt text eol=lf
 third_party/msvc_runtime/NOTICE.txt text eol=lf

@@ -244,7 +244,24 @@ std::string native_style_grid(HANDLE output) {
     return result;
 }
 
-enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes, gated_grid };
+enum class CursorTrace { single_query, fixed_grid, saved_resize, content, style_grid, streamed_writes, gated_grid, attributes };
+
+// Independent of the CPR channel (which comes from the Qt session). All
+// attribute samples, including literal ESC cells, are single-unit ASCII.
+std::string native_attribute_grid(HANDLE output) {
+    std::string grid;
+    for (SHORT row = 0; row < 25; ++row) {
+        wchar_t line[91]{};
+        DWORD read{};
+        require(ReadConsoleOutputCharacterW(output, line, 91, {0, row}, &read) && read == 91,
+                "attribute row readback failed");
+        for (const auto unit : line) {
+            require(unit <= 127, "non-ASCII unit in attribute row");
+            grid.push_back(static_cast<char>(unit));
+        }
+    }
+    return grid;
+}
 
 #include "dense_mark_comparison.hpp"
 
@@ -282,13 +299,13 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                     require(std::filesystem::exists("release-" + phase), "cursor trace resize gate timed out");
                 }
                 const auto bytes = QByteArray::fromHex(QByteArray::fromStdString(line));
-                if (trace == CursorTrace::streamed_writes && !bytes.endsWith("\x1b[6n")) {
+                const bool streamed = trace == CursorTrace::streamed_writes || trace == CursorTrace::attributes;
+                if (streamed && !bytes.endsWith("\x1b[6n")) {
                     write_source(output, bytes.toStdString());
                     ++count;
                     continue;
                 }
-                const auto source = trace == CursorTrace::streamed_writes ? bytes.toStdString() :
-                                    bytes.toStdString() + "\x1b[6n";
+                const auto source = streamed ? bytes.toStdString() : bytes.toStdString() + "\x1b[6n";
                 bool timed_out, complete;
                 const auto received = exchange(input, output, source, timed_out, complete);
                 replies << hex(received) << std::endl;
@@ -310,6 +327,7 @@ int query_child(const std::filesystem::path& result, CursorTrace trace = CursorT
                 }
                 ++count;
             }
+            if (trace == CursorTrace::attributes) write_binary("native-grid", native_attribute_grid(output));
             if (wait_for_copy) {
                 write_binary("copy-ready", "");
                 const auto deadline = GetTickCount64() + product_finish_timeout_ms;
@@ -771,6 +789,7 @@ void check_native_shortcut_copy(termforge::qt::TerminalWidget& terminal, const Q
             actual.text == expected.toStdU16String(), "system clipboard differs from the complete selected input");
 }
 
+#include "attribute_comparison.hpp"
 #include "retained_emoji_comparison.hpp"
 #include "isolated_mark_comparison.hpp"
 #include "wide_edit_comparison.hpp"
@@ -1310,12 +1329,14 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--focus-child") return focus_receiver();
     if (argc == 3 && std::string_view(argv[1]) == "--focus-peer") return focus_peer(std::strtoul(argv[2], nullptr, 10));
     const bool focus = argc == 3 && std::string_view(argv[1]) == "--hosted-focus";
+    const bool attributes = argc == 3 && std::string_view(argv[1]) == "--attribute-forms";
     const bool primary = argc == 3 && std::string_view(argv[1]) == "--primary-device-reference";
     const bool focus_query = argc == 3 && std::string_view(argv[1]) == "--focus-query-reference";
     if (argc == 3 && std::string_view(argv[1]) == "--query-child") {
         return query_child(std::filesystem::path(argv[2]));
     }
     if (argc == 2 && (std::string_view(argv[1]) == "--cursor-child" || std::string_view(argv[1]) == "--ris-child")) return query_child("replies.hex", CursorTrace::fixed_grid);
+    if (argc == 2 && std::string_view(argv[1]) == "--attribute-child") return query_child("replies.hex", CursorTrace::attributes);
     if (argc == 2 && std::string_view(argv[1]) == "--query-writes-child") return query_child("replies.hex", CursorTrace::streamed_writes);
     if (argc == 2 && std::string_view(argv[1]) == "--live-copy-child") return query_child("replies.hex", CursorTrace::streamed_writes, true);
     if (argc == 2 && (std::string_view(argv[1]) == "--gated-grid-child" || std::string_view(argv[1]) == "--retained-emoji-child"))
@@ -1342,8 +1363,8 @@ int main(int argc, char** argv) {
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !focus_query && !focus && !words && !unicode && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !attributes && !focus_query && !focus && !words && !unicode && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1379,6 +1400,7 @@ int main(int argc, char** argv) {
         if (dense_marks) return compare_dense_mark_reflow(exe, directory);
         if (isolated_marks) return compare_isolated_mark_display(exe, directory, hosted_isolated);
 
+        if (attributes) return compare_attribute_forms(exe, directory, argv[2]);
         if (primary) return compare_primary_queries(exe, directory, argv[2]);
         if (focus_query) return compare_focus_queries(exe, directory, argv[2]);
         if (focus) return compare_focus(exe, directory, argv[2]);

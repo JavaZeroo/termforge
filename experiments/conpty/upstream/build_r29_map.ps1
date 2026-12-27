@@ -116,6 +116,7 @@ try {
         'src/terminal/adapter/adaptDispatch.hpp' = 'db406433e54c4b8857da7aa686ee4cc481e419b4f5b735b742dca5804e00939f'
         'src/terminal/parser/InputStateMachineEngine.cpp' = '08bb07a77eeead47dec9fbae36e315389446021255f5b0378a4f1fd014ffc621'
         'src/terminal/parser/InputStateMachineEngine.hpp' = 'e53ab3bb93432070dbeafa1ef29d6518d0aef7d007d837124fa535f08e640524'
+        'src/terminal/parser/stateMachine.cpp' = 'e2df56e5a9f268ef263c6cceb3cc325333caf702a532d9b6a47be8a5f8c261e8'
         'src/terminal/parser/stateMachine.hpp' = '20631079abec931887f45a6acc4602c5e3b88c01ab841cc8bdf6bd0ea70952b0'
         'src/types/CodepointWidthDetector.cpp' = 'b41c3a844a313c6f61ae04322440296308830920c21f110034e20ae415ac6d5f'
         'src/types/inc/CodepointWidthDetector.hpp' = '568206b208302fc83b67149f4f83f6e8e308d71196a484cc4682ddeb1fc79b3d'

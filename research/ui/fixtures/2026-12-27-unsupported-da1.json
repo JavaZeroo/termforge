@@ -1,0 +1,138 @@
+{
+  "reference": "WindTerm 2.7.0 Windows x64",
+  "exe_sha256": "7b10531dccc7cd614ae559f36f1ef518e0c96335637431b4646354823b2804d0",
+  "distribution_files_sha256": "e459adf2f12adb6a1b7f55e66a9da1c22794185e66e848057d21e0c60d669203",
+  "grid": [
+    91,
+    25
+  ],
+  "transport": "Owned loopback Telnet. CUP(row,1) + TF<row:02>| + query + CPR request + |Z. Automatic copy disabled.",
+  "methods": "Whole sequence or one peer write per query byte. Independent lineText and selectLine/selectionText, no system clipboard read.",
+  "cases": [
+    {
+      "request_hex": "1b5b3163",
+      "whole": {
+        "row": 3,
+        "reply_hex": "1b5b333b313052",
+        "line_hex": "544630337c1b5b31637c5a",
+        "selection_hex": "544630337c1b5b31637c5a0a"
+      },
+      "bytes": {
+        "row": 4,
+        "reply_hex": "1b5b343b313052",
+        "line_hex": "544630347c1b5b31637c5a",
+        "selection_hex": "544630347c1b5b31637c5a0a"
+      }
+    },
+    {
+      "request_hex": "1b5b303263",
+      "whole": {
+        "row": 5,
+        "reply_hex": "1b5b353b313152",
+        "line_hex": "544630357c1b5b3032637c5a",
+        "selection_hex": "544630357c1b5b3032637c5a0a"
+      },
+      "bytes": {
+        "row": 6,
+        "reply_hex": "1b5b363b313152",
+        "line_hex": "544630367c1b5b3032637c5a",
+        "selection_hex": "544630367c1b5b3032637c5a0a"
+      }
+    },
+    {
+      "request_hex": "1b5b3963",
+      "whole": {
+        "row": 7,
+        "reply_hex": "1b5b373b313052",
+        "line_hex": "544630377c1b5b39637c5a",
+        "selection_hex": "544630377c1b5b39637c5a0a"
+      },
+      "bytes": {
+        "row": 8,
+        "reply_hex": "1b5b383b313052",
+        "line_hex": "544630387c1b5b39637c5a",
+        "selection_hex": "544630387c1b5b39637c5a0a"
+      }
+    },
+    {
+      "request_hex": "1b5b303b3163",
+      "whole": {
+        "row": 9,
+        "reply_hex": "1b5b393b313252",
+        "line_hex": "544630397c1b5b303b31637c5a",
+        "selection_hex": "544630397c1b5b303b31637c5a0a"
+      },
+      "bytes": {
+        "row": 10,
+        "reply_hex": "1b5b31303b313252",
+        "line_hex": "544631307c1b5b303b31637c5a",
+        "selection_hex": "544631307c1b5b303b31637c5a0a"
+      }
+    },
+    {
+      "request_hex": "1b5b313b3063",
+      "whole": {
+        "row": 11,
+        "reply_hex": "1b5b31313b313252",
+        "line_hex": "544631317c1b5b313b30637c5a",
+        "selection_hex": "544631317c1b5b313b30637c5a0a"
+      },
+      "bytes": {
+        "row": 12,
+        "reply_hex": "1b5b31323b313252",
+        "line_hex": "544631327c1b5b313b30637c5a",
+        "selection_hex": "544631327c1b5b313b30637c5a0a"
+      }
+    },
+    {
+      "request_hex": "1b5b313b323b3363",
+      "whole": {
+        "row": 13,
+        "reply_hex": "1b5b31333b313452",
+        "line_hex": "544631337c1b5b313b323b33637c5a",
+        "selection_hex": "544631337c1b5b313b323b33637c5a0a"
+      },
+      "bytes": {
+        "row": 14,
+        "reply_hex": "1b5b31343b313452",
+        "line_hex": "544631347c1b5b313b323b33637c5a",
+        "selection_hex": "544631347c1b5b313b323b33637c5a0a"
+      }
+    },
+    {
+      "request_hex": "1b5b31323363",
+      "whole": {
+        "row": 15,
+        "reply_hex": "1b5b31353b313252",
+        "line_hex": "544631357c1b5b313233637c5a",
+        "selection_hex": "544631357c1b5b313233637c5a0a"
+      },
+      "bytes": {
+        "row": 16,
+        "reply_hex": "1b5b31363b313252",
+        "line_hex": "544631367c1b5b313233637c5a",
+        "selection_hex": "544631367c1b5b313233637c5a0a"
+      }
+    },
+    {
+      "request_hex": "1b5b39393b38383b373763",
+      "whole": {
+        "row": 17,
+        "reply_hex": "1b5b31373b313752",
+        "line_hex": "544631377c1b5b39393b38383b3737637c5a",
+        "selection_hex": "544631377c1b5b39393b38383b3737637c5a0a"
+      },
+      "bytes": {
+        "row": 18,
+        "reply_hex": "1b5b31383b313752",
+        "line_hex": "544631387c1b5b39393b38383b3737637c5a",
+        "selection_hex": "544631387c1b5b39393b38383b3737637c5a"
+      }
+    }
+  ],
+  "independent_sessions": 2,
+  "peer_sha256": [
+    "8cd6a0766cef567dec7e986aba30f2eedf74a1e701079962b0864de91c9cbf7b",
+    "8cd6a0766cef567dec7e986aba30f2eedf74a1e701079962b0864de91c9cbf7b"
+  ]
+}

@@ -1,4 +1,5 @@
 #include "terminal.hpp"
+#include "history_view.hpp"
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -7,11 +8,53 @@ namespace {
 void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
+
+void literal_attributes() {
+    using namespace termforge;
+    for (const std::string_view form : {"1", "02", "9", "0;1", "1;0", "1;2;3", "123", "99;88;77",
+                                       "00", "0000000", "0;0", "0;", ";", ";0", ";1", "1;", "01",
+                                       "0;01", ">1", ">0;1", ">00", ">2", "0:0", "0;0;0", "001;2",
+                                       "99999:99999", ";;;;;;;;;;;;;;;", "0000000000000000000000000000000"}) {
+        const auto source = "\x1b[" + std::string(form) + 'c';
+        const auto expected = "A" + source + "|Z";
+        const auto input = expected + "\x1b[6n";
+        for (size_t split = 0; split <= input.size(); ++split) {
+            Parser parser(2, 48, 2, ParseMode::recovery);
+            parser.feed(std::string_view(input).substr(0, split));
+            parser.feed(std::string_view(input).substr(split));
+            parser.finish();
+            const auto replies = parser.take_replies();
+            require(replies.size() == 1 && replies[0] == "\x1b[1;" + std::to_string(expected.size() + 1) + "R",
+                    "literal device query replied or consumed the wrong number of cells");
+            HistoryViewport view;
+            auto page = view.snapshot(parser.screen);
+            for (size_t i = 0; i < expected.size(); ++i)
+                require(page.lines[0][i].text == expected.substr(i, 1), "lost literal spelling in viewport");
+        }
+    }
+    for (const std::string_view plain : {"\x1b[c", "\x1b[0c", "\x1b[>c", "\x1b[>0c", "\x1b[?0c",
+                                        "\x1b[>2n", "\x1b[38:5:42m", "\x1b[1\a2c",
+                                        "\x1b[00000000000000000000000000000000c", "\x1b[100000c",
+                                        "\x1b[;;;;;;;;;;;;;;;;c", "\x1b[::::::::::::::::c"}) {
+        Parser parser(2, 48, 0, ParseMode::recovery);
+        for (const char c : plain) parser.feed(std::string_view(&c, 1));
+        parser.finish();
+        require(parser.screen.column == 0, "a non-literal control entered the display grid");
+    }
+    Parser wrapped(2, 5, 2, ParseMode::recovery);
+    wrapped.feed("\x1b[00cAB\r\nZ");
+    HistoryViewport view;
+    view.scroll_to(wrapped.screen, 0);
+    const auto page = view.snapshot(wrapped.screen);
+    require(page.lines[0][0].text == "\x1b" && page.lines[0][4].text == "c" &&
+            page.lines[1][0].text == "A", "history lost a wrapped literal request");
+}
 }  // namespace
 
 int main() {
     using termforge::ParseMode;
     using termforge::Parser;
+    literal_attributes();
     Parser parser(5, 10, 10, ParseMode::recovery);
     require(parser.take_replies().empty(), "no replies before any query");
     parser.feed("ab");
@@ -73,10 +116,8 @@ int main() {
     require(parser.take_replies() == std::vector<std::string>{"\x1b]10;rgb:f8/f8/f2\x1b\\"},
             "default color changed after an unsupported setter or truncated query");
 
-    // DA1 answers only on the strict path. The product recovery path must stay
-    // silent because the fixed ConPTY emits DA1 in its startup packet and a
-    // reply sent back through the bounded input path at startup races with the
-    // session lifecycle (PR #272).
+    // Raw DA1 includes ConPTY's startup packet. The product answers only
+    // ordered application queries identified by its transport.
     parser.feed("\x1b[c");
     require(parser.take_replies().empty(), "recovery DA1 produced a reply");
     {

@@ -105,7 +105,7 @@ class HistoryViewport {
                 if (--remaining) continue;
             }
             if (scalar < minimum || scalar > 0x10ffff || (scalar >= 0xd800 && scalar <= 0xdfff) ||
-                scalar_width(scalar) != (count ? 0 : first_width)) return false;
+                stored_scalar_width(scalar) != (count ? 0 : first_width)) return false;
             ++count;
         }
         return !remaining && count == expected_scalars;

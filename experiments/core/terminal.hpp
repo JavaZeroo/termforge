@@ -1,9 +1,11 @@
 // Bounded UTF-8 terminal parser. See README for its contract.
 #pragma once
 #include "default_colors.hpp"
+#include "device_attributes.hpp"
 #include "mouse_reporting.hpp"
 #include "screen.hpp"
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <limits>
 #include <string>
@@ -28,6 +30,7 @@ class Parser {
     bool osc = false;
     std::string_view color_query; // Candidate literal; never stores incoming string data.
     unsigned char csi_prefix = 0;
+    std::array<char, max_attribute_sequence> csi_source{{'\x1b', '['}};
     std::vector<int> params;
     size_t sequence_bytes = 0;
     uint32_t scalar = 0, minimum = 0;
@@ -302,6 +305,8 @@ class Parser {
         }
         if (state != State::ground) {
             note_sequence_byte(32);
+            if (state == State::csi && sequence_bytes <= csi_source.size() - 2)
+                csi_source[sequence_bytes + 1] = static_cast<char>(c);
             if (c < 32 || c == 127) { count(stats.ignored_controls); return; }
             if (state == State::escape || state == State::escape_ignore) {
                 if (state == State::escape && c == '[') {
@@ -328,8 +333,16 @@ class Parser {
             if (sequence_bytes > 32) ignore_sequence(State::csi_ignore);
             if (c >= 0x40 && c <= 0x7E) {
                 if (state == State::csi) {
-                    try { dispatch(c); }
-                    catch (const InputError&) { count(stats.ignored_sequences); }
+                    const std::string_view source(csi_source.data(), 2 + sequence_bytes);
+                    if (c == 'c' && literal_device_attributes(source)) {
+                        for (const unsigned char byte : source)
+                            screen.put(byte, std::string(1, static_cast<char>(byte)));
+                    } else if (csi_prefix == ':') {
+                        count(stats.ignored_sequences);
+                    } else {
+                        try { dispatch(c); }
+                        catch (const InputError&) { count(stats.ignored_sequences); }
+                    }
                 }
                 reset_sequence(); return;
             }
@@ -338,7 +351,8 @@ class Parser {
             else if (c >= '0' && c <= '9') {
                 if (params.back() > 9999) ignore_sequence(State::csi_ignore);
                 else params.back() = params.back() * 10 + c - '0';
-            } else if (c == ';') {
+            } else if (c == ';' || c == ':') {
+                if (c == ':') csi_prefix = ':'; // Only literal attributes accept subparameters here.
                 if (params.size() == 16) ignore_sequence(State::csi_ignore);
                 else {
                     params.push_back(0);

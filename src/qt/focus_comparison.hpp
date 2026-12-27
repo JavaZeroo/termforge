@@ -183,13 +183,16 @@ void check_query_record_boundaries() {
     }
 }
 
+void check_attribute_grid(SessionModel& model, const std::string& native, const QJsonArray& rows);
+
 std::string run_ordered_queries(const std::filesystem::path& exe, const std::filesystem::path& directory,
                                 const std::string& writes, const std::string& expected_rows,
-                                const std::string& expected_transport) {
+                                const std::string& expected_transport, const QJsonArray& attribute_rows = {}) {
     write_binary(directory / "sources.hex", writes);
     SessionModel model;
     model.enable_transport_capture();
-    require(model.resize(91,25) && model.start(exe.wstring(), L"--query-writes-child", directory.wstring(),
+    const auto child = attribute_rows.isEmpty() ? L"--query-writes-child" : L"--attribute-child";
+    require(model.resize(91,25) && model.start(exe.wstring(), child, directory.wstring(),
             termforge::qt::tui_test::observe_input), "ordered query child did not start");
     QElapsedTimer timer;
     timer.start();
@@ -198,6 +201,7 @@ std::string run_ordered_queries(const std::filesystem::path& exe, const std::fil
             model.active_processes_after() == 0 && model.error().isEmpty(), "ordered query child lifecycle failed");
     require(read_binary(directory / "replies.hex") == expected_rows &&
             termforge::qt::tui_test::input_bytes() == expected_transport, "ordered reply order or child input differs");
+    if (!attribute_rows.isEmpty()) check_attribute_grid(model, read_binary(directory / "native-grid"), attribute_rows);
     return model.transport_capture();
 }
 
@@ -263,15 +267,10 @@ int compare_primary_queries(const std::filesystem::path& exe, const std::filesys
         require(QByteArray::fromHex(sent).toHex() == sent && QByteArray::fromHex(sent).endsWith("\x1b[6n") &&
                 response.toHex() == received && response.endsWith('R'), "invalid DA1 sample bytes");
         writes += sent.toStdString() + "\n";
-        // WindTerm advances its cursor on these unsupported requests. Only
-        // absence of a DA1 response is shared; our recovery parser ignores them.
         const auto name = stage.value("name").toString();
-        if (name == "nonzero" || name == "extra") {
+        if (name == "nonzero" || name == "extra")
             require(!response.contains("\x1b[?"), "unexpected attributes for an unsupported query");
-            expect(QByteArray::fromHex(stage.value("control_hex").toString().toLatin1()).toStdString());
-        } else {
-            expect(response.toStdString());
-        }
+        expect(response.toStdString());
     }
     writes += hex("\x1b[11;15H\x1b[0") + "\n" + hex("c\x1b[6n") + "\n";
     expect("\x1b[?65;1;2;6;9;15;16;18;21;22;28;29c\x1b[11;15R");
@@ -292,7 +291,7 @@ int compare_primary_queries(const std::filesystem::path& exe, const std::filesys
         }
     }
     require(matches == 9, "application DA1 record count differs");
-    std::cout << "{\"scenario\":\"ordered-primary-queries\",\"reference_stages\":6,\"native_records\":" << matches
+    std::cout << "{\"scenario\":\"ordered-primary-queries\",\"reference_stages\":8,\"native_records\":" << matches
               << ",\"unsupported_controls\":2,\"split_write\":true,\"foreign_record_ignored\":true,"
                  "\"child_input_hex\":\"" << hex(expected_transport) << "\",\"cleanup_verified\":true}\n";
     return 0;

@@ -557,7 +557,12 @@ diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 +            // inherited-cursor handshake may consume the first reply.
 +            const bool captureStartupDA1 = _queryPrefix.empty() || _lookingForCursorPosition;
 +            _pVtInputThread = std::make_unique<VtInputThread>(std::move(_hInput), captureStartupDA1);
-@@ -738,0 +760,11 @@
+@@ -738,0 +760,16 @@
++bool VtIo::Writer::UsesOrderedQueries() const noexcept
++{
++    return _io && !_io->_queryPrefix.empty();
++}
++
 +// Report alongside the original request, in the same order as the public VT stream.
 +void VtIo::Writer::WriteOrderedQuery(const char query) const
 +{
@@ -569,7 +574,7 @@ diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 +    }
 +}
 +
-@@ -751,0 +784,11 @@
+@@ -751,0 +789,11 @@
 +bool VtIo::Writer::ConfirmMappedCursor(const til::point position) const
 +{
 +    if (_io->_queryPrefix.empty() || !_io->_pVtInputThread ||
@@ -584,19 +589,22 @@ diff --git a/src/host/VtIo.cpp b/src/host/VtIo.cpp
 diff --git a/src/host/VtIo.hpp b/src/host/VtIo.hpp
 --- a/src/host/VtIo.hpp
 +++ b/src/host/VtIo.hpp
-@@ -42,0 +43 @@
+@@ -42,0 +43,2 @@
 +            void WriteOrderedQuery(char query) const;
-@@ -43,0 +45 @@
++            bool UsesOrderedQueries() const noexcept;
+@@ -43,0 +46 @@
 +            bool ConfirmMappedCursor(til::point position) const;
-@@ -80 +82 @@
+@@ -80 +83 @@
 -        [[nodiscard]] HRESULT _Initialize(const HANDLE InHandle, const HANDLE OutHandle, _In_opt_ const HANDLE SignalHandle);
 +        [[nodiscard]] HRESULT _Initialize(const HANDLE InHandle, const HANDLE OutHandle, _In_opt_ const HANDLE SignalHandle, bool orderedQueries);
-@@ -108,0 +111 @@
+@@ -108,0 +112 @@
 +        std::string _queryPrefix;
 diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
 --- a/src/host/_stream.cpp
 +++ b/src/host/_stream.cpp
-@@ -420,0 +421,10 @@
+@@ -393,0 +394 @@
++    stateMachine.SetParserMode(StateMachine::Mode::LiteralDeviceAttributes, writer.UsesOrderedQueries());
+@@ -420,0 +422,10 @@
 +            if (injection.type == InjectionType::PrimaryAttributesQuery)
 +            {
 +                writer.WriteOrderedQuery('A');
@@ -607,7 +615,7 @@ diff --git a/src/host/_stream.cpp b/src/host/_stream.cpp
 +                writer.WriteOrderedQuery(injection.type == InjectionType::FocusQuerySet ? '1' : '2');
 +                continue;
 +            }
-@@ -427 +437 @@
+@@ -427 +438 @@
 -            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size(), "you need to update the mapping array");
 +            static_assert(static_cast<size_t>(InjectionType::Count) == mapping.size() + 3, "you need to update the mapping array");
 diff --git a/src/host/consoleInformation.cpp b/src/host/consoleInformation.cpp
@@ -1156,6 +1164,34 @@ diff --git a/src/terminal/parser/InputStateMachineEngine.hpp b/src/terminal/pars
 +        const bool _captureStartupDA1;
 @@ -196,0 +200 @@
 +        std::optional<til::point> _mappedCursorReport;
+diff --git a/src/terminal/parser/stateMachine.cpp b/src/terminal/parser/stateMachine.cpp
+--- a/src/terminal/parser/stateMachine.cpp
++++ b/src/terminal/parser/stateMachine.cpp
+@@ -6,0 +7 @@
++#include "../../core/device_attributes.hpp"
+@@ -475,0 +477,22 @@
++        // The opt-in host and its terminal must see the same cells. Preserve
++        // leading zeros and separators even when the application split a CSI.
++        if (wch == L'c' && _parserMode.test(Mode::LiteralDeviceAttributes))
++        {
++            const auto current = _CurrentRun();
++            const auto cached = _cachedSequence ? std::wstring_view{ *_cachedSequence } : std::wstring_view{};
++            if (cached.size() <= termforge::max_attribute_sequence &&
++                current.size() <= termforge::max_attribute_sequence - cached.size())
++            {
++                std::wstring joined;
++                if (!cached.empty())
++                {
++                    joined.assign(cached).append(current);
++                }
++                const auto raw = cached.empty() ? current : std::wstring_view{ joined };
++                if (termforge::literal_device_attributes(raw))
++                {
++                    return _engine->ActionPrintString(raw);
++                }
++            }
++        }
++
 diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMachine.hpp
 --- a/src/terminal/parser/stateMachine.hpp
 +++ b/src/terminal/parser/stateMachine.hpp
@@ -1163,7 +1199,9 @@ diff --git a/src/terminal/parser/stateMachine.hpp b/src/terminal/parser/stateMac
 +        FocusQuerySet,
 +        FocusQueryReset,
 +        PrimaryAttributesQuery,
-@@ -86,0 +90,2 @@
+@@ -76,0 +80 @@
++            LiteralDeviceAttributes,
+@@ -86,0 +91,2 @@
 +        size_t CurrentParameterCount() const noexcept { return _parameters.size(); }
 +        bool HasSubParameters() const noexcept { return !_subParameters.empty(); }
 diff --git a/src/types/CodepointWidthDetector.cpp b/src/types/CodepointWidthDetector.cpp

@@ -14,6 +14,12 @@
 #include <vector>
 
 namespace termforge {
+// An ESC retained as part of a literal device-attribute request occupies
+// one text cell. The general width table still rejects C0 controls.
+inline int stored_scalar_width(uint32_t scalar) {
+    return scalar == 27 ? 1 : scalar_width(scalar);
+}
+
 // Only malformed or unsupported terminal input uses this exception. Allocation
 // failures and programming errors must propagate, including in recovery mode.
 class InputError : public std::runtime_error {
@@ -975,7 +981,7 @@ public:
         if (!automatic) attach_before_cursor();
     }
     void put(uint32_t cp, const std::string& utf8, bool allow_isolated_mark = false) {
-        int cells = scalar_width(cp);
+        int cells = stored_scalar_width(cp);
         if (cells < 0) throw InputError("unsupported Unicode scalar or sequence component");
         const bool mark = cells == 0;
         Style ink = style;
