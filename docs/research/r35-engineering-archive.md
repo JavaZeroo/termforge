@@ -26,12 +26,20 @@
 |---|---|---|
 | `b39e215` | [构建](https://github.com/JavaZeroo/termforge/actions/runs/52067831919/job/160995487626) · [还原](https://github.com/JavaZeroo/termforge/actions/runs/52067831919/job/160999867257) | `015916812ccdcee5836c0fd9ac558d09a3980cc4df0b0762a3bfda6fe9f7cc9f` |
 | `59174fe` | [构建](https://github.com/JavaZeroo/termforge/actions/runs/52070344681/job/161003496433) · [还原与微软拼音](https://github.com/JavaZeroo/termforge/actions/runs/52070344681/job/161006879997) | `c8fbe0aefed454f0a7aaf9dce7cccdccaeec36a861e373d6146bada397572843` |
+| `8418a45` | [构建](https://github.com/JavaZeroo/termforge/actions/runs/52076235855/job/161022182506) · [还原与微软拼音](https://github.com/JavaZeroo/termforge/actions/runs/52076235855/job/161027134694) | `5cf0e5274032e90c438f93add3ddce118d65ca3053c4407c57c09296f9f8f459` |
+| `78a49a8` | [构建](https://github.com/JavaZeroo/termforge/actions/runs/52081485782/job/161039073132) · [还原与微软拼音](https://github.com/JavaZeroo/termforge/actions/runs/52081485782/job/161044792135) | `f68dbc5e18a4e632fc01b47a7476f81ab3b1e07e64d27431d4037ee8a8643111` |
+| `6c8dc3f` | [构建，另有一项测试失败](https://github.com/JavaZeroo/termforge/actions/runs/52083834220/job/161046591458) · [还原与微软拼音](https://github.com/JavaZeroo/termforge/actions/runs/52083834220/job/161051762949) | `c8ae3efa7262ccdfda90ad699956792ff1d7718f9b930e0b4d20e5e9f750a99f` |
+| `5b2a9ae` | [构建](https://github.com/JavaZeroo/termforge/actions/runs/52085647514/job/161052368259) · [还原与微软拼音](https://github.com/JavaZeroo/termforge/actions/runs/52085647514/job/161057562764) | `408f4c1c38c03bd0988f2f09787dbcb39991614e2f2b35e3c660bea25033b9c9` |
 
-两组的每次运行均检出两个本包 ConPTY 主机和十个来自本包的 DLL。自然退出、关闭窗口的外层 Job 各 5 个进程，三项启动异常各 1 个，显示和应用交叉各 11 个。每次结束时活动进程和强制终止均为零。缺字体时入口退出 1。缺后端或 DLL 变化时，窗口内显示启动失败，关闭后入口退出 0，判断依赖独立读取的提示文字。
+各组的每次运行均检出两个本包 ConPTY 主机和十个来自本包的 DLL。自然退出、关闭窗口的外层 Job 各 5 个进程，三项启动异常各 1 个，显示和应用交叉各 11 个。每次结束时活动进程和强制终止均为零。缺字体时入口退出 1。缺后端或 DLL 变化时，窗口内显示启动失败，关闭后入口退出 0，判断依赖独立读取的提示文字。
 
 Windows 11 26100.9711 为单屏 2560×1440，托管运行器为单屏 1024×768，均为 96 DPI。共用的六个网格检查点使用受控窗口消息。两页从 80×24 缩到 72×21 然后回到 80×24。各点分别核对激活窗口和原生焦点、9×22 像素网格、第 7 列第 4 行的 SGR 事件及页号。第二、三处有墨迹的格子在本机为 32 和 14 像素，托管环境为 29 和 12 像素。此处记录渲染差异，未要求像素完全相等。后台页在重新激活前分别报告 80×24 和 72×21。
 
-两台托管机另用系统键鼠及剪贴板验证历史、粘贴、Vim 和 More。Vim 编辑中实际缩到 60×12，保存文件为 `TF_CANDIDATE_TUI`、粘贴正文及 LF。本机在私有桌面按窗口消息路径得到 17 字节文件，无系统粘贴。More 三个网格为 80×24、78×24 和 60×24，检查四页共 96 行，回到 cmd 得到 750。第二组还原后另在同一包上运行了[默认入口的微软拼音检查](r30-hosted-pinyin.md#工程包默认入口)。
+两台托管机另用系统键鼠及剪贴板验证历史、粘贴、Vim 和 More。Vim 编辑中实际缩到 60×12，保存文件为 `TF_CANDIDATE_TUI`、粘贴正文及 LF。本机在私有桌面按窗口消息路径得到 17 字节文件，无系统粘贴。More 三个网格为 80×24、78×24 和 60×24，检查四页共 96 行，回到 cmd 得到 750。从 `59174fe` 起，表内各组还原后另在同一包上运行了[默认入口的微软拼音检查](r30-hosted-pinyin.md#工程包默认入口)。`same_observations_as_run` 表示该组再次采集的所有输入法字段与被引组逐项相同。每次仍独立检查归档、文件清单和运行时模块。
+
+自 `78a49a8` 起，表内各组在两台托管运行器的默认入口上还有[查找及部分组合字节粘贴](r30-find-grid.md)。`6c8dc3f` 的同包检查通过，同次构建的 `qt_selective_erase` 在组合标记的第一步失败。[原始日志](https://github.com/JavaZeroo/termforge/actions/runs/52083834220/job/161046591458)和[独立推送构建](https://github.com/JavaZeroo/termforge/actions/runs/52083820374/job/161046539096)都报告 56 项中 1 项失败。失败的程序在 Windows 11 本机仍可复现，条目中的字符完全相同，MSVC 构造的预期为单行数组而实际为行列表。对照程序改为逐行追加，保留全部 77 步与所有字符检查。
+
+`5b2a9ae` 的[独立推送构建](https://github.com/JavaZeroo/termforge/actions/runs/52085615495/job/161052262883)与表内手动构建通过 56 项正式 Qt 检查。Windows 11 还原手动构建中的同一测试程序，查找尺寸、导航、Ctrl+L、普通及选择性擦除五组均通过。恢复后的默认入口和八会话拼音探针仍未命中候选框，见[实际窗口读数](r30-hosted-pinyin.md#观测局限与失败保留)。
 
 ## Qt 对应源码与替换
 

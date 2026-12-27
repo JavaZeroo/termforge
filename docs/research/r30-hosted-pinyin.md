@@ -30,6 +30,8 @@ B 初始 88×21。回看滚动条出现后为 87×21，末行 `seq=120` 已出�
 
 ## 观测局限与失败保留
 
+[`5b2a9ae` 的八会话检查](https://github.com/JavaZeroo/termforge/actions/runs/52085647514/job/161052368259)和[同包恢复后的默认入口](https://github.com/JavaZeroo/termforge/actions/runs/52085647514/job/161057562764)另对照物理命中、输入站点与系统输入服务的顶层窗口。只在一次性运行器上查询三个已限定系统路径的提供程序，不读取标题或内容。八会话的 32 个采样点和默认入口的 8 个采样点中，仅观察到 `ctfmon.exe` 的 `CicLoaderWndClass`，不可见、物理点未命中。未获得可核对的候选窗坐标。这里的计数只适用于上述两次检查。
+
 * [首轮](https://github.com/JavaZeroo/termforge/actions/runs/52062218660/job/160977646958)能确认活动配置，双击复制未成立。改为分隔两次真实点击后逐项检查选区及拥有者。[第二轮](https://github.com/JavaZeroo/termforge/actions/runs/52063995973/job/160983306638)在 B 输出期间过早检查末行。120 次带间隔的写入不能以固定等待一秒判定完成，现以末行标记和网格状态同步。
 * B 的组合、输出、缩放、提交四点均未采集到符合条件的 TextInputHost CoreWindow 物理矩形。Qt 锚点不能证明候选窗位置，也不能据空集合断言系统没有显示候选。Windows 11 的既有候选窗结果保留原配置身份，未移作当前包结果。
 * 未验证不同词库、其他语言、九个及以上目标或本次工程包的物理 144 DPI。另见[工程 ZIP 及保留项](r35-engineering-archive.md)。

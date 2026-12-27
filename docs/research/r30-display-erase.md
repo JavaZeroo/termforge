@@ -35,3 +35,5 @@
 在启用正式 Qt 与固定 ConPTY 的构建目录执行 `ctest -R "^qt_(erase_display|selective_erase)$" --output-on-failure`。见[应用与对照](../../src/qt/erase_display_comparison.hpp)、[子进程](../../src/qt/query_reply_test.cpp)、[核心反例](../../experiments/core/edit_csi_test.cpp)。
 
 每个用例启动独立进程。实际程序按样本写入后查询光标，逐步核对收到的字节、窗口尺寸、原生及模型光标、回看行数、文本摘录、原生 91×25 基础字符、宽格边界、背景色和 Qt 绘制使用的行快照。绿色底色上的 ABCDE 仅保护 C，选择性擦除后五格仍有绿色底色，普通擦除后复位。程序自然退出、输出 EOF 和 Job 清理分别断言。这里的 91×25 固定测试关闭滚动条，未观测显示器实际呈现。查找面板和滚动条改变网格的情形另见[查找与缩放](r30-find-grid.md)。
+
+[MSVC 的第一轮对照](https://github.com/JavaZeroo/termforge/actions/runs/52083834220/job/161046591458)在 `mark` 首步失败。本机以该程序复现预期少一层 JSON 数组的问题，MinGW 的同一源写法未复现。单行预期现通过 `append` 明确加入行列表，原版两个入口的光标和文字记录保持不变。[提交 5b2a9ae 的正式构建](https://github.com/JavaZeroo/termforge/actions/runs/52085647514/job/161052368259)及 Windows 11 的同程序复验都通过上述两组。见[验证包的独立结果](r35-engineering-archive.md)。

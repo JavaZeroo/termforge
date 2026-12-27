@@ -27,6 +27,58 @@
       "tree_sha256": "62a15e735b6370c42bc6190ac813bd85a4b1ca5d4a0218336a709df6e177bf0c",
       "grid_observer_sha256": "3fdd604298ea696dab9f754f500a4ce42290c3b36e75e36a87ad92fd2fc29e99",
       "relocated_pinyin_job_total": 7
+    },
+    {
+      "run": 52076235855,
+      "build_job": 161022182506,
+      "restore_job": 161027134694,
+      "source": "8418a45e8f4df11aaaf4bd08b40d7432c73b147d",
+      "source_tree": "c5affa7f8d07f236122e8699018f8be41c7dd504",
+      "archive_sha256": "5cf0e5274032e90c438f93add3ddce118d65ca3053c4407c57c09296f9f8f459",
+      "manifest_sha256": "a38b00672a8c60de217062c43c6f453c3dbe2f1bb54de0c166f0a98ee38c41b3",
+      "files": 63,
+      "tree_sha256": "128b6982719bc8bd4ff5c673b937af377720e01afa65064039883b69d865321e",
+      "grid_observer_sha256": "0ce7a334e26c602cfca1751be6a8ebecae261eb3fe09a445cbcc5e33d4d3f1de",
+      "relocated_pinyin_job_total": 7
+    },
+    {
+      "run": 52081485782,
+      "build_job": 161039073132,
+      "restore_job": 161044792135,
+      "source": "78a49a8e87edf2d0b3369715c0bdcf808952fd7c",
+      "source_tree": "13ca8fd5fb06001698a924751861e418ab33a5a2",
+      "archive_sha256": "f68dbc5e18a4e632fc01b47a7476f81ab3b1e07e64d27431d4037ee8a8643111",
+      "manifest_sha256": "346ba79a9679ffb7d81fc19fef32320abdd9ef2c925c85aeb7fb761a797d6e1e",
+      "files": 63,
+      "tree_sha256": "2fde2bf159340f528b9b720b2c49ee0c6897e097e739362d2b012cb51d50feb3",
+      "grid_observer_sha256": "dfaac91f17a5875ad1203fbb3f25c5b32ed867c1b99be6981c76be64bd9e4575",
+      "relocated_pinyin_job_total": 7
+    },
+    {
+      "run": 52083834220,
+      "build_job": 161046591458,
+      "restore_job": 161051762949,
+      "source": "6c8dc3f4a0b89b796449611e2bd88e59ba71b1dc",
+      "source_tree": "7745653f1616c2ab49540fcd3beafcddbaa6a29b",
+      "archive_sha256": "c8ae3efa7262ccdfda90ad699956792ff1d7718f9b930e0b4d20e5e9f750a99f",
+      "manifest_sha256": "a6af3f3714139c45022d6a8935b41fbb9fcceabde2d58d5590351b6edc058243",
+      "files": 63,
+      "tree_sha256": "7663b64a31b0854ca7e6f3aecd8ee4974ac11cc77c6ccb9106ce892bd4cf2c81",
+      "grid_observer_sha256": "2282dce20b3a524a5f63c39083a10d2c9e71f92448b2ec5469bfe16bea5289ba",
+      "relocated_pinyin_job_total": 7
+    },
+    {
+      "run": 52085647514,
+      "build_job": 161052368259,
+      "restore_job": 161057562764,
+      "source": "5b2a9aea38c451d1638be681c355f11f58e69c43",
+      "source_tree": "0ee2704aa74b2afc253647f956d47685ffcc3bb1",
+      "archive_sha256": "408f4c1c38c03bd0988f2f09787dbcb39991614e2f2b35e3c660bea25033b9c9",
+      "manifest_sha256": "3cedfbc8af3646659a2e6e2add7b788b68c6a9029cbc811dd869aaad9035b22b",
+      "files": 63,
+      "tree_sha256": "07b32d6da57d0da803547bb8e3e6c120526b67b48f372b7b6925aa96f1e84863",
+      "grid_observer_sha256": "535f8f0778c677c5d69b0c7efafa312f7ec555d0a88b48bae5ab330f28269bb3",
+      "relocated_pinyin_job_total": 7
     }
   ],
   "observed_for_each": {
@@ -305,6 +357,216 @@
         "language_restored": true
       },
       "job_total": 7
+    },
+    {
+      "run": 52076235855,
+      "job": 161027134694,
+      "same_observations_as_run": 52070344681,
+      "job_total": 7
+    },
+    {
+      "run": 52081485782,
+      "job": 161044792135,
+      "same_observations_as_run": 52070344681,
+      "job_total": 7
+    },
+    {
+      "run": 52083834220,
+      "job": 161051762949,
+      "same_observations_as_run": 52070344681,
+      "job_total": 7
+    },
+    {
+      "run": 52085647514,
+      "job": 161057562764,
+      "binary": {
+        "name": "ChsIME.exe",
+        "version": "10.0.26100.33648 (WinBuild.160101.0800)",
+        "sha256": "581362ddfb1230394900efee9a23194422b14b3ca8c111f00b90e23d3112c4b9"
+      },
+      "evidence": {
+        "input": "SendInput",
+        "events": [
+          {
+            "phase": "initial",
+            "xy": [10,9],
+            "ink_px": 0,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "composing",
+            "xy": [10,9],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "moved",
+            "xy": [18,13],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "resized",
+            "xy": [18,13],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "committed",
+            "xy": [18,13],
+            "ink_px": 0,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "before-cancel",
+            "xy": [18,13],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "cancelled",
+            "xy": [18,13],
+            "ink_px": 0,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          },
+          {
+            "phase": "before-switch",
+            "xy": [18,13],
+            "ink_px": 232,
+            "text_input_rects": [],
+            "input_provider_windows": [],
+            "input_surfaces": [
+              {
+                "host": "ctfmon.exe",
+                "class": "CicLoaderWndClass",
+                "rect": [0,0,136,39],
+                "root": true,
+                "point_hit": false,
+                "visible": false,
+                "cloaked": false
+              }
+            ]
+          }
+        ],
+        "source_tab": 2,
+        "next_tab": 1,
+        "grids": [[78,24],[74,22],[78,24]],
+        "received_hex": ["e4bda0e5a5bd","6e692768616f"],
+        "cancelled": true,
+        "first_tab_no_extra_input": true,
+        "language_restored": true
+      },
+      "job_total": 7
+    }
+  ],
+  "hosted_find_both_jobs": [
+    {
+      "run": 52081485782,
+      "grids": [[80,22],[80,24]],
+      "native_xy": [11,6],
+      "cell_px": [82,165,9,22],
+      "highlight_and_selection": true,
+      "pasted_utf8_hex": "65"
+    },
+    {
+      "run": 52083834220,
+      "grids": [[80,22],[80,24]],
+      "native_xy": [11,6],
+      "cell_px": [82,165,9,22],
+      "highlight_and_selection": true,
+      "pasted_utf8_hex": "65"
+    },
+    {
+      "run": 52085647514,
+      "grids": [[80,22],[80,24]],
+      "native_xy": [11,6],
+      "cell_px": [82,165,9,22],
+      "highlight_and_selection": true,
+      "pasted_utf8_hex": "65"
     }
   ]
 }
