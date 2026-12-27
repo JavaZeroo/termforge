@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock
 
-from tools.qt_archive_display import ArchiveDisplay, cell_box, marker, painted_cells, require_monitor, tab_point
+from tools.qt_archive_display import ArchiveDisplay, GridChange, grid_response, cell_box, marker, painted_cells, require_monitor, tab_point
 
 
 class ArchiveDisplayTests(unittest.TestCase):
@@ -60,6 +60,21 @@ class ArchiveDisplayTests(unittest.TestCase):
         self.draw(105, 108, 1, 2, b"\x1c\x1c\x1c")
         self.draw(60, 44, 1, 1, ink)
         self.assertIsNone(observe())
+
+    def test_a_torn_observation_never_counts_as_a_stable_grid(self):
+        prefix = "3 grid-change 78 24 0 0 77 23 80 24 0 0 79 23 "
+        for end, column in [("77 23 1b5b32343b373852", 78), ("79 23 1b5b32343b383052", 80)]:
+            with self.assertRaises(GridChange) as caught:
+                grid_response(prefix + end, 3, 1)
+            error = caught.exception
+            self.assertEqual((error.before, error.after, error.corner), ((78, 24), (80, 24), (column, 24)))
+        line = prefix + "79 23 1b5b32343b383052"
+        for bad in (line.replace("79 23 1b", "77 23 1b"), line.replace("3830", "3738"),
+                    line.replace("77 23 80", "76 23 80"), line.replace("79 23 79", "78 23 79"),
+                    line.replace("3 grid", "2 grid"), line.replace("80 24 0 0 79", "78 24 0 0 77"),
+                    line.replace("79 23 1b", "78 23 1b").replace("3830", "3739"), line[:-2], "3 grid-change"):
+            with self.assertRaisesRegex(RuntimeError, "viewport"):
+                grid_response(bad, 3, 1)
 
     def test_real_child_grid_must_agree_with_window_and_cursor_response(self):
         display = object.__new__(ArchiveDisplay)
