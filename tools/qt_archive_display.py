@@ -224,7 +224,7 @@ class ArchiveDisplay:
             "before_click": before, "after_key": after})
         return size, (cw, ch)
 
-    def exercise(self, *, hosted_pid=None):
+    def exercise(self, *, hosted_pid=None, vim_fixture=None):
         initial, (cw, ch) = self.sample(2, "second")
         if initial != self.result["client_samples"][0]["child_grid_and_cpr"]:
             raise RuntimeError("independent cmd tabs started with different grids")
@@ -244,6 +244,10 @@ class ArchiveDisplay:
             raise RuntimeError("hidden tab reported an unrelated grid")
         self.click(98, 12)
         self.sample(2, "second-reactivated", initial)
+        applications = None
+        if vim_fixture:
+            from tools.qt_archive_tui import Applications
+            applications = Applications(self, vim_fixture, hosted_pid)
         if hosted_pid is not None:
             from tools.qt_archive_hosted import exercise_hosted
             self.result["hosted_input"] = exercise_hosted(self, hosted_pid)
@@ -252,4 +256,10 @@ class ArchiveDisplay:
         for tab in (1, 2):
             if self.request(tab, "x") != "done":
                 raise RuntimeError(f"tab {tab} did not restore the original console modes")
+        if applications:
+            self.click(18, 12)
+            self.result["applications"] = applications.run()
+            self.click(98, 12)
+            if _monitors(self.user) != self.monitors or self.user.GetDpiForWindow(self.window) != self.dpi:
+                raise RuntimeError("monitor topology or window DPI changed during the application checks")
         return self.result

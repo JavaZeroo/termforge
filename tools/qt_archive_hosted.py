@@ -189,6 +189,7 @@ def exercise_hosted(display, pid):
     native.drag((98, 12), (98, 12))
     display.until(lambda: locate(1) is None, "tab 2 did not regain its live page")
     restored = cursor("c", 1, 1)
+    display.hosted_clipboard_sequence = native.owned_clipboard(copied)
     return {"before_clear": before, "after_clear": after, "after_switch": restored,
             "history_marker_px": [hx, hy], "source_tab": 2, "destination_tab": 1,
             "selection_utf8_hex": "A中e\u0301|Z".encode().hex(),

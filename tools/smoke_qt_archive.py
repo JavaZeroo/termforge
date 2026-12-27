@@ -90,7 +90,8 @@ def entry_window(user, desktop, pid, title_text="TermForge — local shells"):
     return windows[0] if len(windows) == 1 else None
 
 
-def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer, hosted_pid=None):
+def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer, hosted_pid=None,
+                  vim_fixture=None):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
@@ -179,7 +180,7 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, g
             return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 91, "first_exit": 91}
         if display:
             display.start(2)
-            display.exercise(hosted_pid=hosted_pid)
+            display.exercise(hosted_pid=hosted_pid, vim_fixture=vim_fixture)
         enter("IF DEFINED TFPRIMARY EXIT 91")
         enter("EXIT 23")
         expect_exit(second, 23)
@@ -307,7 +308,7 @@ def verify_failure_text(kernel, desktop, home, system, window, pid, expected, ob
 
 
 def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None,
-           qt_candidates=None, hosted=False):
+           qt_candidates=None, hosted=False, vim_fixture=None):
     if hosted:
         from tools.qt_archive_hosted import HostedDesktop, require_hosted
         require_hosted()
@@ -410,7 +411,8 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
                     job.check(win32(user, "SetThreadDesktop", w.BOOL, w.HANDLE)(desktop.handle))
                 job.check(win32(user, "SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4))
             return exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window,
-                                 home=home, grid_observer=grid_observer, hosted_pid=info.pid if hosted else None)
+                                 home=home, grid_observer=grid_observer, hosted_pid=info.pid if hosted else None,
+                                 vim_fixture=vim_fixture)
         if grid_observer:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(max_workers=1) as worker:
@@ -436,11 +438,16 @@ def main():
     parser.add_argument("--grid-observer", type=Path, help="Check painted cell hits, CPR and real cmd child grids")
     parser.add_argument("--hosted-interaction", action="store_true",
                         help="Also check foreground clear, history, drag and paste on a disposable GitHub VM")
+    parser.add_argument("--vim-fixture", type=Path,
+                        help="Exercise the pinned Vim and More in a real cmd tab at 96 DPI")
     parser.add_argument("--save-archive", type=Path, help="Keep the verified local ZIP at a new path outside staging")
     args = parser.parse_args()
     stage = args.staging.resolve()
     observer_program = args.observer.resolve(strict=True) if args.observer else None
     grid_observer = args.grid_observer.resolve(strict=True) if args.grid_observer else None
+    vim_fixture = args.vim_fixture.resolve(strict=True) if args.vim_fixture else None
+    if vim_fixture and (not grid_observer or not vim_fixture.is_dir() or vim_fixture.is_relative_to(stage)):
+        parser.error("application checks require --grid-observer and a separate frozen Vim fixture")
     if args.hosted_interaction:
         from tools.qt_archive_hosted import require_hosted
         require_hosted()
@@ -468,12 +475,12 @@ def main():
         if grid_observer:
             display_home = work / "grid home"
             display_home.mkdir()
-            display = launch(product, display_home, grid_observer=grid_observer)
+            display = launch(product, display_home, grid_observer=grid_observer, vim_fixture=vim_fixture)
         hosted = None
         if args.hosted_interaction:
             hosted_home = work / "hosted interaction"
             hosted_home.mkdir()
-            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True)
+            hosted = launch(product, hosted_home, grid_observer=grid_observer, hosted=True, vim_fixture=vim_fixture)
         cancel_home = work / "cancel home"
         cancel_home.mkdir()
         closed = launch(product, cancel_home, close_window=True)
