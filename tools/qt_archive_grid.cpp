@@ -17,13 +17,50 @@ void write(HANDLE output, std::wstring_view text) {
           written == text.size());
 }
 
-// One telemetry file per session. The parent reads only complete lines.
-void observe(const char* tab) {
+void enter_home() {
     std::wstring directory(32768, L'\0');
     const DWORD length = GetModuleFileNameW(nullptr, directory.data(), static_cast<DWORD>(directory.size()));
     check(length && length < directory.size());
     directory.resize(directory.find_last_of(L'\\', length));
     check(SetCurrentDirectoryW(directory.c_str()) != FALSE);
+}
+
+// SetWindowPos can return while the console still has Vim's shorter grid.
+// Only observe the shared screen buffer. Never change modes or drain events
+// while More is waiting for its own input.
+void observe_pager_grid(short columns) {
+    const auto output = GetStdHandle(STD_OUTPUT_HANDLE);
+    const auto deadline = GetTickCount64() + 5000;
+    CONSOLE_SCREEN_BUFFER_INFO info{};
+    const auto stem = "pager-" + std::to_string(columns);
+    COORD previous{};
+    do {
+        check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
+        const auto& r = info.srWindow;
+        if (info.dwSize.X != previous.X || info.dwSize.Y != previous.Y) {
+            const auto log = std::fopen((stem + "-observed.txt").c_str(), "ab");
+            check(log != nullptr);
+            std::fprintf(log, "%dx%d (%d,%d,%d,%d)\n", info.dwSize.X, info.dwSize.Y,
+                         r.Left, r.Top, r.Right, r.Bottom);
+            check(std::fclose(log) == 0);
+            previous = info.dwSize;
+        }
+        if (info.dwSize.X == columns && info.dwSize.Y == 24 &&
+            r.Left == 0 && r.Top == 0 && r.Right == columns - 1 && r.Bottom == 23) {
+            const auto name = stem + ".txt";
+            const auto file = std::fopen(name.c_str(), "wb");
+            check(file != nullptr);
+            std::fprintf(file, "%dx%d", info.dwSize.X, info.dwSize.Y);
+            check(std::fclose(file) == 0);
+            return;
+        }
+        Sleep(10);
+    } while (GetTickCount64() < deadline);
+    throw std::runtime_error("pager grid did not stabilize");
+}
+
+// One telemetry file per session. The parent reads only complete lines.
+void observe(const char* tab) {
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE), output = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD old_input{}, old_output{};
     check(GetConsoleMode(input, &old_input) && GetConsoleMode(output, &old_output));
@@ -145,10 +182,14 @@ void observe(const char* tab) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2 || (std::string_view(argv[1]) != "1" && std::string_view(argv[1]) != "2"))
-        return 2;
+    if (argc != 2) return 2;
     try {
-        observe(argv[1]);
+        enter_home();
+        const std::string_view mode(argv[1]);
+        if (mode == "1" || mode == "2") observe(argv[1]);
+        else if (mode == "pager80") observe_pager_grid(80);
+        else if (mode == "pager60") observe_pager_grid(60);
+        else return 2;
         return 0;
     } catch (...) {
         std::puts("error");

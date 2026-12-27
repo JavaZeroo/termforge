@@ -52,6 +52,7 @@ def prepare(home, fixture):
         encoding="ascii", newline="\r\n")
     (home / "pager.txt").write_bytes(b"".join(f"TF_PAGE_{i}\r\n".encode() for i in range(1, 101)))
     (home / "tfmore.cmd").write_text(start +
+        'tfgrid.exe pager80 || exit /b 96\nstart "" /b tfgrid.exe pager60\ncls\n'
         'set MORE=\n"%SystemRoot%\\System32\\more.com" pager.txt\n>more.exit echo %errorlevel%\n',
         encoding="ascii", newline="\r\n")
 
@@ -111,11 +112,30 @@ class Applications:
     def frame(self):
         return _client(self.user, self.window)
 
-    def resize(self, columns, rows):
+    def resize(self, columns, rows, *, original_columns=80):
         move = _win32(self.user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int,
                       c.c_int, w.UINT)
-        _checked(move(self.window, None, 0, 0, self.width + 9 * (columns - 80),
+        _checked(move(self.window, None, 0, 0, self.width + 9 * (columns - original_columns),
                       self.height + 22 * (rows - 24), 0x16))
+
+    def pager_history_columns(self):
+        # Scrolling a page creates history. Its scrollbar occupies part of
+        # the original client width. Measure the remaining grid in the same
+        # console before requesting exactly 60 columns.
+        path = self.home / "pager-60-observed.txt"
+
+        def changed():
+            try:
+                lines = path.read_bytes().split(b"\n")[:-1]
+            except (FileNotFoundError, PermissionError):
+                return None
+            if not lines:
+                return None
+            columns, rows = map(int, lines[-1].split()[0].split(b"x"))
+            if 60 < columns < 80 and rows == 24:
+                return columns
+            return None
+        return self.until(changed, "no history scrollbar observed in the shared More console")
 
     def type(self, text):
         if not all(_focus(self.user, self.window).values()):
@@ -140,7 +160,12 @@ class Applications:
                 return (self.home / name).read_bytes() == data
             except (FileNotFoundError, PermissionError):
                 return False
-        self.until(ready, f"application checkpoint failed at {name} ({len(data)} expected bytes)")
+        try:
+            self.until(ready, f"application checkpoint failed at {name} ({len(data)} expected bytes)")
+        except RuntimeError:
+            for log in self.home.glob("pager-*-observed.txt"):
+                print(log.name, log.read_bytes()[:256], flush=True)
+            raise
 
     def expect_page(self, rows, phase):
         mismatch = []
@@ -193,10 +218,13 @@ class Applications:
             self.type("tfmore.cmd\r")
         else:
             self.display.enter("TFMORE.CMD")
+        self.expect_file("pager-80.txt", b"80x24")
         self.expect_page(page(1, 22), "More first page")
         self.type(" ")
         self.expect_page(page(24, 45), "More second page")
-        self.resize(60, 24)
+        history_columns = self.pager_history_columns()
+        self.resize(60, 24, original_columns=history_columns)
+        self.expect_file("pager-60.txt", b"60x24")
         self.expect_page(page(24, 45), "More after narrowing")
         self.type("\r")
         self.expect_page(page(25, 46), "More next line")
@@ -212,5 +240,6 @@ class Applications:
         return {"input": "SendInput" if self.native else "WM_CHAR", "vim_grid": [[80, 24], [60, 12]],
                 "vim_file_hex": (edited.encode() + b"\n").hex(), "vim_sha256": VIM["usr/bin/vim.exe"],
                 "msys_sha256": VIM["usr/bin/msys-2.0.dll"], "more_sha256": MORE,
+                "pager_grid": [[80, 24], [history_columns, 24], [60, 24]],
                 "pager_first_lines": [1, 24, 24, 25], "pager_percent": [22, 45, 45, 46],
                 "pager_client_rows_checked": 96, "restored_cmd_result": 750}
