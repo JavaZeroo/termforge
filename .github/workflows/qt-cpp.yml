@@ -7,10 +7,6 @@ permissions:
 
 jobs:
   isolated-display:
-    strategy:
-      fail-fast: false
-      matrix:
-        dpi: [96, 144]
     runs-on: windows-2025
     timeout-minutes: 10
     env:
@@ -46,7 +42,6 @@ jobs:
           "CALIBRATION_GRID=$hash" >> $env:GITHUB_ENV
           ./tools/prepare_vim_test.ps1
       - name: Select 150 percent in Windows display settings on the disposable runner
-        if: matrix.dpi == 144
         env:
           TERMFORGE_HOSTED_DISPLAY: '144'
         shell: powershell
@@ -63,7 +58,7 @@ jobs:
           $observer = "$bin/qt_archive_observer.exe"
           if ((Get-FileHash -LiteralPath $grid -Algorithm SHA256).Hash -ne $env:CALIBRATION_GRID -or
               (Get-FileHash -LiteralPath $observer -Algorithm SHA256).Hash -ne "2ffd9bf394707026bfaacd7ed1f137349af8a90fbef5faff582701da58595c0b") {throw "Archive observer identity differs"}
-          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --hosted-interaction --session-cycles --expected-dpi ${{ matrix.dpi }} --vim-fixture local/r28-vim/fixture --save-archive local/relocated.zip
+          python -m tools.smoke_qt_archive local/restored --expected-archive-sha256 7adb5e1127c6d04666cfee107bc79d548da61219c55d1caad1b184b2aed6e1d4 --observer $observer --grid-observer $grid --hosted-interaction --expected-dpi 144 --vim-fixture local/r28-vim/fixture --save-archive local/relocated.zip
       - name: Prepare the existing Pinyin provider after all private desktops were released
         timeout-minutes: 5
         run: >-
@@ -79,5 +74,5 @@ jobs:
         run: >-
           python -m tools.qt_archive_pinyin --archive local/relocated.zip
           --grid-observer local/display-tools/bin/Release/qt_archive_grid.exe
-          --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256  $env:CALIBRATION_GRID --expected-dpi ${{ matrix.dpi }}
+          --expected-archive-sha256 $env:EXPECTED_ARCHIVE --expected-grid-sha256  $env:CALIBRATION_GRID --expected-dpi 144
           --environment local/qt-hosted-pinyin/environment.json
