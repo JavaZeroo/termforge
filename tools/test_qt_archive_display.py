@@ -83,6 +83,33 @@ class ArchiveDisplayTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "viewport"):
                 grid_response(bad, 3, 1)
 
+    def test_resize_waits_for_the_requested_native_grid_then_requires_a_matching_cpr(self):
+        display = object.__new__(ArchiveDisplay)
+        display.steps, display.result = {1: 4}, {}
+        initial, smaller = (80, 24), (72, 21)
+        display.request = Mock(return_value="4 pending 80 24 0 0 79 23")
+        self.assertIsNone(display.resize_grid(1, "first-reactivated", initial, smaller))
+        display.request.assert_called_once_with(1, "G 72 21")
+        self.assertEqual(display.result["pending_native_grids"], [
+            {"tab": 1, "step": 4, "phase": "first-reactivated", "previous": initial, "expected": smaller}])
+        display.steps[1] += 1
+        good = "5 grid 72 21 0 0 71 20 1b5b32313b373252"
+        display.request.return_value = good
+        self.assertEqual(display.resize_grid(1, "first-reactivated", initial, smaller), smaller)
+        for bad in ("4 pending 80 24 0 0 79 23", "5 pending 78 24 0 0 77 23",
+                    "5 pending 80 24 0 0 77 23", "5 pending 72 21 0 0 71 20",
+                    "5 grid 80 24 0 0 79 23 1b5b32343b383052", good.replace("373252", "383052"),
+                    "5 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32343b383052",
+                    "5 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32313b373252"):
+            display.request.return_value = bad
+            with self.assertRaises(RuntimeError):
+                display.resize_grid(1, "first-reactivated", initial, smaller)
+        self.assertEqual(len(display.result["pending_native_grids"]), 1)
+        display.request.return_value = "5 pending 72 21 0 0 71 20"
+        self.assertIsNone(display.resize_grid(1, "restored", smaller, initial))
+        display.request.return_value = "5 grid 80 24 0 0 79 23 1b5b32343b383052"
+        self.assertEqual(display.resize_grid(1, "restored", smaller, initial), initial)
+
     def test_real_child_grid_must_agree_with_window_and_cursor_response(self):
         display = object.__new__(ArchiveDisplay)
         display.steps = {1: 3}

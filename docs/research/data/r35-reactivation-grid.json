@@ -1,0 +1,302 @@
+{
+  "schema": "termforge-r35-reactivated-grid-v1",
+  "source": "f9a02c92bbd0d9e86ffba2854215d124b6115568",
+  "source_tree": "3794656fb2ad5fb65f034cd55c8d1083f7be3ba7",
+  "zip_sha256": "9c71e6c6936597f16d0cb61971b03c839e7ee33171937d8fe2edac524f6465d4",
+  "manifest_sha256": "84cceb4c5b468ce2798f9e746daac4346a67e5cda76540f794b4383e02c86048",
+  "observer_sha256": "5117d345432408d13be2e60dff71984a7df0c2c29fb743aa70e8f30faa333238",
+  "failed": {
+    "run": 52096369280,
+    "job": 161098318977,
+    "dpi": 144,
+    "stage": "pre-Pinyin activation of tab 1",
+    "reply": "4 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32343b383052",
+    "stable_sample": false
+  },
+  "control": {
+    "source": "ecd0a7757a350b1e6eb4ad5830cc2f07f7ec5e86",
+    "run": 52100457522,
+    "order": {
+      "y": "CUP and CPR before reactivation",
+      "z": "reactivation before CUP and CPR"
+    },
+    "readbacks": [
+      {
+        "environment": "Windows 11 26100.9711",
+        "job": null,
+        "dpi": 96,
+        "monitors": [[0,0,2560,1440]],
+        "grid_observer_sha256": "01ed67e2faa2e30575870054eb72695ba77d2e5ef36e4b580af5105c838cb507",
+        "order": "y",
+        "reply": "4 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32343b383052",
+        "checked_again": [72,21],
+        "input_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "job_after": {
+          "active": 0,
+          "total": 7,
+          "terminated": 0
+        }
+      },
+      {
+        "environment": "Windows 11 26100.9711",
+        "job": null,
+        "dpi": 96,
+        "monitors": [[0,0,2560,1440]],
+        "grid_observer_sha256": "01ed67e2faa2e30575870054eb72695ba77d2e5ef36e4b580af5105c838cb507",
+        "order": "z",
+        "reply": "4 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32313b373252",
+        "checked_again": [72,21],
+        "input_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "job_after": {
+          "active": 0,
+          "total": 7,
+          "terminated": 0
+        }
+      },
+      {
+        "environment": "windows-2025",
+        "job": 161099939381,
+        "dpi": 96,
+        "monitors": [[0,0,1024,768]],
+        "grid_observer_sha256": "3a904677014592a47ab3da32fd92e09d1ec98b301a994a472ce3b33eb038309e",
+        "order": "y",
+        "reply": "4 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32343b383052",
+        "checked_again": [72,21],
+        "input_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "job_after": {
+          "active": 0,
+          "total": 7,
+          "terminated": 0
+        }
+      },
+      {
+        "environment": "windows-2025",
+        "job": 161099939381,
+        "dpi": 96,
+        "monitors": [[0,0,1024,768]],
+        "grid_observer_sha256": "3a904677014592a47ab3da32fd92e09d1ec98b301a994a472ce3b33eb038309e",
+        "order": "z",
+        "reply": "4 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32313b373252",
+        "checked_again": [72,21],
+        "input_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "job_after": {
+          "active": 0,
+          "total": 7,
+          "terminated": 0
+        }
+      },
+      {
+        "environment": "windows-2025",
+        "job": 161099938980,
+        "dpi": 144,
+        "monitors": [[0,0,1920,1080]],
+        "grid_observer_sha256": "dd499548fa1eb4b5058d64080f7fd2d701440c6140497eb78ec3c2eac1d8d6b3",
+        "order": "y",
+        "reply": "4 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32343b383052",
+        "checked_again": [72,21],
+        "input_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "job_after": {
+          "active": 0,
+          "total": 7,
+          "terminated": 0
+        }
+      },
+      {
+        "environment": "windows-2025",
+        "job": 161099938980,
+        "dpi": 144,
+        "monitors": [[0,0,1920,1080]],
+        "grid_observer_sha256": "dd499548fa1eb4b5058d64080f7fd2d701440c6140497eb78ec3c2eac1d8d6b3",
+        "order": "z",
+        "reply": "4 grid-change 80 24 0 0 79 23 72 21 0 0 71 20 71 20 1b5b32313b373252",
+        "checked_again": [72,21],
+        "input_hex": "1b5b3c303b373b344d1b5b3c303b373b346d31",
+        "job_after": {
+          "active": 0,
+          "total": 7,
+          "terminated": 0
+        }
+      }
+    ]
+  },
+  "native_precondition": {
+    "source": "dee0ad744c497652bd20f11c7555d380f77a53d5",
+    "run": 52100761661,
+    "hosted": [
+      {
+        "job": 161100906759,
+        "dpi": 96,
+        "grid_sha256": "e2e041bb5f2f286a0c8a1c5c13db4e30669bb976303bf527c284d7aa72e2b90d",
+        "stages": {
+          "initial": {
+            "pending": [
+              {
+                "tab": 1,
+                "phase": "probe-hidden-first",
+                "step": 4,
+                "previous": [80,24],
+                "expected": [72,21]
+              },
+              {
+                "tab": 2,
+                "phase": "probe-hidden-second",
+                "step": 6,
+                "previous": [72,21],
+                "expected": [80,24]
+              }
+            ],
+            "job_after": {
+              "active": 0,
+              "total": 11,
+              "terminated": 0
+            },
+            "commands": null
+          },
+          "hosted": {
+            "pending": [
+              {
+                "tab": 1,
+                "phase": "probe-hidden-first",
+                "step": 4,
+                "previous": [80,24],
+                "expected": [72,21]
+              },
+              {
+                "tab": 2,
+                "phase": "probe-hidden-second",
+                "step": 6,
+                "previous": [72,21],
+                "expected": [80,24]
+              }
+            ],
+            "job_after": {
+              "active": 0,
+              "total": 11,
+              "terminated": 0
+            },
+            "commands": null
+          },
+          "pinyin": {
+            "pending": [
+              {
+                "tab": 1,
+                "phase": "probe-hidden-first",
+                "step": 4,
+                "previous": [80,24],
+                "expected": [72,21]
+              },
+              {
+                "tab": 2,
+                "phase": "probe-hidden-second",
+                "step": 6,
+                "previous": [72,21],
+                "expected": [80,24]
+              }
+            ],
+            "job_after": {
+              "active": 0,
+              "total": 7,
+              "terminated": 0
+            },
+            "commands": [17,37]
+          }
+        },
+        "pinyin_received_hex": ["e4bda0e5a5bd","6e692768616f"]
+      },
+      {
+        "job": 161100906943,
+        "dpi": 144,
+        "grid_sha256": "afea407658a70017751d92a1b18a7c6ab25aa0f0d7dbf2ff73fff5fe4499b1e0",
+        "stages": {
+          "initial": {
+            "pending": [
+              {
+                "tab": 1,
+                "phase": "probe-hidden-first",
+                "step": 4,
+                "previous": [80,24],
+                "expected": [72,21]
+              },
+              {
+                "tab": 2,
+                "phase": "probe-hidden-second",
+                "step": 6,
+                "previous": [72,21],
+                "expected": [80,24]
+              }
+            ],
+            "job_after": {
+              "active": 0,
+              "total": 11,
+              "terminated": 0
+            },
+            "commands": null
+          },
+          "hosted": {
+            "pending": [
+              {
+                "tab": 1,
+                "phase": "probe-hidden-first",
+                "step": 4,
+                "previous": [80,24],
+                "expected": [72,21]
+              },
+              {
+                "tab": 2,
+                "phase": "probe-hidden-second",
+                "step": 6,
+                "previous": [72,21],
+                "expected": [80,24]
+              }
+            ],
+            "job_after": {
+              "active": 0,
+              "total": 11,
+              "terminated": 0
+            },
+            "commands": null
+          },
+          "pinyin": {
+            "pending": [
+              {
+                "tab": 1,
+                "phase": "probe-hidden-first",
+                "step": 4,
+                "previous": [80,24],
+                "expected": [72,21]
+              },
+              {
+                "tab": 2,
+                "phase": "probe-hidden-second",
+                "step": 6,
+                "previous": [72,21],
+                "expected": [80,24]
+              }
+            ],
+            "job_after": {
+              "active": 0,
+              "total": 7,
+              "terminated": 0
+            },
+            "commands": [17,37]
+          }
+        },
+        "pinyin_received_hex": ["e4bda0e5a5bd","6e692768616f"]
+      }
+    ],
+    "local": {
+      "os": "Windows 11 x64 26100.9711",
+      "dpi": 96,
+      "grid_sha256": "e56d73348e1d048d5a233a8a931e337fb7ad797b7a216913c7bb8627639bc398",
+      "normal_pending_counts": [0,0,0],
+      "forced_pending_counts": [2,2],
+      "each_client_grids_and_cpr": [[80,24],[80,24],[72,21],[72,21],[80,24],[80,24]],
+      "each_display_job_after": {
+        "active": 0,
+        "total": 7,
+        "terminated": 0
+      },
+      "hosted_interaction": false
+    }
+  }
+}

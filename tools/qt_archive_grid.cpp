@@ -117,6 +117,11 @@ void observe(const char* tab) {
         const auto cmd = std::fopen(name.c_str(), "rb");
         check(cmd != nullptr);
         const auto action = std::fgetc(cmd);
+        int target_columns = 0, target_rows = 0;
+        if (action == 'G') {
+            check(std::fscanf(cmd, "%d%d", &target_columns, &target_rows) == 2 && std::fgetc(cmd) == EOF &&
+                  target_columns >= 12 && target_columns <= 500 && target_rows >= 12 && target_rows <= 500);
+        }
         std::fclose(cmd);
         if (action == 'x') {
             write(output, L"\x1b[?1006l\x1b[?1000l");
@@ -126,9 +131,18 @@ void observe(const char* tab) {
             check(std::fclose(file) == 0);
             return;
         }
-        if (action == 'g') {
+        if (action == 'g' || action == 'G') {
             CONSOLE_SCREEN_BUFFER_INFO info{};
             check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
+            // During a requested resize the visible window may update before its console.
+            // Report the old viewport without moving the cursor or requesting a stale reply.
+            if (action == 'G' && (info.dwSize.X != target_columns || info.dwSize.Y != target_rows)) {
+                const auto& old = info.srWindow;
+                std::fprintf(file, "%d pending %d %d %d %d %d %d\n", step, info.dwSize.X, info.dwSize.Y,
+                             old.Left, old.Top, old.Right, old.Bottom);
+                std::fflush(file);
+                continue;
+            }
             write(output, L"\x1b[500;500H");
             const auto reply = cpr();
             const auto& r = info.srWindow;
