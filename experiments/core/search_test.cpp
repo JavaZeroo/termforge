@@ -92,10 +92,27 @@ static void literal_selection_inside_cells() {
     const auto next = search.navigate(doc, SearchDirection::next, second.range.begin, false, second.leading_bytes);
     const auto prev = search.navigate(doc, SearchDirection::previous, third.range.begin, false, third.leading_bytes);
     check(next && next->index == 2 && prev && prev->index == 1, "navigation skipped a same-cell match");
+    for (size_t i = 0; i != 3; ++i) {
+        const auto& source = search.matches()[i];
+        for (const auto direction : {SearchDirection::previous, SearchDirection::next}) {
+            for (const bool wrap : {false, true}) {
+                const auto std_nav = search.navigate(doc, direction, source.range.begin, wrap, source.leading_bytes);
+                const auto by_index = search.navigate_from_match(doc, direction, i, wrap);
+                check(std_nav.has_value() == by_index.has_value() &&
+                      (!std_nav || (std_nav->index == by_index->index && std_nav->wrapped == by_index->wrapped &&
+                       std_nav->match.leading_bytes == by_index->match.leading_bytes)),
+                      "adjacent navigation disagrees on byte offset or wrap");
+            }
+        }
+    }
+    check(!search.navigate_from_match(doc, SearchDirection::next, SIZE_MAX, true),
+          "invalid index used as a navigation source");
     check(selection.select_match(doc, third), "last mark could not be selected");
     parser.feed("\x1b[2;1HX");
     check(selection.copy(doc, 8).status == SelectionCopyStatus::invalidated && !search.match(doc, 2),
           "stale offsets survived overwritten source text");
+    check(!search.navigate_from_match(doc, SearchDirection::previous, 2, true),
+          "an expired match was accepted as a starting point");
     Parser soft(2, 2, 0);
     soft.feed("Ae" + acute + "b" + cedilla);
     const TextDocument joined(soft.screen);
@@ -142,6 +159,10 @@ static void generations_and_bounds() {
     const auto limited = search.start(doc, "a", {true, 2}); finish(search, doc, limited);
     check(search.status() == SearchStatus::capped && search.matches().size() == 2,
           "configured result cap stops scanning explicitly");
+    const auto last = search.navigate_from_match(doc, SearchDirection::previous, 0, true);
+    check(last && last->index == 1 && last->wrapped &&
+          !search.navigate_from_match(doc, SearchDirection::next, 1, false),
+          "adjacent navigation ignored the result cap");
     parser.feed("\x1b[1;1Hb b b b"); finish(search, doc, search.notify_change(doc), 1);
     check(search.status() == SearchStatus::complete && search.matches().size() == 1 && search.match(doc, 0),
           "capped partial row is revalidated, replaced matches disappear, tail scan resumes");
@@ -317,6 +338,9 @@ static void explicit_partial_navigation_during_continuous_append() {
         check(!search.navigate_no_wrap(doc, SearchDirection::previous, first->match.range.begin) &&
               !search.navigate_no_wrap(doc, SearchDirection::next, last->match.range.begin),
               "partial prefix boundaries do not masquerade as a full-document wrap");
+        check(!search.navigate_from_match(doc, SearchDirection::previous, first->index, false) &&
+              !search.navigate_from_match(doc, SearchDirection::next, last->index, false),
+              "adjacent navigation wrapped in a partial scan");
     }
     finish(search, doc, search.generation(), 4096);
     const auto last = search.navigate(doc, SearchDirection::previous);

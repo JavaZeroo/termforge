@@ -383,6 +383,24 @@ public:
         }
         return {};
     }
+    // A completed scan already has the hits in document order, including
+    // successive byte ranges within one cell. Starting at a known result
+    // avoids revalidating every intervening row on each arrow press.
+    std::optional<SearchNavigation> navigate_from_match(const TextDocument& doc, SearchDirection direction,
+                                                         size_t index, bool allow_wrap) const {
+        const auto current = match(doc, index);
+        if (!current) return {};
+        if (status_ == SearchStatus::complete || status_ == SearchStatus::capped) {
+            const bool next = direction == SearchDirection::next;
+            const bool wrap = next ? index + 1 == matches_.size() : index == 0;
+            if (wrap && !allow_wrap) return {};
+            const size_t adjacent = next ? (wrap ? 0 : index + 1) : (wrap ? matches_.size() - 1 : index - 1);
+            if (const auto hit = match(doc, adjacent)) return SearchNavigation{*hit, adjacent, wrap};
+        }
+        // While rebuilding or if the neighbour expired, skip stale ranges
+        // using the same live anchor and boundary rules as a fresh lookup.
+        return navigate(doc, direction, current->range.begin, allow_wrap, current->leading_bytes);
+    }
     // Explicit user navigation may inspect live-validated partial results.
     // Absence means "no currently known hit in this direction", never a
     // global document boundary, and must not wrap within a partial prefix.
