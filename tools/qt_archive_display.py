@@ -1,0 +1,252 @@
+"""Observe only the owned product window and two console clients in the private home."""
+from contextlib import ExitStack
+import ctypes as c
+from ctypes import wintypes as w
+from hashlib import sha256
+from pathlib import Path
+import shutil
+import struct
+
+
+def _checked(value):
+    if not value:
+        raise c.WinError(c.get_last_error())
+    return value
+
+
+def _win32(dll, name, result, *args):
+    proc = getattr(dll, name)
+    proc.restype, proc.argtypes = result, args
+    return proc
+
+
+def _rect(user, hwnd, name):
+    rect = w.RECT()
+    _checked(_win32(user, name, w.BOOL, w.HWND, c.POINTER(w.RECT))(hwnd, c.byref(rect)))
+    return rect.right - rect.left, rect.bottom - rect.top
+
+
+def _monitors(user):
+    visitor = c.WINFUNCTYPE(w.BOOL, w.HANDLE, w.HDC, c.POINTER(w.RECT), w.LPARAM)
+    rectangles = []
+
+    @visitor
+    def record(_monitor, _dc, bounds, _data):
+        r = bounds.contents
+        rectangles.append([r.left, r.top, r.right, r.bottom])
+        return True
+
+    _checked(_win32(user, "EnumDisplayMonitors", w.BOOL, w.HDC, c.c_void_p, visitor, w.LPARAM)(
+        None, None, record, 0))
+    return sorted(rectangles)
+
+
+def _focus(user, window):
+    class ThreadInfo(c.Structure):
+        _fields_ = [("size", w.DWORD), ("flags", w.DWORD), ("active", w.HWND), ("focus", w.HWND),
+                    ("capture", w.HWND), ("menu", w.HWND), ("move", w.HWND), ("caret", w.HWND),
+                    ("rect", w.RECT)]
+
+    tid = _checked(_win32(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))(window, None))
+    info = ThreadInfo()
+    info.size = c.sizeof(info)
+    _checked(_win32(user, "GetGUIThreadInfo", w.BOOL, w.DWORD, c.POINTER(ThreadInfo))(tid, c.byref(info)))
+    return {"active_window": info.active == window, "native_focus_owned": info.focus == window}
+
+
+def _client(user, hwnd):
+    """Paint the archive HWND into a private top-down bitmap. Never read the desktop."""
+    gdi = c.WinDLL("gdi32", use_last_error=True)
+    width, height = _rect(user, hwnd, "GetClientRect")
+    if not (0 < width <= 4096 and 0 < height <= 4096):
+        raise RuntimeError(f"invalid client area {width}x{height}")
+    with ExitStack() as stack:
+        dc = _checked(_win32(gdi, "CreateCompatibleDC", w.HDC, w.HDC)(None))
+        stack.callback(_win32(gdi, "DeleteDC", w.BOOL, w.HDC), dc)
+        info = c.create_string_buffer(struct.pack("<IiiHH6I", 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0))
+        bits = c.c_void_p()
+        bitmap = _checked(_win32(gdi, "CreateDIBSection", w.HANDLE, w.HDC, c.c_void_p, w.UINT,
+                                 c.POINTER(c.c_void_p), w.HANDLE, w.DWORD)(dc, info, 0, c.byref(bits), None, 0))
+        stack.callback(_win32(gdi, "DeleteObject", w.BOOL, w.HANDLE), bitmap)
+        select = _win32(gdi, "SelectObject", w.HANDLE, w.HDC, w.HANDLE)
+        stack.callback(select, dc, _checked(select(dc, bitmap)))
+        _checked(_win32(user, "PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)(hwnd, dc, 3))
+        _checked(_win32(gdi, "GdiFlush", w.BOOL)())
+        return width, height, c.string_at(bits, width * height * 4)
+
+
+def marker(width, height, pixels, tab):
+    # Four adjacent blank cells printed at 1-based column 6, row 4. Tab 1
+    # uses SGR 41, tab 2 SGR 42. Derive the raster pitch without Qt metrics.
+    bgr = bytes((74, 73, 205) if tab == 1 else (89, 185, 145))
+    start = pixels.find(bgr)
+    while start >= 0 and start % 4:
+        start = pixels.find(bgr, start + 1)
+    if start < 0:
+        return None
+    y, x = divmod(start // 4, width)
+    right, bottom = x, y
+    while right < width:
+        offset = (y * width + right) * 4
+        if pixels[offset:offset + 3] != bgr:
+            break
+        right += 1
+    line = pixels[start:start + (right - x) * 4]
+    while bottom < height:
+        offset = (bottom * width + x) * 4
+        if pixels[offset:offset + len(line)] != line:
+            break
+        bottom += 1
+    cell = (right - x) / 4, bottom - y
+    if min(cell) < 4 or max(cell) > 100 or (right - x) % 2:
+        return None
+    return x, y, *cell
+
+
+def painted_cells(width, height, pixels, origin, grid, dpi):
+    x, y, cw, ch = origin
+    # The fixed fixture places A, a double-cell Han character, e + acute,
+    # a bar and Z two rows below the background strip. Check the two blank
+    # neighbours as well. These counts say nothing about font identity.
+    def color(col, row):
+        offset = 4 * (row * width + col)
+        return pixels[offset:offset + 3]
+
+    def ink(index):
+        return sum(color(i, j) != b"\x1c\x1c\x1c"
+                   for i in range(round(x + cw * index), round(x + cw * (index + 1)))
+                   for j in range(y + 2 * ch, y + 3 * ch))
+
+    counts = [ink(i) for i in range(-1, 7)]
+    if counts[0] or counts[-1] or not all(counts[i] for i in (1, 4, 5, 6)) or not sum(counts[2:4]):
+        return None
+    # The final CUP is clamped to the last column of the last row. Its
+    # underline should fit within that cell, away from the status label.
+    columns, rows = grid
+    center = round(x + cw * (columns - 5.5))
+    last = y + ch * (rows - 3) - 1
+    if not (0 <= center < width and 0 <= last < height):
+        return None
+    if color(center, last) != b"\xf2\xf8\xf8":
+        return None
+    run = 1
+    for step in (-1, 1):
+        i = center + step
+        while 0 <= i < width and color(i, last) == b"\xf2\xf8\xf8":
+            run += 1
+            i += step
+    if abs(run - cw) > (0 if dpi == 96 else 0.5):
+        return None
+    return {"ink_px": counts, "last_row_caret_width_px": run}
+
+
+class ArchiveDisplay:
+    def __init__(self, user, window, home: Path, helper: Path, click, enter, until):
+        self.user, self.window, self.home = user, window, home
+        self.click, self.enter, self.until = click, enter, until
+        self.steps = {1: 0, 2: 0}
+        self.monitors = _monitors(user)
+        self.dpi = _checked(_win32(user, "GetDpiForWindow", w.UINT, w.HWND)(window))
+        self.result = {"monitors": self.monitors, "dpi": self.dpi, "client_samples": [],
+                       "physical_input": False, "presented_done": None, "ime": None,
+                       "observer_sha256": sha256(helper.read_bytes()).hexdigest()}
+        shutil.copyfile(helper, home / "tfgrid.exe")
+
+    def _line(self, tab, index):
+        path = self.home / f"grid-{tab}.txt"
+        if not path.is_file():
+            return None
+        lines = path.read_bytes().split(b"\n")
+        if index >= len(lines) - 1:
+            return None
+        return lines[index].decode("ascii")
+
+    def start(self, tab):
+        self.enter(f"TFGRID.EXE {tab}")
+        if self.until(lambda: self._line(tab, 0), f"tab {tab} did not start the console observer") != "ready":
+            raise RuntimeError(f"console observer failed in tab {tab}")
+
+    def request(self, tab, action):
+        self.steps[tab] += 1
+        step = self.steps[tab]
+        name = self.home / f"request-{tab}-{step}"
+        tmp = name.with_suffix(".tmp")
+        tmp.write_bytes(action.encode("ascii"))
+        tmp.rename(name)
+        return self.until(lambda: self._line(tab, step), f"no reply in tab {tab}, step {step} ({action})")
+
+    def grid(self, tab):
+        response = self.request(tab, "g")
+        index, kind, columns, rows, left, top, right, bottom, reply = response.split()
+        size = int(columns), int(rows)
+        if (int(index) != self.steps[tab] or kind != "grid" or min(size) < 12 or
+                [int(s) for s in (left, top, right, bottom)] != [0, 0, size[0] - 1, size[1] - 1] or
+                bytes.fromhex(reply) != f"\x1b[{rows};{columns}R".encode()):
+            raise RuntimeError(f"buffer, viewport or bottom-right CPR differed in tab {tab}: {response}")
+        return size
+
+    def sample(self, tab, phase, expected=None):
+        def region():
+            width, height, pixels = _client(self.user, self.window)
+            found = marker(width, height, pixels, tab)
+            if found:
+                return (width, height), found
+            return None
+
+        client, (x, y, cw, ch) = self.until(region, f"no painted marker in {phase}, tab {tab}")
+        def synchronized():
+            observed = self.grid(tab)
+            return observed if expected is None or observed == expected else None
+
+        size = self.until(synchronized, f"grid did not reach {expected} after {phase}")
+
+        def text_and_cursor():
+            width, height, pixels = _client(self.user, self.window)
+            origin = marker(width, height, pixels, tab)
+            if origin == (x, y, cw, ch) and client == (width, height):
+                return painted_cells(width, height, pixels, origin, size, self.dpi)
+            return None
+
+        paint = self.until(text_and_cursor, f"wrong cell ink or bottom-right cursor after {phase} in tab {tab}")
+        before = _focus(self.user, self.window)
+        self.click(round(x + 1.5 * cw), y + ch // 2)
+        self.enter(str(tab), newline=False)
+        response = self.request(tab, "i")
+        expected_input = f"\x1b[<0;7;4M\x1b[<0;7;4m{tab}".encode().hex()
+        if response != f"{self.steps[tab]} input {expected_input}":
+            raise RuntimeError(f"wrong input or mouse cell in {phase}: {response}")
+        after = _focus(self.user, self.window)
+        if not all(before.values()) or not all(after.values()):
+            raise RuntimeError(f"native focus left the product window in {phase}: {before}, {after}")
+        self.result["client_samples"].append({
+            "phase": phase, "tab": tab, "client_px": client, "marker_px": [x, y], "cell_px": [cw, ch],
+            "child_grid_and_cpr": size, "received_hex": expected_input, **paint,
+            "before_click": before, "after_key": after})
+        return size, (cw, ch)
+
+    def exercise(self):
+        initial, (cw, ch) = self.sample(2, "second")
+        if initial != self.result["client_samples"][0]["child_grid_and_cpr"]:
+            raise RuntimeError("independent cmd tabs started with different grids")
+        width, height = _rect(self.user, self.window, "GetWindowRect")
+        move = _win32(self.user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int,
+                      c.c_int, w.UINT)
+        smaller = initial[0] - 8, initial[1] - 3
+        _checked(move(self.window, None, 0, 0, width - round(8 * cw), height - 3 * ch, 0x16))
+        self.sample(2, "smaller", smaller)
+        self.result["hidden_first"] = self.grid(1)
+        self.click(18, 12)
+        self.sample(1, "first-reactivated", smaller)
+        _checked(move(self.window, None, 0, 0, width, height, 0x16))
+        self.sample(1, "restored", initial)
+        self.result["hidden_second"] = self.grid(2)
+        if any(self.result[key] not in (initial, smaller) for key in ("hidden_first", "hidden_second")):
+            raise RuntimeError("hidden tab reported an unrelated grid")
+        self.click(98, 12)
+        self.sample(2, "second-reactivated", initial)
+        if _monitors(self.user) != self.monitors or self.user.GetDpiForWindow(self.window) != self.dpi:
+            raise RuntimeError("monitor topology or window DPI changed during the observation")
+        for tab in (1, 2):
+            if self.request(tab, "x") != "done":
+                raise RuntimeError(f"tab {tab} did not restore the original console modes")
+        return self.result

@@ -1,0 +1,109 @@
+// A console client launched from each of the unpacked product's own cmd tabs.
+// Commands come from the private home, never from the input under observation.
+#include <windows.h>
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+namespace {
+void check(bool ok) {
+    if (!ok) throw std::runtime_error("console observation failed");
+}
+
+void write(HANDLE output, std::wstring_view text) {
+    DWORD written{};
+    check(WriteConsoleW(output, text.data(), static_cast<DWORD>(text.size()), &written, nullptr) &&
+          written == text.size());
+}
+
+// One telemetry file per session. The parent reads only complete lines.
+void observe(const char* tab) {
+    std::wstring directory(32768, L'\0');
+    const DWORD length = GetModuleFileNameW(nullptr, directory.data(), static_cast<DWORD>(directory.size()));
+    check(length && length < directory.size());
+    directory.resize(directory.find_last_of(L'\\', length));
+    check(SetCurrentDirectoryW(directory.c_str()) != FALSE);
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE), output = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD old_input{}, old_output{};
+    check(GetConsoleMode(input, &old_input) && GetConsoleMode(output, &old_output));
+    check(SetConsoleMode(input, ENABLE_VIRTUAL_TERMINAL_INPUT) &&
+          SetConsoleMode(output, ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT |
+                         ENABLE_VIRTUAL_TERMINAL_PROCESSING | DISABLE_NEWLINE_AUTO_RETURN));
+    const std::string id(tab);
+    const auto log = "grid-" + id + ".txt";
+    const auto file = std::fopen(log.c_str(), "wb");
+    check(file != nullptr);
+    const auto deadline = GetTickCount64() + 60000;
+    const auto get = [&]() {
+        wchar_t key{};
+        DWORD count{};
+        check(GetTickCount64() < deadline &&
+              ReadConsoleW(input, &key, 1, &count, nullptr) && count == 1 && key < 128);
+        return static_cast<char>(key);
+    };
+    write(output, L"\x1b[?1049h\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h");
+    write(output, id == "1" ? L"\x1b[4;6H\x1b[41m    " : L"\x1b[4;6H\x1b[42m    ");
+    write(output, L"\x1b[0m\x1b[6;6HA\u4e2de\u0301|Z");
+    std::fputs("ready\n", file);
+    std::fflush(file);
+    for (int step = 1; step <= 48; ++step) {
+        const auto name = "request-" + id + "-" + std::to_string(step);
+        while (GetFileAttributesA(name.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            check(GetTickCount64() < deadline);
+            Sleep(10);
+        }
+        const auto cmd = std::fopen(name.c_str(), "rb");
+        check(cmd != nullptr);
+        const auto action = std::fgetc(cmd);
+        std::fclose(cmd);
+        if (action == 'x') {
+            write(output, L"\x1b[?1006l\x1b[?1000l\x1b[?1049l");
+            check(SetConsoleMode(output, old_output) && SetConsoleMode(input, old_input));
+            std::fputs("done\n", file);
+            check(std::fclose(file) == 0);
+            return;
+        }
+        if (action == 'g') {
+            CONSOLE_SCREEN_BUFFER_INFO info{};
+            check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
+            write(output, L"\x1b[500;500H\x1b[6n");
+            std::string reply;
+            do {
+                check(reply.size() < 24);
+                reply += get();
+            } while (reply.back() != 'R');
+            const auto& r = info.srWindow;
+            std::fprintf(file, "%d grid %d %d %d %d %d %d ", step, info.dwSize.X, info.dwSize.Y,
+                        r.Left, r.Top, r.Right, r.Bottom);
+            for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));
+            std::fputc('\n', file);
+        } else if (action == 'i') {
+            std::string reply;
+            do {
+                check(reply.size() < 64);
+                reply += get();
+            } while (reply.back() != id.front());
+            std::fprintf(file, "%d input ", step);
+            for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));
+            std::fputc('\n', file);
+        } else {
+            throw std::runtime_error("unexpected request");
+        }
+        std::fflush(file);
+    }
+    throw std::runtime_error("request limit");
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2 || (std::string_view(argv[1]) != "1" && std::string_view(argv[1]) != "2"))
+        return 2;
+    try {
+        observe(argv[1]);
+        return 0;
+    } catch (...) {
+        std::puts("error");
+        return 1;
+    }
+}

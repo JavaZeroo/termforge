@@ -90,18 +90,18 @@ def entry_window(user, desktop, pid, title_text="TermForge — local shells"):
     return windows[0] if len(windows) == 1 else None
 
 
-def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window):
+def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window, home, grid_observer):
     post = win32(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
     scan = win32(user, "MapVirtualKeyW", w.UINT, w.UINT, w.UINT)
     wait = win32(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
     get_code = win32(kernel, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))
 
-    def enter(command):
-        for key in command.encode("ascii") + b"\r":
-            if key == ord("="):
-                mapped = win32(user, "VkKeyScanW", c.c_short, w.WCHAR)("=")
+    def enter(command, newline=True):
+        for key in command.encode("ascii") + (b"\r" if newline else b""):
+            if key in b"=.":
+                mapped = win32(user, "VkKeyScanW", c.c_short, w.WCHAR)(chr(key))
                 if not 0 <= mapped <= 255:
-                    raise RuntimeError("test keyboard layout needs a modifier to enter =")
+                    raise RuntimeError(f"test keyboard layout needs a modifier to enter {chr(key)}")
                 key = mapped
             bits = 1 | (scan(key, 0) << 16)
             job.check(post(window, 0x100, key, bits))
@@ -148,6 +148,17 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window):
         # cmd's environment belongs to the session. The two conditional exits
         # identify the receiver without writing into the Windows user's profile.
         enter("SET TFPRIMARY=YES")
+        display = None
+        if grid_observer:
+            from tools.qt_archive_display import ArchiveDisplay
+            display = ArchiveDisplay(user, window, home, grid_observer, click, enter, until)
+            try:
+                display.start(1)
+            except RuntimeError:
+                print("archive grid startup", [p.name for p in job_images(job, kernel).values()],
+                      job.accounting(), [p.name for p in home.iterdir()], file=sys.stderr)
+                raise
+            display.sample(1, "first")
 
         client = w.RECT()
         bounds = win32(user, "GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
@@ -166,6 +177,9 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window):
             expect_exit(first, 91)
             expect_exit(second, 91)
             return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 91, "first_exit": 91}
+        if display:
+            display.start(2)
+            display.exercise()
         enter("IF DEFINED TFPRIMARY EXIT 91")
         enter("EXIT 23")
         expect_exit(second, 23)
@@ -177,7 +191,7 @@ def exercise_tabs(user, kernel, job, window, cmd, host, *, close_window):
         enter("EXIT 37")
         expect_exit(first, 37)
     return {"shells": len(shells), "bundled_hosts": len(hosts), "second_exit": 23, "first_exit": 37,
-            "environment_isolated_and_retained": True}
+            "environment_isolated_and_retained": True, "display": display.result if display else None}
 
 
 def start_on_desktop(stack, kernel, desktop, executable, args, home, env, *, hide_console=False, observation=None):
@@ -292,7 +306,7 @@ def verify_failure_text(kernel, desktop, home, system, window, pid, expected, ob
             raise RuntimeError(f"startup accessibility observer exit {code.value} for {expected!r}")
 
 
-def launch(product, home, *, close_window=False, failure=None, observer_program=None):
+def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None):
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user = c.WinDLL("user32", use_last_error=True)
     root = Path(os.environ["SystemRoot"])
@@ -303,6 +317,11 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
                    "COMSPEC": str(system / "cmd.exe"), "USERPROFILE": str(home), "HOME": str(home),
                    "LOCALAPPDATA": str(home / "local"), "APPDATA": str(home / "roaming"),
                    "TEMP": str(home / "temp"), "TMP": str(home / "temp")}
+    if grid_observer:
+        # QDir::homePath may resolve the account profile through the system.
+        # Search only the private tools directory and System32 for the fixture.
+        environment["PATH"] = str(home) + os.pathsep + str(system)
+        environment["NoDefaultCurrentDirectoryInExePath"] = "1"
     env = c.create_unicode_buffer("\0".join(f"{k}={v}" for k, v in sorted(environment.items())) + "\0")
     entry = product / ENTRY
     host = product / "conpty-backend/OpenConsole.exe"
@@ -368,7 +387,20 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
             console = sorted(str(p) for p in images | modules if p.name.casefold() in console_names)
             raise RuntimeError(f"archive startup failed: window={bool(entry_window(user, desktop, info.pid))}, "
                                f"missing images {missing_images}, modules {missing_modules}, observed {console}")
-        tabs = exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window)
+        def exercise():
+            if grid_observer:
+                # GetGUIThreadInfo must run on the same desktop as the window.
+                # The fresh worker exits before the owned desktop is reclaimed.
+                job.check(win32(user, "SetThreadDesktop", w.BOOL, w.HANDLE)(desktop.handle))
+                job.check(win32(user, "SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4))
+            return exercise_tabs(user, kernel, job, window, system / "cmd.exe", host, close_window=close_window,
+                                 home=home, grid_observer=grid_observer)
+        if grid_observer:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                tabs = worker.submit(exercise).result()
+        else:
+            tabs = exercise()
         if wait(info.process, 6000) != 0:
             raise RuntimeError("product did not exit after both cmd sessions ended")
         code = w.DWORD()
@@ -385,10 +417,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("staging", type=Path)
     parser.add_argument("--observer", type=Path, help="Use the separately built native UI Automation test client")
+    parser.add_argument("--grid-observer", type=Path, help="Check painted cell hits, CPR and real cmd child grids")
     parser.add_argument("--save-archive", type=Path, help="Keep the verified local ZIP at a new path outside staging")
     args = parser.parse_args()
     stage = args.staging.resolve()
     observer_program = args.observer.resolve(strict=True) if args.observer else None
+    grid_observer = args.grid_observer.resolve(strict=True) if args.grid_observer else None
+    if grid_observer and (not grid_observer.is_file() or grid_observer.is_relative_to(stage)):
+        parser.error("the grid observer must be a separate test executable")
     if observer_program and (not observer_program.is_file() or observer_program.is_relative_to(stage)):
         parser.error("the observer must be a separate test executable")
     if args.save_archive and (args.save_archive.exists() or args.save_archive.resolve().is_relative_to(stage)
@@ -405,6 +441,11 @@ def main():
         if verified["staging"] != original["staging"] or verified["manifest_sha256"] != original["manifest_sha256"]:
             raise ValueError("archive manifest differs from staged product")
         natural = launch(product, home)
+        display = None
+        if grid_observer:
+            display_home = work / "grid home"
+            display_home.mkdir()
+            display = launch(product, display_home, grid_observer=grid_observer)
         cancel_home = work / "cancel home"
         cancel_home.mkdir()
         closed = launch(product, cancel_home, close_window=True)
@@ -433,7 +474,7 @@ def main():
                 raise RuntimeError("retained archive differs from tested file")
         print(json.dumps({"archive_sha256": sha256_path(archive), "manifest_sha256": sha256_path(product / MANIFEST_PATH),
                           "files": verified["staging"]["files"], **natural, "user_closed_window": closed,
-                          "startup_failures": failures}))
+                          "startup_failures": failures, "display_run": display}))
 
 
 if __name__ == "__main__":
