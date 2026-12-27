@@ -14,7 +14,13 @@ class HostedInteractionTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "disposable"):
                 hosted.Foreground.verify_visible(None, None, "blocked", [])
             with self.assertRaisesRegex(RuntimeError, "disposable"):
-                hosted.Foreground.require_us_english(None)
+                hosted.Foreground.input_language(None)
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                hosted.pinyin_find_menu(None, None, None, None, None, None)
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                hosted.Foreground.switch_pinyin(None, None, enable=True)
+            with self.assertRaisesRegex(RuntimeError, "disposable"):
+                hosted.Foreground.click_find(None, None)
             os.environ.update(GITHUB_ACTIONS="true", GITHUB_REPOSITORY="JavaZeroo/termforge",
                               RUNNER_ENVIRONMENT="self-hosted")
             with self.assertRaises(RuntimeError):
@@ -57,6 +63,114 @@ class HostedInteractionTest(unittest.TestCase):
             hosted.exercise_find(display, native, sample)
         native.chord.assert_not_called()
         display.request.assert_not_called()
+
+    def test_menu_find_waits_for_each_grid_and_stays_in_chinese(self):
+        display, native = Mock(), Mock()
+
+        def once(read, why):
+            result = read()
+            if not result:
+                raise RuntimeError(why)
+            return result
+
+        display.until.side_effect = once
+        native.input_language.return_value = 0x804
+        native.click_find.return_value = (172, 132)
+        before, after = (80, 24), (80, 22)
+        grid = Mock(side_effect=[after, before, after, before])
+        native.popup_menu.side_effect = [None, 9, None, None, None, 11, None, None]
+
+        def exercise():
+            return hosted.pinyin_find_menu(display, native, (34, 90), grid, before, after)
+
+        with patch.object(hosted, "require_hosted"):
+            readings = exercise()
+            self.assertEqual([r["entry"] for r in readings], ["right-click", "Shift+F10"])
+            self.assertEqual([r["grids"] for r in readings], [[after, before]] * 2)
+            self.assertEqual(grid.call_count, 4)
+            self.assertEqual([x.args for x in native.chord.call_args_list], [(27,), (16, 121), (27,)])
+            self.assertEqual([x.args for x in native.click_find.call_args_list], [(9,), (11,)])
+            self.assertEqual([x.kwargs for x in native.switch_pinyin.call_args_list],
+                             [{"enable": True}, {"enable": False}])
+            native.right_click.assert_called_once_with((34, 90))
+            for readings in ([before], [after, after]):
+                grid.side_effect = readings
+                native.popup_menu.side_effect = [None, 9, None, None]
+                with self.assertRaisesRegex(RuntimeError, "Find"):
+                    exercise()
+            native.popup_menu.side_effect = [None, 9, None]
+            grid.side_effect = [after]
+            native.input_language.side_effect = [0x804, 0x409]
+            native.chord.reset_mock()
+            with self.assertRaisesRegex(RuntimeError, "language"):
+                exercise()
+            native.chord.assert_not_called()
+
+    def test_popup_is_a_unique_visible_menu_on_the_target_thread(self):
+        native = hosted.Foreground.__new__(hosted.Foreground)
+        native.user, native.window, native.pid = Mock(), 2, 7
+        native.check_owner = Mock(return_value=90)
+        native._pointer = Mock()
+        menus = {3: (7, 90), 4: (6, 90), 5: (7, 88), 6: (7, 90), 7: (7, 90)}
+
+        def enumerate_windows(thread, visit, data):
+            self.assertEqual(thread, 90)
+            for window in menus:
+                visit(window, data)
+            return True
+
+        def owner(window, result):
+            pid, thread = menus[window]
+            hosted.c.cast(result, hosted.c.POINTER(hosted.w.DWORD)).contents.value = pid
+            return thread
+
+        def read_name(window, buffer, length):
+            buffer.value = "OtherWindow" if window == 6 else "Qt6103QWindowPopupSaveBits"
+            return len(buffer.value)
+
+        native.owner = owner
+        api = {"GetClassNameW": read_name, "IsWindowVisible": lambda w: w != 7,
+               "EnumThreadWindows": enumerate_windows}
+        with patch.object(hosted, "require_hosted"), patch.object(hosted, "_rect", return_value=(258, 198)), \
+                patch.object(hosted.c, "WINFUNCTYPE", create=True, return_value=lambda f: f), \
+                patch.object(hosted, "_win32", side_effect=lambda lib, name, *args: api[name]):
+            self.assertEqual(native.popup_menu(), 3)
+            self.assertEqual(native.click_find(3), (258, 198))
+            native._pointer.assert_called_once_with(3, (129, 99), (129, 99), False)
+            native._pointer.reset_mock()
+            menus[8] = (7, 90)
+            with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+                native.click_find(3)
+            del menus[3]
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                native.click_find(3)
+            del menus[8]
+            self.assertIsNone(native.popup_menu())
+            native._pointer.assert_not_called()
+
+    def test_partial_right_click_releases_only_the_submitted_button(self):
+        native = hosted.Foreground.__new__(hosted.Foreground)
+        native.user, native.window = Mock(), 2
+        native.foreground, native.check_owner = Mock(return_value=2), Mock()
+        calls = []
+
+        def send(count, values, size):
+            entries = hosted.c.cast(values, hosted.c.POINTER(hosted._Input))
+            calls.append([entries[i].data.mouse.flags for i in range(count)])
+            return min(count, 2)
+
+        native.send = send
+        api = {"ClientToScreen": lambda *args: 1, "WindowFromPhysicalPoint": lambda point: 7,
+               "GetAncestor": lambda hit, kind: 2, "GetSystemMetrics": lambda n: 0 if n < 78 else 800}
+        with patch.object(hosted, "require_hosted"), patch.object(hosted, "_focus", return_value={"focus": True}), \
+                patch.object(hosted, "_win32", side_effect=lambda lib, name, *args: api[name]):
+            with self.assertRaisesRegex(RuntimeError, "partial"):
+                native.right_click((4, 5))
+            self.assertEqual(calls, [[0xE001, 8, 16], [16]])
+            api["GetAncestor"] = lambda hit, kind: 3
+            with self.assertRaisesRegex(RuntimeError, "covered"):
+                native.right_click((4, 5))
+            self.assertEqual(len(calls), 2)
 
     def test_only_distinct_points_in_the_owned_client_can_be_compared(self):
         frame = 4, 2, (b"\x59\xb9\x91\xff" + b"\x1c\x1c\x1c\xff") * 4

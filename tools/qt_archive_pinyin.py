@@ -105,24 +105,10 @@ def exercise(display, pid):
     check(display.dpi in (96, 144) and sample["tab"] == 2, "expected the 96 or 144 DPI second tab")
     cw, ch = sample["cell_px"]
     path = display.home / "pinyin.jsonl"
-    thread = _checked(native.owner(window, None))
-    layout = _win32(user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
     first, moved = (10, 9), (18, 13)
     width, height = _rect(user, window, "GetWindowRect")
     move = _win32(user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT)
     result = {"input": "SendInput", "events": [], "source_tab": 2, "next_tab": 1}
-
-    def language():
-        native.check_owner()
-        return _checked(layout(thread)) & 0xffff
-
-    def switch(expected, target):
-        check(language() == expected, "unexpected input language before Windows+Space")
-        native.chord(0x5B, 0x20)
-        display.until(lambda: language() == target and native.foreground() == window and all(_focus(user, window).values()),
-                      "Windows+Space did not select the prepared language on the product thread")
-        # Let the system language switcher close before sending the first key.
-        time.sleep(1.5)
 
     def trace():
         return [json.loads(line) for line in path.read_bytes().split(b"\n")[:-1]] if path.exists() else []
@@ -131,7 +117,7 @@ def exercise(display, pid):
         return preview_ink(_client(user, window), sample, xy, dpi=display.dpi)
 
     def observe(name, xy, composing):
-        check(language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
+        check(native.input_language() == 0x804 and native.foreground() == window and all(_focus(user, window).values()),
               "product Pinyin focus lost at " + name)
         display.until(lambda: bool(ink(xy)) == composing, "product preedit ink differs at " + name)
         x, y, _, height = cell_box(sample, *xy, dpi=display.dpi)
@@ -177,7 +163,7 @@ def exercise(display, pid):
 
     start = console(display, "p", first)
     check(60 < start[0] < 80 and start[1] == 24, "Pinyin tab did not have a history scrollbar")
-    switch(0x409, 0x804)
+    native.switch_pinyin(display, enable=True)
     observe("initial", first, False)
     compose(first, [])
     observe("composing", first, True)
@@ -206,7 +192,7 @@ def exercise(display, pid):
     display.until(lambda: marker(*_client(user, window), 1), "first tab did not reactivate during preedit")
     console(display, "n", moved)
     trace_state(trace(), [COMMIT, LATIN])
-    switch(0x804, 0x409)
+    native.switch_pinyin(display, enable=False)
     check(display.grid(1) == (80, 24), "unexpected input or grid in the reactivated first tab")
     second_tab = tab_point(display.dpi, 2)
     native.drag(second_tab, second_tab)

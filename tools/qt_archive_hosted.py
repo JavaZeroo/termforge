@@ -2,8 +2,9 @@
 import ctypes as c
 from ctypes import wintypes as w
 import os
+import time
 
-from tools.qt_archive_display import _checked, _client, _focus, _win32, cell_box, marker, tab_point
+from tools.qt_archive_display import _checked, _client, _focus, _rect, _win32, cell_box, marker, tab_point
 from research.ime.inventory_hosted import require_hosted as check_runner
 
 
@@ -110,14 +111,30 @@ class Foreground:
             raise RuntimeError("product window changed owner")
         return thread
 
-    def require_us_english(self):
-        """Check the product thread, without changing the runner's input language."""
+    def input_language(self):
         require_hosted()
         thread = self.check_owner()
         layout = _win32(self.user, "GetKeyboardLayout", w.HANDLE, w.DWORD)(thread)
-        language = (layout or 0) & 0xffff
+        return (layout or 0) & 0xffff
+
+    def require_us_english(self):
+        """Check the product thread without changing the runner's input language."""
+        language = self.input_language()
         if language != 0x0409:
             raise RuntimeError(f"hosted shortcut tests require en-US input (0x0409), got 0x{language:04x}")
+
+    def switch_pinyin(self, display, *, enable):
+        """Use only the two languages prepared on the disposable Pinyin runner."""
+        require_hosted()
+        expected, target = (0x409, 0x804) if enable else (0x804, 0x409)
+        if self.input_language() != expected:
+            raise RuntimeError("unexpected input language before Windows+Space")
+        self.chord(0x5B, 0x20)
+        display.until(lambda: self.input_language() == target and self.foreground() == self.window and
+                      all(_focus(self.user, self.window).values()),
+                      "Windows+Space did not select the prepared language on the product thread")
+        # Let the system language switcher close before sending the first key.
+        time.sleep(1.5)
 
     def verify_visible(self, display, phase, regions):
         """Compare client ink to individual owned desktop points on a disposable runner."""
@@ -185,6 +202,8 @@ class Foreground:
             for entry in reversed(entries[:sent]):
                 if entry.type == 1 and not entry.data.key.flags & 2:
                     self.send(1, c.byref(keyboard(entry.data.key.vk, True)), c.sizeof(_Input))
+                elif entry.type == 0 and entry.data.mouse.flags & 8:
+                    self.send(1, c.byref(_Input(0, _Payload(mouse=_Mouse(0, 0, 0, 16)))), c.sizeof(_Input))
                 elif entry.type == 0 and entry.data.mouse.flags & 2:
                     self.send(1, c.byref(_Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))), c.sizeof(_Input))
             raise RuntimeError(f"partial Windows input {sent}/{count}")
@@ -198,25 +217,69 @@ class Foreground:
             self.window, c.byref(point)))
         self.drag((point.x, point.y), (point.x, point.y))
 
+    def popup_menu(self):
+        """Return the single visible Qt menu root on this product's GUI thread."""
+        require_hosted()
+        thread = self.check_owner()
+        visible = _win32(self.user, "IsWindowVisible", w.BOOL, w.HWND)
+        name = _win32(self.user, "GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
+        callback = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+        matches = []
+
+        @callback
+        def visit(hwnd, unused):
+            pid = w.DWORD()
+            buffer = c.create_unicode_buffer(128)
+            if (hwnd != self.window and visible(hwnd) and self.owner(hwnd, c.byref(pid)) == thread and
+                    pid.value == self.pid and name(hwnd, buffer, len(buffer)) and
+                    buffer.value == "Qt6103QWindowPopupSaveBits"):
+                matches.append(hwnd)
+            return True
+
+        _checked(_win32(self.user, "EnumThreadWindows", w.BOOL, w.DWORD, callback, w.LPARAM)(thread, visit, 0))
+        if len(matches) > 1:
+            raise RuntimeError("ambiguous terminal popup")
+        return matches[0] if matches else None
+
+    def click_find(self, popup):
+        """Find is the middle of five actions, with one separator on either side."""
+        require_hosted()
+        if not popup or self.popup_menu() != popup:
+            raise RuntimeError("terminal popup changed before activation")
+        width, height = _rect(self.user, popup, "GetClientRect")
+        if not (0 < width < 1024 and 0 < height < 768):
+            raise RuntimeError("unexpected terminal popup geometry")
+        target = width // 2, height // 2
+        self._pointer(popup, target, target, False)
+        return width, height
+
+    def right_click(self, point):
+        self._pointer(self.window, point, point, True)
+
     def drag(self, start, end):
+        self._pointer(self.window, start, end, False)
+
+    def _pointer(self, window, start, end, right):
+        require_hosted()
         to_screen = _win32(self.user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
-        at = _win32(self.user, "WindowFromPoint", w.HWND, w.POINT)
+        at = _win32(self.user, "WindowFromPhysicalPoint", w.HWND, w.POINT)
         root = _win32(self.user, "GetAncestor", w.HWND, w.HWND, w.UINT)
         metric = _win32(self.user, "GetSystemMetrics", c.c_int, c.c_int)
         left, top, width, height = (metric(n) for n in (76, 77, 78, 79))
 
         def move(position):
             point = w.POINT(*position)
-            _checked(to_screen(self.window, c.byref(point)))
-            if root(at(point), 2) != self.window:
+            _checked(to_screen(window, c.byref(point)))
+            if root(at(point), 2) != window:
                 raise RuntimeError("hosted pointer target is covered or outside the product")
             x, y = normalized(point.x, left, width), normalized(point.y, top, height)
             return _Input(0, _Payload(mouse=_Mouse(x, y, 0, 0xE001)))  # Absolute, virtual desk, no coalescing.
 
-        entries = [move(start), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 2)))]
+        down, up = (8, 16) if right else (2, 4)
+        entries = [move(start), _Input(0, _Payload(mouse=_Mouse(0, 0, 0, down)))]
         if end != start:
             entries.append(move(end))
-        self.submit([*entries, _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))])
+        self.submit([*entries, _Input(0, _Payload(mouse=_Mouse(0, 0, 0, up)))])
 
 
 def find_highlight(frame, cell, bgr):
@@ -235,7 +298,33 @@ def find_highlight(frame, cell, bgr):
     return matches(x) > 0 and not matches(x - cw) and not matches(x + cw)
 
 
-def exercise_find(display, native, sample):
+def pinyin_find_menu(display, native, position, grid, closed, opened):
+    """Exercise both terminal popup entry points before the first query is typed."""
+    require_hosted()
+    native.switch_pinyin(display, enable=True)
+    samples = []
+    for mode in ("right-click", "Shift+F10"):
+        if native.input_language() != 0x804 or native.popup_menu():
+            raise RuntimeError("unexpected language or existing popup before " + mode)
+        if mode == "right-click":
+            native.right_click(position)
+        else:
+            native.chord(0x10, 0x79)
+        popup = display.until(native.popup_menu, "terminal menu did not appear after " + mode)
+        size = native.click_find(popup)
+        display.until(lambda: not native.popup_menu() and grid() == opened, "popup did not open Find")
+        if native.input_language() != 0x804:
+            raise RuntimeError("input language changed when opening Find")
+        native.chord(0x1B)
+        display.until(lambda: grid() == closed, "Escape did not restore the application after menu Find")
+        if native.input_language() != 0x804 or native.popup_menu():
+            raise RuntimeError("unexpected language or popup after leaving Find")
+        samples.append({"entry": mode, "popup_px": size, "grids": [opened, closed], "language": "0804"})
+    native.switch_pinyin(display, enable=False)
+    return samples
+
+
+def exercise_find(display, native, sample, *, pinyin=False):
     """Use the shipped product's Find field and verify the exact paste at its receiver."""
     control, shift = 0x11, 0x10
     x, y = sample["marker_px"]
@@ -259,6 +348,9 @@ def exercise_find(display, native, sample):
         return marker(*frame, 2) == (x, y + ch, cw, ch) and find_highlight(frame, cell, bgr)
 
     opened = columns, rows - 2
+    if pinyin:
+        point = round(x + 2 * cw), round(y + ch)
+        display.result["pinyin_menu"] = pinyin_find_menu(display, native, point, grid, (columns, rows), opened)
     native.require_us_english()
     native.chord(control, shift, ord("F"))
     display.until(lambda: grid() == opened, "Find did not shrink the primary application grid")
@@ -316,7 +408,7 @@ def exercise_zoom(display, native, base):
     return {"input": "SendInput", "active": samples, "hidden": hidden}
 
 
-def exercise_hosted(display, pid):
+def exercise_hosted(display, pid, *, pinyin=False):
     """Copy a history selection in tab 2, then verify a bracketed paste in tab 1."""
     control, shift = 0x11, 0x10
     native = Foreground(display, pid)
@@ -340,7 +432,7 @@ def exercise_hosted(display, pid):
     x, y = sample["marker_px"]
     cw, ch = sample["cell_px"]
     display.until(lambda: locate() == (x, y + ch, cw, ch), "tab 2 did not paint its main page")
-    find = exercise_find(display, native, sample)
+    find = exercise_find(display, native, sample, pinyin=pinyin)
     native.chord(control, ord("L"))
     display.until(lambda: locate() is None, "Ctrl+L did not remove the main page marker")
     after = cursor("c", 1, 1)

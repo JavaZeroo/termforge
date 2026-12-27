@@ -6,6 +6,13 @@ from tools.qt_archive_display import ArchiveDisplay, GridChange, grid_response, 
 
 
 class ArchiveDisplayTests(unittest.TestCase):
+    def test_exhausted_request_limit_fails_before_touching_the_mailbox(self):
+        display = ArchiveDisplay.__new__(ArchiveDisplay)
+        display.steps = {1: 16, 2: 48}
+        with self.assertRaisesRegex(RuntimeError, "48-command observer limit"):
+            display.request(2, "q")
+        self.assertEqual(display.steps, {1: 16, 2: 48})
+
     def setUp(self):
         self.width, self.height = 130, 150
         self.data = bytearray(b"\x1c\x1c\x1c\xff" * (self.width * self.height))
