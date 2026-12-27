@@ -1,0 +1,70 @@
+"""Cross-check interpretation of synthetic receiver and GUI-thread snapshots."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+from tools import qt_hosted_pinyin as ime
+
+
+class PinyinChecks(unittest.TestCase):
+    def setUp(self):
+        self.rows = []
+        for i, (data, code) in enumerate(zip(
+                ["6e692768616f03", "f09f9982e4bda0e5a5bd"] + [""] * 6, [0, 0, 91, 23, 0, 0, 0, 0], strict=True)):
+            self.rows.append({"target": i, "received_hex": data, "completion": {
+                "natural": i != 2, "code": code, "job_verified": True, "eof": True, "remaining": 0, "error": ""}})
+        self.events = [{"kind": "ime", "target": i, "preedit": "", "commit": v}
+                       for i, v in enumerate([ime.LATIN, ime.COMMIT, ime.LATIN, ime.LATIN])]
+        self.state = {"targets": self.rows, "events": self.events}
+
+    def test_matches_reviewed_independent_files_and_codes(self):
+        result = ime.verify_targets(self.state)
+        path = Path(__file__).parents[1] / "docs/research/data/r155-native-eight-tab-workflow.json"
+        children = json.loads(path.read_bytes())["children"]
+        self.assertEqual(result["exit_codes"], [c["code"] for c in children])
+        self.assertEqual(result["received_hex"], [c["utf8"] for c in children])
+
+    def test_extra_commit_or_late_data_to_closed_session_fails(self):
+        for index in range(8):
+            bad = deepcopy(self.state)
+            bad["targets"][index]["received_hex"] += "01"
+            with self.assertRaisesRegex(RuntimeError, "bytes"):
+                ime.verify_targets(bad)
+        self.events.append(self.events[1])
+        with self.assertRaisesRegex(RuntimeError, "misdirected"):
+            ime.verify_targets(self.state)
+
+    def test_wrong_target_or_unverified_recovery_fails(self):
+        self.events[1]["target"] = 0
+        with self.assertRaises(RuntimeError):
+            ime.verify_targets(self.state)
+        self.events[1]["target"] = 1
+        for key, bad in [("natural", True), ("remaining", 1), ("eof", False),
+                         ("error", "test"), ("job_verified", False), ("code", 0)]:
+            state = deepcopy(self.state)
+            state["targets"][2]["completion"][key] = bad
+            with self.assertRaisesRegex(RuntimeError, "exit"):
+                ime.verify_targets(state)
+
+    def test_registered_language_is_insufficient(self):
+        observer = {"provider_activation_attempts": 0, "input_context_mutations": 0,
+                    "thread_hkl": "08040804", "get_active_profile_hresult": 0,
+                    "profile": {"type": 1, "language_id": 2052, "clsid": ime.PROVIDER, "guid": ime.PROFILE}}
+        self.assertTrue(ime.pinyin({"profile": observer}))
+        for key, bad in [("thread_hkl", "04090409"), ("get_active_profile_hresult", 1),
+                         ("provider_activation_attempts", 1), ("input_context_mutations", 1), ("profile", None)]:
+            self.assertFalse(ime.pinyin({"profile": {**observer, key: bad}}))
+        observer["profile"]["guid"] = ""
+        self.assertFalse(ime.pinyin({"profile": observer}))
+
+    def test_stops_before_opening_a_process_on_a_personal_desktop(self):
+        with patch.object(ime.os, "environ", {}), patch.object(ime.subprocess, "Popen") as launch:
+            with self.assertRaises(RuntimeError):
+                ime.run(None, None)
+        launch.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

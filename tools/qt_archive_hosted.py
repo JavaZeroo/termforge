@@ -4,12 +4,15 @@ from ctypes import wintypes as w
 import os
 
 from tools.qt_archive_display import _checked, _client, _focus, _win32, marker
+from research.ime.inventory_hosted import require_hosted as check_runner
 
 
 def require_hosted():
-    if (os.name != "nt" or os.environ.get("GITHUB_ACTIONS") != "true" or
-            os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or
-            os.environ.get("GITHUB_REPOSITORY", "").casefold() != "javazeroo/termforge"):
+    try:
+        check_runner(os.environ)
+    except ValueError as error:
+        raise RuntimeError("expected the disposable Windows project runner") from error
+    if os.name != "nt":
         raise RuntimeError("foreground archive checks require this project's disposable Windows runner")
 
 
@@ -46,7 +49,7 @@ class _Input(c.Structure):
 
 
 def keyboard(vk, release=False):
-    flags = (1 if vk in (0x23, 0x24) else 0) | (2 if release else 0)
+    flags = (1 if vk in (0x23, 0x24, 0x5B) else 0) | (2 if release else 0)
     return _Input(1, _Payload(key=_Key(vk, 0, flags)))
 
 
@@ -100,6 +103,12 @@ class Foreground:
 
     def chord(self, *keys):
         self.submit([keyboard(k) for k in keys] + [keyboard(k, True) for k in reversed(keys)])
+
+    def click_screen(self, position):
+        point = w.POINT(*position)
+        _checked(_win32(self.user, "ScreenToClient", w.BOOL, w.HWND, c.POINTER(w.POINT))(
+            self.window, c.byref(point)))
+        self.drag((point.x, point.y), (point.x, point.y))
 
     def drag(self, start, end):
         to_screen = _win32(self.user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))

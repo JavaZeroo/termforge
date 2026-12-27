@@ -1248,7 +1248,10 @@ int compare_device_queries(const std::filesystem::path& exe, const std::filesyst
     if (text_samples) std::cout << ",\"text_samples\":" << samples.size()
                         << ",\"system_clipboard\":" << (system_copy ? "true" : "false");
     if (native_glyphs) std::cout << ",\"raster\":" << raster.toStdString();
-    std::cout << ",\"cleanup_verified\":true}\n";
+    // A native raster record can span several CRT buffers. Report a write
+    // failure here, while the supervisor's pipe is still the active stream.
+    std::cout << ",\"cleanup_verified\":true}\n" << std::flush;
+    require(std::cout.good(), "incomplete device-query observation");
     return 0;
 }
 

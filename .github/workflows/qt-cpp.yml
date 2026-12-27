@@ -21,6 +21,10 @@ on:
         description: Rebuild qtbase from the verified source and test DLL replacement on a disposable copy
         type: boolean
         default: false
+      qt_pinyin:
+        description: Drive the existing Microsoft Pinyin provider in eight Qt sessions on a disposable hosted VM
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,7 +42,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify preparation failure contracts
-        run: python -m unittest tools.test_prepare_qt_build tools.test_prepare_msvc_runtime tools.test_msvc_runtime tools.test_stage_qt_product tools.test_build_qt_component_inventory tools.test_qt_archive_display tools.test_qt_archive_hosted tools.test_qt_source_replacement -v
+        run: python -m unittest tools.test_prepare_qt_build tools.test_prepare_msvc_runtime tools.test_msvc_runtime tools.test_stage_qt_product tools.test_build_qt_component_inventory tools.test_qt_archive_display tools.test_qt_archive_hosted tools.test_qt_source_replacement tools.test_qt_hosted_pinyin -v
       - uses: ./.github/actions/build-fixed-conpty
         with:
           verify-marked-rows: 'true'
@@ -444,6 +448,22 @@ jobs:
           retention-days: 14
           if-no-files-found: error
           path: local/qt-source-replacement.json
+      - name: Enable the existing Microsoft Pinyin profile on this disposable Windows runner
+        if: ${{ !cancelled() && inputs.qt_pinyin && steps.qt_build.outcome == 'success' }}
+        timeout-minutes: 5
+        id: pinyin
+        run: >-
+          & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe"
+          -NoProfile -NonInteractive -ExecutionPolicy Bypass
+          -File ./research/ime/prepare_hosted.ps1
+          -Out "$env:GITHUB_WORKSPACE/local/qt-hosted-pinyin"
+      - name: Verify eight independent Qt receivers through the GUI thread and real Microsoft Pinyin
+        if: ${{ !cancelled() && inputs.qt_pinyin && steps.pinyin.outcome == 'success' }}
+        timeout-minutes: 3
+        run: >-
+          python -m tools.qt_hosted_pinyin
+          --exe build/qt-cpp/qt-native-tabs-bin/Release/qt_native_ime_tabs_test.exe
+          --environment local/qt-hosted-pinyin/environment.json
       # Keep this configuration independent from the default/system-backend and
       # Alacritty reference jobs. The opt-in Windows test subset is incomplete
       # by design. No SDK, complete runtime folder or release package is published.
