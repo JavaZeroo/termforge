@@ -72,7 +72,41 @@ class HostedInteractionTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 hosted.check_cursor(bad, 4, 12, 7)
 
-    def test_paste_failure_prevents_followup_keys_and_success(self):
+    def test_find_highlight_is_confined_to_the_expected_cell(self):
+        frame = bytearray(12 * 4 * 4)
+        yellow = bytes((90, 190, 221))
+        frame[16:19] = yellow
+        cell = (4, 0, 4, 4)
+        self.assertTrue(hosted.find_highlight((12, 4, frame), cell, yellow))
+        self.assertFalse(hosted.find_highlight((12, 4, frame), cell, bytes((218, 155, 89))))
+        self.assertFalse(hosted.find_highlight((12, 4, frame[:-4]), cell, yellow))
+        self.assertFalse(hosted.find_highlight((12, 4, frame), (4, -1, 4, 4), yellow))
+        for index in (12, 32):
+            changed = bytearray(frame)
+            changed[index:index + 3] = yellow
+            self.assertFalse(hosted.find_highlight((12, 4, changed), cell, yellow))
+
+    def test_find_receiver_checks_both_dimensions_focus_and_selection(self):
+        sample = {"marker_px": (55, 99), "cell_px": (9, 22), "child_grid_and_cpr": (80, 24)}
+        display = Mock(steps={2: 8})
+        display.until.side_effect = lambda predicate, _: predicate()
+        native = Mock()
+        native.sequence.side_effect = [17, 18]
+        display.request.side_effect = ["8 find 80 22 11 6", "8 find 80 24 11 6", "8 find 80 24 11 6"]
+        with patch.object(hosted, "_client"), patch.object(hosted, "find_highlight", return_value=True):
+            result = hosted.exercise_find(display, native, sample)
+        self.assertEqual(result["grids"], [(80, 22), (80, 24)])
+        self.assertEqual(result["cell_px"], (82, 165, 9, 22))
+        native.owned_clipboard.assert_called_once_with(18)
+        display.request.assert_called_with(2, "f")
+        native.chord.assert_called_with(0x11, 0x10, ord("V"))
+        for bad in ("8 find 80 22 12 6", "9 find 80 22 11 6", "8 grid 80 22 11 6"):
+            display.request.side_effect = [bad]
+            with self.assertRaisesRegex(RuntimeError, "Find changed"):
+                hosted.exercise_find(display, native, sample)
+
+    @patch.object(hosted, "exercise_find", return_value={})
+    def test_paste_failure_prevents_followup_keys_and_success(self, _find):
         display = Mock()
         display.result = {"client_samples": [{"tab": 2, "marker_px": [45, 88], "cell_px": [9, 22]}]}
         display.steps = {1: 4, 2: 7}

@@ -141,6 +141,65 @@ class Foreground:
         self.submit([*entries, _Input(0, _Payload(mouse=_Mouse(0, 0, 0, 4)))])
 
 
+def find_highlight(frame, cell, bgr):
+    """Accept the target cell only. Both neighbours must keep their background."""
+    width, height, pixels = frame
+    x, y, cw, ch = cell
+    if min(cw, ch) < 4 or x < cw or y < 0 or x + 2 * cw > width or y + ch > height:
+        return False
+    if len(pixels) != width * height * 4:
+        return False
+
+    def matches(left):
+        return sum(pixels[i:i + 3] == bgr for row in range(y, y + ch)
+                   for i in range((row * width + left) * 4, (row * width + left + cw) * 4, 4))
+
+    return matches(x) > 0 and not matches(x - cw) and not matches(x + cw)
+
+
+def exercise_find(display, native, sample):
+    """Use the shipped product's Find field and verify the exact paste at its receiver."""
+    control, shift = 0x11, 0x10
+    x, y = sample["marker_px"]
+    cw, ch = sample["cell_px"]
+    # The marker in the primary buffer is one row below the calibration
+    # marker. Two rows below that, A and the wide Han cell precede e + acute.
+    cell = round(x + 3 * cw), round(y + 3 * ch), round(cw), round(ch)
+    columns, rows = sample["child_grid_and_cpr"]
+
+    def grid(action="d"):
+        fields = display.request(2, action).split()
+        if (len(fields) != 6 or fields[:2] != [str(display.steps[2]), "find"] or fields[4:] != ["11", "6"]):
+            raise RuntimeError("Find changed the child cursor, input or CPR")
+        return int(fields[2]), int(fields[3])
+
+    def highlighted(bgr):
+        return find_highlight(_client(display.user, display.window), cell, bgr)
+
+    native.chord(control, shift, ord("F"))
+    opened = columns, rows - 2
+    display.until(lambda: grid() == opened, "Find did not shrink the primary application grid")
+    native.chord(ord("E"))
+    display.until(lambda: highlighted(bytes((90, 190, 221))), "Find did not highlight the base letter")
+    native.chord(0x1B)
+    display.until(lambda: grid() == (columns, rows), "Escape did not restore the application grid")
+    display.until(lambda: highlighted(bytes((218, 155, 89))), "Find did not keep the selected cell")
+    previous = native.sequence()
+    native.chord(control, shift, ord("C"))
+
+    def new_sequence():
+        current = native.sequence()
+        return current if current != previous else None
+
+    owned = display.until(new_sequence, "Find copy did not change the clipboard")
+    native.owned_clipboard(owned)
+    native.chord(control, shift, ord("V"))
+    if grid("f") != (columns, rows):
+        raise RuntimeError("Find paste changed the application grid")
+    return {"grids": [opened, (columns, rows)], "native_xy": [11, 6], "cell_px": cell,
+            "highlight_and_selection": True, "pasted_utf8_hex": "65"}
+
+
 def exercise_hosted(display, pid):
     """Copy a history selection in tab 2, then verify a bracketed paste in tab 1."""
     control, shift = 0x11, 0x10
@@ -163,6 +222,7 @@ def exercise_hosted(display, pid):
     x, y = sample["marker_px"]
     cw, ch = sample["cell_px"]
     display.until(lambda: locate() == (x, y + ch, cw, ch), "tab 2 did not paint its main page")
+    find = exercise_find(display, native, sample)
     native.chord(control, ord("L"))
     display.until(lambda: locate() is None, "Ctrl+L did not remove the main page marker")
     after = cursor("c", 1, 1)
@@ -190,7 +250,7 @@ def exercise_hosted(display, pid):
     display.until(lambda: locate(1) is None, "tab 2 did not regain its live page")
     restored = cursor("c", 1, 1)
     display.hosted_clipboard_sequence = native.owned_clipboard(copied)
-    return {"before_clear": before, "after_clear": after, "after_switch": restored,
+    return {"before_clear": before, "after_clear": after, "after_switch": restored, "find": find,
             "history_marker_px": [hx, hy], "source_tab": 2, "destination_tab": 1,
             "selection_utf8_hex": "A中e\u0301|Z".encode().hex(),
             "bracketed_paste": True, "next_key": ".", "input": "SendInput"}

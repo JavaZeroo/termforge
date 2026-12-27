@@ -149,7 +149,8 @@ void observe(const char* tab) {
             std::fprintf(file, "%d cursor %d %d ", step, info.dwCursorPosition.X, info.dwCursorPosition.Y);
             for (unsigned char byte : reply) std::fprintf(file, "%02x", static_cast<unsigned>(byte));
             std::fputc('\n', file);
-        } else if (action == 'p' || action == 's' || action == 'q' || action == 'j' || action == 'n') {
+        } else if (action == 'p' || action == 's' || action == 'q' || action == 'j' || action == 'n' ||
+                   action == 'd' || action == 'f') {
             // The unmodified product has a main-page caret in the second tab.
             // A CPR below is also an input fence: preedit, extra commits, or
             // Escape leaking to the child would precede that exact response.
@@ -158,6 +159,9 @@ void observe(const char* tab) {
             if (action == 's') write(output, L"\x1b[14;19H");
             if (action == 'j') expect_input(L"\u4f60\u597d");
             if (action == 'n') expect_input(L"ni'hao");
+            // A literal Find copy of the base must not also paste its
+            // combining mark. An extra unit fails the following CPR fence.
+            if (action == 'f') expect_input(L"e");
             const auto reply = cpr();
             CONSOLE_SCREEN_BUFFER_INFO info{};
             check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
@@ -165,7 +169,8 @@ void observe(const char* tab) {
             check(r.Left == 0 && r.Top == 0 && r.Right + 1 == info.dwSize.X && r.Bottom + 1 == info.dwSize.Y);
             const auto& pos = info.dwCursorPosition;
             check(reply == "\x1b[" + std::to_string(pos.Y + 1) + ";" + std::to_string(pos.X + 1) + "R");
-            std::fprintf(file, "%d ime %d %d %d %d\n", step, info.dwSize.X, info.dwSize.Y, pos.X, pos.Y);
+            const auto kind = action == 'd' || action == 'f' ? "find" : "ime";
+            std::fprintf(file, "%d %s %d %d %d %d\n", step, kind, info.dwSize.X, info.dwSize.Y, pos.X, pos.Y);
         } else if (action == 'b') {
             check(id == "1" && alternate);
             write(output, L"\x1b[?2004h\x1b[8;1H");
