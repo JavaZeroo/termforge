@@ -1,0 +1,936 @@
+{
+  "schema": "termforge-r2-qt-joint-review-v1",
+  "product": {
+    "source": "3bf89910d7e9fdb415b75f0291191c4d91d32141",
+    "source_tree": "cfbf2fc5181b9af27b6fe8b13cab64d686d02a1f",
+    "build": "VS 18 2026 x64 Release, MSVC 14.44.35207",
+    "qt": "6.10.3",
+    "msvc_runtime": "14.51.36247.0",
+    "backend": "1.25.260930003-termforge.19",
+    "zip_sha256": "6f0944ffd783cbaaab986ee2942c3d719b4b790580adfca375d8b8a70f71f09d",
+    "manifest_sha256": "eef8bbef3369a38401a3cc732b0f0b46001e5d1f2ee6e326eef6d4d96a4d66f5",
+    "entry": "termforge_qt_shell.exe",
+    "entry_sha256": "99d87f553a8ac651ef38e61884acefdd0304341e68f7e02ead902408e6a46029",
+    "files": 63,
+    "grid_observer_sha256": "a635f8c4ff9a3bc8bcfd7711156a5a9214e77997e88eae776ec872c4b5e3e6a5",
+    "ui_observer_sha256": "07b83c5dd35c78823d42d19c7496f769b2f53659c6f4edefd23997b9e54df4af",
+    "file_tree_sha256": "f746fcef769effb83ba936e9b41e2bed7b793853f402f5da79de26cb106cbede"
+  },
+  "workflows": {
+    "verification": 52104973848,
+    "qt_push": 52104950658,
+    "regression_push": 52104950753,
+    "hosted_build_job": 161114511105,
+    "runner": ["windows-2025-vs2026","20261213.340.1"]
+  },
+  "local": {
+    "os": "Windows 11 Pro x64 26100.9711",
+    "desktop": "Private non-input desktop. Qt offscreen for the separate protocol and original Vim samples.",
+    "monitors": [[0,0,2560,1440],[2560,-197,3640,1723]],
+    "both_monitor_dpi": [[96,96],[96,96]],
+    "single_monitor_gate": [
+      {
+        "flags": ["--expected-dpi","96","--eight-tabs"],
+        "outcome": "stopped at require_monitor (two physical outputs)"
+      },
+      {
+        "flags": ["--eight-tabs"],
+        "outcome": "stopped at qt_archive_peers.exercise (single monitor required)"
+      }
+    ],
+    "standard_checks": [
+      {
+        "context": "original-default",
+        "exit": 37,
+        "job_after": {
+          "active": 0,
+          "total": 11,
+          "terminated": 0
+        },
+        "stable_grids": [[80,24],[80,24],[72,21],[72,21],[80,24],[80,24]],
+        "transient_grids": [{"tab":1,"phase":"restored","step":6,"previous":[72,21],"expected":[80,24]}]
+      },
+      {
+        "context": "original-unicode",
+        "exit": 37,
+        "job_after": {
+          "active": 0,
+          "total": 11,
+          "terminated": 0
+        },
+        "stable_grids": [[80,24],[80,24],[72,21],[72,21],[80,24],[80,24]],
+        "transient_grids": []
+      }
+    ],
+    "standard_applications": {
+      "input": "WM_CHAR",
+      "vim_grid": [[80,24],[60,12]],
+      "vim_file_hex": "54465f43414e4449444154455f5455490a",
+      "vim_sha256": "2e0fda63a89171adfc46c9417d5105cc39ed778cc69a890b83a4eabc34e7646a",
+      "msys_sha256": "3096d2ba9be20e90be1399edd391bac65d84bc387f5a419b502c9b326081930f",
+      "more_sha256": "dea4ed8963aef4c8ce4aa1491410f614fd6d9b0e07737a9b634612adad731630",
+      "pager_grid": [[80,24],[78,24],[60,24]],
+      "pager_first_lines": [1,24,24,25],
+      "pager_percent": [22,45,45,46],
+      "pager_client_rows_checked": 96,
+      "restored_cmd_result": 750
+    },
+    "additional_checks": {
+      "scope": "Two 96 DPI outputs, no movement. Replacement precondition used only for two local Python checks. No single-screen acceptance.",
+      "observer_sha256_before_after": {
+        "tools/qt_archive_cycles.py": ["c12c7986299e2c4dce5dae83e22e5b883ca1f987df3290616b074002eaddb046","52902a54348c4b5db340fbe6096e79b386015b291491d2489a76a886643997ae"],
+        "tools/qt_archive_peers.py": ["6f1debfbb2c0911780562707abe4178ca70bd669a3ef721b35a36cc3c3f4edfd","dff019c861547306ba6d8d593e5da7af5c1e2fb617b487de36b103d7035cbe7c"]
+      },
+      "required_monitor_index": 0,
+      "required_window_dpi": 96,
+      "required_monitor_rectangles": [[0,0,2560,1440],[2560,-197,3640,1723]],
+      "required_monitor_dpi": [[96,96],[96,96]],
+      "job_after": {
+        "eight": {
+          "active": 0,
+          "total": 25,
+          "terminated": 0
+        },
+        "cycles": {
+          "active": 0,
+          "total": 51,
+          "terminated": 0
+        }
+      },
+      "eight": {
+        "simultaneous": 8,
+        "idle_before": [[80,24],[80,24],[80,24],[80,24],[80,24],[80,24]],
+        "idle_after": [[80,24],[80,24],[80,24],[80,24],[80,24],[80,24]],
+        "first_key_hex": ["33","34","35","36","37","38"],
+        "control_cmd_exit": 91,
+        "control_client_exit": 91,
+        "observer_commands": [7,4,4,4,4,4]
+      },
+      "cycles": 12,
+      "cycle_lines": 2048,
+      "client_raster_rows": 216,
+      "client_raster_layout_families": ["Courier New","Roboto Mono","Segoe UI Emoji","SimSun"],
+      "glyph_hash_mismatches": 0
+    },
+    "separate_probes": [
+      [{"scenario":"font-zoom","steps":73,"menu_steps":6,"cleanup_verified":true},{"active":0,"total":22,"terminated":0}],
+      [{"scenario":"find-grid","cases":10,"steps":74,"attribute_steps":5,"cleanup_verified":true},{"active":0,"total":24,"terminated":0}],
+      [{"scenario":"find-navigation","cases":16,"steps":198,"positions":152,"cleanup_verified":true},{"active":0,"total":34,"terminated":0}],
+      [{"scenario":"local-clear","cases":13,"immediate_key":true,"native_grid":true,"history":true,"cleanup_verified":true},{"active":0,"total":28,"terminated":0}],
+      [{"scenario":"erase-display","steps":84,"cleanup_verified":true},{"active":0,"total":34,"terminated":0}],
+      [{"scenario":"selective-erase","steps":77,"cleanup_verified":true},{"active":0,"total":30,"terminated":0}]
+    ],
+    "frozen_app": "Vim 9.1 patches 1–532, Git for Windows 2.46.0",
+    "sha256": {
+      "msys-2.0.dll": "3096d2ba9be20e90be1399edd391bac65d84bc387f5a419b502c9b326081930f",
+      "vim.exe": "2e0fda63a89171adfc46c9417d5105cc39ed778cc69a890b83a4eabc34e7646a",
+      "qt_vim_test.exe": "352ab3b8a8fb6833fb754f8bf25f7bb5af63cf6ee9e44a104a73e31f92fb2065",
+      "conpty-backend/conpty.dll": "0f0d90034eed55841137365649e7375bbf62e2c5453dcd6ddda8048ae3d52398",
+      "conpty-backend/OpenConsole.exe": "9cfba50f07696b02cbe587f8177ef61478bc86993b1a31381c91eab8853970df",
+      "qt_query_reply_test.exe": "a3c1412fde1e6ff8aa67bfb097812b341961aa3afe26d472bfe6c21540ec563f"
+    },
+    "app_cases": [
+      {
+        "scenario": "vim-font-zoom-edit",
+        "individual_run_variant_indices": [0,0,0,0,1,1,0,0,0,1],
+        "ordered_input_variants_hex": [
+          "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b3152691b5b313b315254465f43414e4449441b5b313b313052411b5b313b313152541b5b313b313252451b5b313b3133525f1b5b313b313452545549",
+          "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b31521b5b313b31526954465f43414e4449441b5b313b313052411b5b313b313152541b5b313b313252451b5b313b3133525f1b5b313b313452545549"
+        ],
+        "rounds": 10,
+        "saved_hex": "54465f43414e4449444154455f5455490a",
+        "file_bytes": 17,
+        "shell_answer": 750,
+        "entry": "80x24",
+        "each_job_after": {
+          "active": 0,
+          "total": 5,
+          "terminated": 0
+        },
+        "cpr_after_da2_before_i_per_round": [1,1,1,1,2,2,1,1,1,2]
+      },
+      {
+        "scenario": "vim-edit-live-resize",
+        "individual_run_variant_indices": [0,0,1,0,0,0,0,2,0,0],
+        "ordered_input_variants_hex": [
+          "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b3152691b5b313b315254465f43414e4449444154455f1b5b313b313452545549",
+          "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b3063691b5b313b31521b5b313b315254465f43414e4449444154455f1b5b313b313452545549",
+          "1b5b323b32521b5b333b31521b5b313b31521b5b3e36353b3333303b30631b5b313b31521b5b313b31526954465f43414e4449444154455f1b5b313b313452545549"
+        ],
+        "rounds": 10,
+        "saved_hex": "54465f43414e4449444154455f5455490a",
+        "file_bytes": 17,
+        "shell_answer": 750,
+        "entry": "80x24",
+        "each_job_after": {
+          "active": 0,
+          "total": 5,
+          "terminated": 0
+        },
+        "cpr_after_da2_before_i_per_round": [1,1,0,1,1,1,1,2,1,1]
+      }
+    ],
+    "additional_offscreen": {
+      "checks": 45,
+      "executables": 11,
+      "total_processes": 322,
+      "active_after": 0,
+      "terminated": 0,
+      "system_clipboard": false,
+      "other_checks_with_separate_programs": true
+    }
+  },
+  "static_names": {
+    "scope": "PE name references only. System32 filenames refer to the review machine. No loader-path, API availability, symbol resolution, dynamic load, clean-machine or release claim.",
+    "objects": 26,
+    "independent_import_list": "GNU objdump (Binutils for MinGW-W64 x86_64, built by Brecht Sanders, r3) 2.47.20260726",
+    "references": {
+      "package": ["msvcp140.dll","msvcp140_1.dll","msvcp140_2.dll","qt6core.dll","qt6gui.dll","qt6network.dll","qt6widgets.dll","vcruntime140.dll","vcruntime140_1.dll"],
+      "api_set_names": [
+        "api-ms-win-core-com-l1-1-0.dll",
+        "api-ms-win-core-debug-l1-1-0.dll",
+        "api-ms-win-core-errorhandling-l1-1-0.dll",
+        "api-ms-win-core-fibers-l1-1-0.dll",
+        "api-ms-win-core-file-l1-1-0.dll",
+        "api-ms-win-core-file-l1-2-0.dll",
+        "api-ms-win-core-file-l1-2-2.dll",
+        "api-ms-win-core-file-l2-1-0.dll",
+        "api-ms-win-core-handle-l1-1-0.dll",
+        "api-ms-win-core-heap-l1-1-0.dll",
+        "api-ms-win-core-heap-l2-1-0.dll",
+        "api-ms-win-core-heap-obsolete-l1-1-0.dll",
+        "api-ms-win-core-interlocked-l1-1-0.dll",
+        "api-ms-win-core-io-l1-1-0.dll",
+        "api-ms-win-core-largeinteger-l1-1-0.dll",
+        "api-ms-win-core-libraryloader-l1-2-0.dll",
+        "api-ms-win-core-libraryloader-l1-2-1.dll",
+        "api-ms-win-core-localization-l1-2-0.dll",
+        "api-ms-win-core-memory-l1-1-0.dll",
+        "api-ms-win-core-namedpipe-l1-1-0.dll",
+        "api-ms-win-core-path-l1-1-0.dll",
+        "api-ms-win-core-processenvironment-l1-1-0.dll",
+        "api-ms-win-core-processthreads-l1-1-0.dll",
+        "api-ms-win-core-processthreads-l1-1-1.dll",
+        "api-ms-win-core-profile-l1-1-0.dll",
+        "api-ms-win-core-psapi-l1-1-0.dll",
+        "api-ms-win-core-realtime-l1-1-0.dll",
+        "api-ms-win-core-registry-l1-1-0.dll",
+        "api-ms-win-core-registry-l2-1-0.dll",
+        "api-ms-win-core-rtlsupport-l1-1-0.dll",
+        "api-ms-win-core-shlwapi-legacy-l1-1-0.dll",
+        "api-ms-win-core-sidebyside-l1-1-0.dll",
+        "api-ms-win-core-string-l1-1-0.dll",
+        "api-ms-win-core-synch-l1-1-0.dll",
+        "api-ms-win-core-synch-l1-2-0.dll",
+        "api-ms-win-core-synch-l1-2-1.dll",
+        "api-ms-win-core-sysinfo-l1-1-0.dll",
+        "api-ms-win-core-threadpool-l1-2-0.dll",
+        "api-ms-win-core-util-l1-1-0.dll",
+        "api-ms-win-core-version-l1-1-0.dll",
+        "api-ms-win-core-winrt-error-l1-1-0.dll",
+        "api-ms-win-core-winrt-l1-1-0.dll",
+        "api-ms-win-core-winrt-string-l1-1-0.dll",
+        "api-ms-win-core-wow64-l1-1-1.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "api-ms-win-eventing-provider-l1-1-0.dll",
+        "api-ms-win-ntuser-sysparams-l1-1-0.dll",
+        "api-ms-win-shcore-obsolete-l1-1-0.dll",
+        "api-ms-win-shcore-scaling-l1-1-1.dll",
+        "api-ms-win-shell-namespace-l1-1-0.dll",
+        "ext-ms-win-uiacore-l1-1-0.dll",
+        "ext-ms-win-uiacore-l1-1-1.dll"
+      ],
+      "system32_names": [
+        "advapi32.dll",
+        "authz.dll",
+        "bcrypt.dll",
+        "comdlg32.dll",
+        "crypt32.dll",
+        "d2d1.dll",
+        "d3d11.dll",
+        "d3d12.dll",
+        "d3d9.dll",
+        "d3dcompiler_47.dll",
+        "dnsapi.dll",
+        "dwmapi.dll",
+        "dwrite.dll",
+        "dxgi.dll",
+        "gdi32.dll",
+        "icu.dll",
+        "icuuc.dll",
+        "imm32.dll",
+        "iphlpapi.dll",
+        "kernel32.dll",
+        "mpr.dll",
+        "ncrypt.dll",
+        "netapi32.dll",
+        "ntdll.dll",
+        "ole32.dll",
+        "oleaut32.dll",
+        "propsys.dll",
+        "secur32.dll",
+        "setupapi.dll",
+        "shell32.dll",
+        "shlwapi.dll",
+        "uiautomationcore.dll",
+        "user32.dll",
+        "userenv.dll",
+        "usp10.dll",
+        "uxtheme.dll",
+        "version.dll",
+        "winhttp.dll",
+        "winmm.dll",
+        "ws2_32.dll",
+        "wtsapi32.dll"
+      ],
+      "unlocated": []
+    },
+    "delay_imports": {
+      "conpty-backend/OpenConsole.exe": ["icu.dll"]
+    }
+  },
+  "scope": {
+    "windows_11_single_monitor_96": null,
+    "windows_11_single_monitor_144": null,
+    "windows_11_real_pinyin": null,
+    "clean_windows_11": null,
+    "cross_monitor": null,
+    "presented_done": null,
+    "public_release": false,
+    "r2_accepted": false,
+    "performance_equivalence": null
+  },
+  "fonts": {
+    "schema": "termforge-qt-host-fallback-check-v1",
+    "run": 52104973848,
+    "job": 161114511105,
+    "source": "3bf89910d7e9fdb415b75f0291191c4d91d32141",
+    "windows_11_offscreen": {
+      "host_font_families": 180,
+      "offscreen_fallback_verified": true,
+      "echo_sha256": "96ae6f16c2e6449673b10871fc10881c11566a2de150a5dcb759ebca55628028",
+      "receiver_sha256": "32a5695a4b750861291df737ed9c8d4e7a92726172d6f275ba6c88790fd13f1e",
+      "cjk_input_hex": "e6b189e5ad97e7bb88e7abaf",
+      "ordered_cells": [
+        {
+          "utf8": "e6b189",
+          "shaped": "e6b189",
+          "width": 2,
+          "fonts": ["DengXian"],
+          "missing": 0,
+          "ink": 85
+        },
+        {
+          "utf8": "e5ad97",
+          "shaped": "e5ad97",
+          "width": 2,
+          "fonts": ["DengXian"],
+          "missing": 0,
+          "ink": 71
+        },
+        {
+          "utf8": "e7bb88",
+          "shaped": "e7bb88",
+          "width": 2,
+          "fonts": ["DengXian"],
+          "missing": 0,
+          "ink": 110
+        },
+        {
+          "utf8": "e7abaf",
+          "shaped": "e7abaf",
+          "width": 2,
+          "fonts": ["DengXian"],
+          "missing": 0,
+          "ink": 118
+        }
+      ]
+    },
+    "windows_server_2025_offscreen": {
+      "host_font_families": 57,
+      "offscreen_fallback_verified": false,
+      "echo_sha256": "96ae6f16c2e6449673b10871fc10881c11566a2de150a5dcb759ebca55628028",
+      "receiver_sha256": "32a5695a4b750861291df737ed9c8d4e7a92726172d6f275ba6c88790fd13f1e",
+      "cjk_input_hex": "e6b189e5ad97e7bb88e7abaf",
+      "ordered_cells": [
+        {
+          "utf8": "e6b189",
+          "shaped": "e6b189",
+          "width": 2,
+          "fonts": ["Roboto Mono"],
+          "missing": 1,
+          "ink": 0
+        },
+        {
+          "utf8": "e5ad97",
+          "shaped": "e5ad97",
+          "width": 2,
+          "fonts": ["Malgun Gothic"],
+          "missing": 0,
+          "ink": 51
+        },
+        {
+          "utf8": "e7bb88",
+          "shaped": "e7bb88",
+          "width": 2,
+          "fonts": ["Roboto Mono"],
+          "missing": 1,
+          "ink": 0
+        },
+        {
+          "utf8": "e7abaf",
+          "shaped": "e7abaf",
+          "width": 2,
+          "fonts": ["Malgun Gothic"],
+          "missing": 0,
+          "ink": 91
+        }
+      ]
+    },
+    "windows_11_qwindows": [
+      {
+        "utf8": "e6b189",
+        "fonts": ["SimSun"],
+        "glyphs": [8825],
+        "missing": 0,
+        "client_ink": [25,16],
+        "cell_dip": [9,22],
+        "dpi": 96
+      },
+      {
+        "utf8": "e5ad97",
+        "fonts": ["SimSun"],
+        "glyphs": [4487],
+        "missing": 0,
+        "client_ink": [34,15],
+        "cell_dip": [9,22],
+        "dpi": 96
+      },
+      {
+        "utf8": "e7bb88",
+        "fonts": ["SimSun"],
+        "glyphs": [13560],
+        "missing": 0,
+        "client_ink": [32,16],
+        "cell_dip": [9,22],
+        "dpi": 96
+      }
+    ],
+    "physical_presentation": null,
+    "windows_server_2025_qwindows_96": [
+      {
+        "utf8": "e6b189",
+        "fonts": ["SimSun"],
+        "glyphs": [8825],
+        "missing": 0,
+        "client_ink": [25,16],
+        "cell_dip": [9,22],
+        "dpi": 96
+      },
+      {
+        "utf8": "e5ad97",
+        "fonts": ["MS UI Gothic"],
+        "glyphs": [5072],
+        "missing": 0,
+        "client_ink": [33,15],
+        "cell_dip": [9,22],
+        "dpi": 96
+      },
+      {
+        "utf8": "e7bb88",
+        "fonts": ["SimSun"],
+        "glyphs": [13560],
+        "missing": 0,
+        "client_ink": [32,16],
+        "cell_dip": [9,22],
+        "dpi": 96
+      }
+    ],
+    "windows_server_2025_qwindows_144": [
+      {
+        "utf8": "e6b189",
+        "fonts": ["SimSun"],
+        "glyphs": [8825],
+        "missing": 0,
+        "client_ink": [115,59],
+        "cell_dip": [9,22],
+        "dpi": 144
+      },
+      {
+        "utf8": "e5ad97",
+        "fonts": ["MS UI Gothic"],
+        "glyphs": [5072],
+        "missing": 0,
+        "client_ink": [109,53],
+        "cell_dip": [9,22],
+        "dpi": 144
+      },
+      {
+        "utf8": "e7bb88",
+        "fonts": ["SimSun"],
+        "glyphs": [13560],
+        "missing": 0,
+        "client_ink": [122,66],
+        "cell_dip": [9,22],
+        "dpi": 144
+      }
+    ]
+  },
+  "hosted": {
+    "same_build_application_tests": [
+      {
+        "scenario": "vim-fixed-grid-edit",
+        "runs": 4,
+        "job_after_each": {
+          "active": 0,
+          "total": 5,
+          "terminated": 0
+        },
+        "returned_cmd": 750,
+        "save_hex": "54465f43414e4449444154455f5455490a",
+        "cpr_after_da2_before_i_per_round": [1,2,2,1],
+        "final_startup_cursor_per_round": [[1,1],[1,1],[1,1],[1,1]]
+      },
+      {
+        "scenario": "vim-fixed-grid-clipboard-paste",
+        "runs": 10,
+        "job_after_each": {
+          "active": 0,
+          "total": 5,
+          "terminated": 0
+        },
+        "returned_cmd": 750,
+        "save_hex": "54465f43414e4449444154455f545549e4b8ad2d5a0a",
+        "cpr_after_da2_before_i_per_round": [1,1,1,1,1,1,1,1,1,1],
+        "final_startup_cursor_per_round": [[3,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1]]
+      },
+      {
+        "scenario": "more-pager-resize",
+        "runs": 1,
+        "job_after_each": {
+          "active": 0,
+          "total": 5,
+          "terminated": 0
+        },
+        "returned_cmd": 750,
+        "more_sha256": "dea4ed8963aef4c8ce4aa1491410f614fd6d9b0e07737a9b634612adad731630",
+        "input_hex": "200d1b5b32343b31385271"
+      },
+      {
+        "scenario": "vim-font-zoom-edit",
+        "runs": 1,
+        "job_after_each": {
+          "active": 0,
+          "total": 5,
+          "terminated": 0
+        },
+        "returned_cmd": 750,
+        "save_hex": "54465f43414e4449444154455f5455490a",
+        "cpr_after_da2_before_i_per_round": [1],
+        "final_startup_cursor_per_round": [[1,1]]
+      },
+      {
+        "scenario": "vim-edit-live-resize",
+        "runs": 10,
+        "job_after_each": {
+          "active": 0,
+          "total": 5,
+          "terminated": 0
+        },
+        "returned_cmd": 750,
+        "save_hex": "54465f43414e4449444154455f5455490a",
+        "cpr_after_da2_before_i_per_round": [1,1,1,1,1,1,1,2,1,1],
+        "final_startup_cursor_per_round": [[1,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1]]
+      },
+      {
+        "scenario": "vim-live-resize-clipboard-roundtrip",
+        "runs": 1,
+        "job_after_each": {
+          "active": 0,
+          "total": 5,
+          "terminated": 0
+        },
+        "returned_cmd": 750,
+        "save_hex": "54465f43414e4449444154455f545549e4b8ad2d5a0a",
+        "cpr_after_da2_before_i_per_round": [1],
+        "final_startup_cursor_per_round": [[1,1]]
+      }
+    ],
+    "modules": ["Qt6Core.dll","Qt6Gui.dll","Qt6Widgets.dll","conpty.dll","msvcp140.dll","msvcp140_1.dll","msvcp140_2.dll","qwindows.dll","vcruntime140.dll","vcruntime140_1.dll"],
+    "natural": {
+      "shells": 2,
+      "bundled_hosts": 2,
+      "second_exit": 23,
+      "first_exit": 37,
+      "environment_isolated_and_retained": true,
+      "display": null
+    },
+    "closed": {
+      "shells": 2,
+      "bundled_hosts": 2,
+      "second_exit": 91,
+      "first_exit": 91
+    },
+    "failure_dialogs": {
+      "missing_font": ["The bundled Roboto Mono font could not be loaded","TermForge startup failed",1],
+      "missing_host": ["cmd — startup failed","TermForge — local shells",0],
+      "changed_dll": ["cmd — startup failed","TermForge — local shells",0]
+    },
+    "applications": {
+      "input": "SendInput",
+      "vim_grid": [[80,24],[60,12]],
+      "vim_file_hex": "54465f43414e4449444154455f54554941e4b8ad65cc817c5a0a",
+      "vim_sha256": "2e0fda63a89171adfc46c9417d5105cc39ed778cc69a890b83a4eabc34e7646a",
+      "msys_sha256": "3096d2ba9be20e90be1399edd391bac65d84bc387f5a419b502c9b326081930f",
+      "more_sha256": "dea4ed8963aef4c8ce4aa1491410f614fd6d9b0e07737a9b634612adad731630",
+      "pager_grid": [[80,24],[78,24],[60,24]],
+      "pager_first_lines": [1,24,24,25],
+      "pager_percent": [22,45,45,46],
+      "pager_client_rows_checked": 96,
+      "restored_cmd_result": 750
+    },
+    "archive_observations": [
+      {
+        "job": 161129526344,
+        "monitor": [0,0,1024,768],
+        "monitor_dpi": [96,96],
+        "dpi": 96,
+        "grids": [["first",[80,24]],["second",[80,24]],["smaller",[72,21]],["first-reactivated",[72,21]],["restored",[80,24]],["second-reactivated",[80,24]]],
+        "hidden": [[80,24],[72,21]],
+        "zoom": [
+          ["out",[742,604],[50,93],[8,20],[90,26],8,[0,44,28,10,44,24,34,0]],
+          ["restore-out",[742,604],[55,99],[9,22],[80,24],9,[0,55,29,12,51,42,44,0]],
+          ["in",[742,604],[60,102],[10,23],[72,22],10,[0,66,36,13,59,45,50,0]],
+          ["restore-in",[742,604],[55,99],[9,22],[80,24],9,[0,55,29,12,51,42,44,0]]
+        ],
+        "two_tab_pinyin": {
+          "events": [
+            ["initial",[10,9],0,[241,311],[]],
+            ["composing",[10,9],232,[241,311],[[238,314,863,387]]],
+            ["moved",[18,13],232,[313,399],[[238,314,863,387]]],
+            ["resized",[18,13],232,[313,399],[[238,314,863,387]]],
+            ["committed",[18,13],0,[313,399],[]],
+            ["before-cancel",[18,13],232,[313,399],[[310,402,974,446]]],
+            ["cancelled",[18,13],0,[313,399],[]],
+            ["before-switch",[18,13],232,[313,399],[[310,402,974,446]]]
+          ],
+          "ownership": [
+            ["initial",null],
+            ["composing",{"terminal":232,"candidate":0}],
+            ["moved",{"terminal":191,"candidate":41}],
+            ["resized",{"terminal":191,"candidate":41}],
+            ["committed",null],
+            ["before-cancel",{"terminal":232,"candidate":0}],
+            ["cancelled",null],
+            ["before-switch",{"terminal":232,"candidate":0}]
+          ],
+          "received_hex": ["e4bda0e5a5bd","6e692768616f"],
+          "job_after": {
+            "active": 0,
+            "total": 7,
+            "terminated": 0
+          }
+        },
+        "eight_tabs": {
+          "private_job_after": {
+            "active": 0,
+            "total": 25,
+            "terminated": 0
+          },
+          "front_job_after": {
+            "active": 0,
+            "total": 25,
+            "terminated": 0
+          },
+          "receivers": {
+            "simultaneous": 8,
+            "idle_before": [[80,24],[80,24],[80,24],[80,24],[80,24],[80,24]],
+            "idle_after": [[80,24],[80,24],[80,24],[80,24],[80,24],[80,24]],
+            "first_key_hex": ["33","34","35","36","37","38"],
+            "control_cmd_exit": 91,
+            "control_client_exit": 91,
+            "observer_commands": [7,4,4,4,4,4]
+          },
+          "visible_samples": [
+            {
+              "phase": "zoom-out",
+              "matched": 21
+            },
+            {
+              "phase": "zoom-restore-out",
+              "matched": 21
+            },
+            {
+              "phase": "zoom-in",
+              "matched": 21
+            },
+            {
+              "phase": "zoom-restore-in",
+              "matched": 21
+            },
+            {
+              "phase": "find-highlight",
+              "matched": 3
+            },
+            {
+              "phase": "find-selection",
+              "matched": 3
+            },
+            {
+              "phase": "history",
+              "matched": 3
+            },
+            {
+              "phase": "glyph-default",
+              "matched": 12
+            },
+            {
+              "phase": "glyph-reverse",
+              "matched": 12
+            },
+            {
+              "phase": "glyph-bright",
+              "matched": 12
+            }
+          ],
+          "ime_events": [
+            ["initial",[241,311],[],null],
+            ["composing",[241,311],[[238,314,902,358]],{"terminal":232,"candidate":0}],
+            ["moved",[313,399],[[238,314,902,358]],{"terminal":232,"candidate":0}],
+            ["resized",[313,399],[[238,314,902,358]],{"terminal":232,"candidate":0}],
+            ["committed",[313,399],[],null],
+            ["before-cancel",[313,399],[[310,402,974,446]],{"terminal":232,"candidate":0}],
+            ["cancelled",[313,399],[],null],
+            ["before-switch",[313,399],[[310,402,974,446]],{"terminal":232,"candidate":0}]
+          ],
+          "received_hex": ["e4bda0e5a5bd","6e692768616f"],
+          "first_tab_no_extra": true
+        },
+        "pending_before_cpr": {
+          "initial": [],
+          "interactive": [],
+          "pinyin": []
+        },
+        "changes_during_cpr": [],
+        "cycles": 12,
+        "cycle_job_after": {
+          "active": 0,
+          "total": 51,
+          "terminated": 0
+        }
+      },
+      {
+        "job": 161129526329,
+        "monitor": [0,0,1920,1080],
+        "monitor_dpi": [144,144],
+        "dpi": 144,
+        "grids": [["first",[80,24]],["second",[80,24]],["smaller",[72,21]],["first-reactivated",[72,21]],["restored",[80,24]],["second-reactivated",[80,24]]],
+        "hidden": [[80,24],[72,21]],
+        "zoom": [
+          ["out",[1113,906],[75,140],[12,30],[90,26],12,[0,92,41,15,87,38,83,0]],
+          ["restore-out",[1113,906],[83,149],[13.5,33],[80,24],13,[0,114,114,46,112,66,97,0]],
+          ["in",[1113,906],[90,158],[15,36],[72,21],15,[0,117,148,56,117,66,98,0]],
+          ["restore-in",[1113,906],[83,149],[13.5,33],[80,24],13,[0,114,114,46,112,66,97,0]]
+        ],
+        "two_tab_pinyin": {
+          "events": [
+            ["initial",[10,9],0,[161,425],[]],
+            ["composing",[10,9],473,[161,425],[[156,430,1094,537]]],
+            ["moved",[18,13],473,[269,557],[[156,430,1094,537]]],
+            ["resized",[18,13],473,[269,557],[[156,430,1094,537]]],
+            ["committed",[18,13],0,[269,557],[]],
+            ["before-cancel",[18,13],473,[269,557],[[264,562,1281,628]]],
+            ["cancelled",[18,13],0,[269,557],[]],
+            ["before-switch",[18,13],473,[269,557],[[264,562,1281,628]]]
+          ],
+          "ownership": [
+            ["initial",null],
+            ["composing",{"terminal":473,"candidate":0}],
+            ["moved",{"terminal":407,"candidate":66}],
+            ["resized",{"terminal":407,"candidate":66}],
+            ["committed",null],
+            ["before-cancel",{"terminal":473,"candidate":0}],
+            ["cancelled",null],
+            ["before-switch",{"terminal":473,"candidate":0}]
+          ],
+          "received_hex": ["e4bda0e5a5bd","6e692768616f"],
+          "job_after": {
+            "active": 0,
+            "total": 7,
+            "terminated": 0
+          }
+        },
+        "eight_tabs": {
+          "private_job_after": {
+            "active": 0,
+            "total": 25,
+            "terminated": 0
+          },
+          "front_job_after": {
+            "active": 0,
+            "total": 25,
+            "terminated": 0
+          },
+          "receivers": {
+            "simultaneous": 8,
+            "idle_before": [[80,24],[80,24],[80,24],[80,24],[80,24],[80,24]],
+            "idle_after": [[80,24],[80,24],[80,24],[80,24],[80,24],[80,24]],
+            "first_key_hex": ["33","34","35","36","37","38"],
+            "control_cmd_exit": 91,
+            "control_client_exit": 91,
+            "observer_commands": [7,4,4,4,4,4]
+          },
+          "visible_samples": [
+            {
+              "phase": "zoom-out",
+              "matched": 21
+            },
+            {
+              "phase": "zoom-restore-out",
+              "matched": 21
+            },
+            {
+              "phase": "zoom-in",
+              "matched": 21
+            },
+            {
+              "phase": "zoom-restore-in",
+              "matched": 21
+            },
+            {
+              "phase": "find-highlight",
+              "matched": 3
+            },
+            {
+              "phase": "find-selection",
+              "matched": 3
+            },
+            {
+              "phase": "history",
+              "matched": 3
+            },
+            {
+              "phase": "glyph-default",
+              "matched": 12
+            },
+            {
+              "phase": "glyph-reverse",
+              "matched": 12
+            },
+            {
+              "phase": "glyph-bright",
+              "matched": 12
+            }
+          ],
+          "ime_events": [
+            ["initial",[161,425],[],null],
+            ["composing",[161,425],[[156,430,1173,496]],{"terminal":473,"candidate":0}],
+            ["moved",[269,557],[[156,430,1173,496]],{"terminal":473,"candidate":0}],
+            ["resized",[269,557],[[156,430,1173,496]],{"terminal":473,"candidate":0}],
+            ["committed",[269,557],[],null],
+            ["before-cancel",[269,557],[[264,562,1281,628]],{"terminal":473,"candidate":0}],
+            ["cancelled",[269,557],[],null],
+            ["before-switch",[269,557],[[264,562,1281,628]],{"terminal":473,"candidate":0}]
+          ],
+          "received_hex": ["e4bda0e5a5bd","6e692768616f"],
+          "first_tab_no_extra": true
+        },
+        "pending_before_cpr": {
+          "initial": [],
+          "interactive": [],
+          "pinyin": []
+        },
+        "changes_during_cpr": [],
+        "cycles": 12,
+        "cycle_job_after": {
+          "active": 0,
+          "total": 51,
+          "terminated": 0
+        }
+      }
+    ],
+    "replacement": {
+      "qt_source_sha256": "383dc907816338f0cba72088a524c07458dfc69ce684ca9132fcc4fe91c24b0b",
+      "report_sha256": "6e4e6e124a27d7bb02222529100ef3366aad2a0b830b1c2aa52966586a61335e",
+      "replaced": [
+        "Qt6Core.dll",
+        "Qt6Gui.dll",
+        "Qt6Network.dll",
+        "Qt6Widgets.dll",
+        "generic/qtuiotouchplugin.dll",
+        "imageformats/qgif.dll",
+        "imageformats/qico.dll",
+        "imageformats/qjpeg.dll",
+        "networkinformation/qnetworklistmanager.dll",
+        "platforms/qwindows.dll",
+        "styles/qmodernwindowsstyle.dll",
+        "tls/qcertonlybackend.dll",
+        "tls/qschannelbackend.dll"
+      ],
+      "actually_observed_on_start": ["Qt6Core.dll","Qt6Gui.dll","Qt6Widgets.dll","platforms/qwindows.dll","styles/qmodernwindowsstyle.dll"],
+      "original_preserved": true,
+      "modified_copy_rejected": true,
+      "natural_job_after": {
+        "active": 0,
+        "total": 7,
+        "terminated": 0
+      },
+      "close_job_after": {
+        "active": 0,
+        "total": 5,
+        "terminated": 0
+      }
+    },
+    "application_count": 27,
+    "setup_unit_tests": 128,
+    "ctest_cases": 58,
+    "regular_ci": {
+      "run": 52104950753,
+      "windows": 142,
+      "ubuntu": 122,
+      "configuration": "separate synthetic regression build"
+    },
+    "separate_frontend_checks": [
+      {
+        "dpi": 96,
+        "glyph_rows": 216,
+        "eight_received_hex": ["6e692768616f03","f09f9982e4bda0e5a5bd","","","","","",""],
+        "exit_codes": [0,0,91,23,0,0,0,0],
+        "grids": [[88,21],[87,21],[98,23]],
+        "job_after": {
+          "active": 0,
+          "total": 18,
+          "terminated": 0
+        }
+      },
+      {
+        "dpi": 144,
+        "glyph_rows": 216,
+        "eight_received_hex": ["6e692768616f03","f09f9982e4bda0e5a5bd","","","","","",""],
+        "exit_codes": [0,0,91,23,0,0,0,0],
+        "grids": [[88,21],[87,21],[98,23]],
+        "job_after": {
+          "active": 0,
+          "total": 18,
+          "terminated": 0
+        }
+      }
+    ],
+    "input_legend": {
+      "two_tab_pinyin": "stage, cell, ink count, anchor px, popup rectangles",
+      "eight_tabs": "stage, anchor px, popup rectangles, ink ownership",
+      "zoom": "phase, client px, marker px, cell px, grid, advance, ink samples",
+      "grids": "phase, stable columns and rows"
+    }
+  }
+}

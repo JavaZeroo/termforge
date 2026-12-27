@@ -113,6 +113,21 @@ python -m tools.smoke_qt_archive local/restored `
 
 启动时实见从临时副本加载 Core、Gui、Widgets、qwindows 和 qmodernwindowsstyle。两个标签在 96 DPI 依次验证 80×24、72×21、80×24 及后台重新激活。自然退出和关闭两次外层 Job 共计 7 和 5 个进程，结束时活动数与强制终止数均为零。未观测到加载的其他八个模块没有功能通过结论。[两组 DLL 哈希、配置、网格与回收](data/r35-qt-replacement.json) · [先前构建路径失败](https://github.com/JavaZeroo/termforge/actions/runs/52060566904/job/160972389707)
 
+## 默认入口和应用的联合复核
+
+[固定源码 `3bf8991`](https://github.com/JavaZeroo/termforge/commit/3bf89910d7e9fdb415b75f0291191c4d91d32141) 的 [Windows 构建](https://github.com/JavaZeroo/termforge/actions/runs/52104973848/job/161114511105)、[单屏 96 DPI](https://github.com/JavaZeroo/termforge/actions/runs/52104973848/job/161129526344)、[单屏 144 DPI](https://github.com/JavaZeroo/termforge/actions/runs/52104973848/job/161129526329) 与本机从相同组件还原了同一份 ZIP。文件数 63，SHA-256 为 `6f0944ffd783cbaaab986ee2942c3d719b4b790580adfca375d8b8a70f71f09d`。[逐项身份与结果](data/r35-qt-product-verification.json)列出构建、字体、应用与不同环境的边界。后续证据整理提交没有重标这次构建。
+
+| 核对入口 | 结果与限制 |
+| --- | --- |
+| 原始 ZIP | 两台新托管机器各保留两页和[八页](r35-eight-receivers.md)两组。后台六页的首键、光标报告和退出分别核对。每台另做 12 轮，每轮输出 2048 行再收回新增页，最终 51 个进程全部退出。Vim 和 More 由测试提供。 |
+| 同一构建的独立程序 | 托管构建作业 27 组应用验证分别核对写入、文件和原 cmd 的 750。本机再用原 DLL 测十轮调节字号与十轮缩窗，记录[首键及启动回复交错](r28-application-matrix.md#插入模式首键与调整尺寸后的首键)。本机六组协议测试、另 45 个离屏场景各自使用自有 Job。 |
+| Windows 11 本机 | 两台 96 DPI 显示器。`--expected-dpi 96` 和单独 `--eight-tabs` 分别因单屏条件不满足停止。去掉这两个单屏专用参数后，以原工具、原生观察器和固定 Vim 验证两页。在常规路径和带中文空格的测试路径均核对了应用、错误提示与回收。 |
+| 本机补充观察 | 仅在 Python 观察器副本的 `qt_archive_cycles.exercise` 和 `qt_archive_peers.exercise` 对实测两屏设独立前置条件。枚举矩形、两台 DPI 及窗口归属均须符合记录。八页和 12 轮回收均通过。产品文件、原生观察器、输入和时限不变。没有移动窗口跨屏，也未据此记本机单屏通过。 |
+| 字体与拼音 | 托管离屏平台绘制“汉字终端”时“汉”和“终”缺字，测试输出 `host_fallback_verified=false`。本机离屏四字均有墨迹。两档托管原生窗口及本机 Windows 平台插件另测“汉”“字”“终”，逐字核对字形索引和两格墨迹，均可辨。两页组合时输出移位后，候选窗覆盖 41/232 和 66/473 个墨迹点。96 DPI 的首窗高度为 73 px，先前测得 71 px、10/232。两次左上角相同，不能把早期点数作为固定预期。[实测与试验修正](r30-hosted-pinyin.md#物理候选窗与文字遮挡)单独记录。 |
+| 文件和运行库 | 核对 26 个 AMD64 程序和动态库的导入名。常规导入名用 GNU objdump 交叉检查。`OpenConsole.exe` 另有延迟引用 `icu.dll`。静态名称不能证明加载路径。Qt 替换试验只改变临时副本，替换 13 个模块，实际观察到 5 个。 |
+
+本次 Windows 11 的真实拼音、单屏两档 DPI、无开发工具和 VC 运行库预装的干净环境均未核对。历史构建的单屏记录保留各自身份。未测实际物理刷新完成时刻。
+
 ## 保留项
 
 * 本机 Windows 11 的非输入桌面和 GitHub 托管 Windows Server 是不同环境。后者预装开发工具。尚无不含 SDK 和已安装 VC 运行库的干净 Windows 11 同包结果。

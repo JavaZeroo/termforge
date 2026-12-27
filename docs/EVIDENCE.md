@@ -8,6 +8,7 @@
 
 | 配置 | 证据定位 | 覆盖边界 |
 |---|---|---|
+| Qt 正式入口、应用与字体的联合验证（#28、#30、#35） | [环境与操作](research/r35-engineering-archive.md#默认入口和应用的联合复核) · [同构建数据](research/data/r35-qt-product-verification.json) · [Vim 首键时序](research/r28-application-matrix.md#插入模式首键与调整尺寸后的首键) | 63 件工程包的两档托管单屏与 Windows 11 双屏补充观察。分别记录独立应用测试、离屏缺字、原生字形、实际候选窗与回收。未核对干净 Windows 11 |
 | 同一 ZIP 的单屏显示与标签回收（#35） | [两档 DPI](research/r35-single-display.md) · [默认入口与独立程序](research/data/r35-single-display.json) · [切换期间两种时序与原失败](research/data/r35-grid-transition.json) · [激活标签时的原生尺寸与回复](research/r35-engineering-archive.md#激活标签时先核对原生尺寸) · [请求发布和读取反例](research/r35-engineering-archive.md#请求文件发布与控制台输入分开验收) · [默认入口八页、字形与半像素位置对照](research/r35-eight-receivers.md) | 两台新托管机分别测单屏 96 和 144 DPI。本机单屏 96 DPI 的非输入桌面单列。两种受控读取顺序不进入产品。 |
 | Windows x64 工程 ZIP（#35） | [同包校验、应用及保留项](research/r35-engineering-archive.md) · [各组 ZIP 身份与分环境记录](research/data/r35-same-archive.json) · [对应源码、替换和原 EXE](research/data/r35-qt-replacement.json) | 恢复 Qt 和 CRT 后核对文件、ZIP、进程加载、子进程网格、真实应用和错误提示。托管 Windows 不代替干净 Windows 11。 |
 | 终端字号与备用屏尺寸（#28、#30、#35） | [原版、用户确认与真实应用](research/r30-font-zoom.md) | 两轮 Shell、回环 Telnet 和双句柄控制，核对 73 个动作、字号下限、菜单、真实 Vim 连续重绘及首键。分别记录窗口、网格、光标及隐藏标签 |
