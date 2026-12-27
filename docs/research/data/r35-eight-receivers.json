@@ -1,0 +1,240 @@
+{
+  "schema": "termforge-archive-receivers-fonts-v1",
+  "product": {
+    "run": 52101288068,
+    "job": 161102573624,
+    "source": "b60fef4ef17d58101b93be5dea7b32881178531b",
+    "zip_sha256": "1cc30d089de65618cdb9300561350b57531efa785eddf033ebb99a6f579e8e6c",
+    "manifest_sha256": "cfb8f220f8bc401e6c23327af7e454026b20d9b73b01a1f05dc37f4d4f248026"
+  },
+  "controls": {
+    "simultaneous": 8,
+    "idle_before": [[80,24],[80,24],[80,24],[80,24],[80,24],[80,24]],
+    "idle_after": [[80,24],[80,24],[80,24],[80,24],[80,24],[80,24]],
+    "first_key_hex": ["33","34","35","36","37","38"],
+    "control_cmd_exit": 91,
+    "control_client_exit": 91,
+    "observer_commands": [7,4,4,4,4,4],
+    "each_eight_tab_job_after": {
+      "active": 0,
+      "total": 25,
+      "terminated": 0
+    },
+    "native_glyph_frames": 3,
+    "cpr_per_frame": 60,
+    "group_order": ["words","plain","vs16","marked","full"],
+    "summary": "SHA-256 over row order. Each cell digest is computed over RGB. The face uses concatenated cell tiles. Each row contributes the four raw SHA-256 digests for face, left bar, right bar and Z."
+  },
+  "windows11": {
+    "build": "26100.9711",
+    "display": [[0,0,2560,1440]],
+    "dpi": 96,
+    "private_desktop": true,
+    "eight_jobs": 1,
+    "observer_source": "111707d78e1a883d02412e06cffb5de45c07de69",
+    "observer_sha256": "8241260c2d1b44a62439d64af123526261c213af1869705f07eb5b70db970b01",
+    "reference_observations": 216,
+    "layout_fonts": ["Courier New","Roboto Mono","Segoe UI Emoji","SimSun"],
+    "per_reference_job_after": {
+      "active": 0,
+      "total": 4,
+      "terminated": 0
+    },
+    "supervisor_job_after": {
+      "total": 92,
+      "active": 0,
+      "terminated": 0
+    },
+    "reference_matches_entry_all_groups": true,
+    "tiles": {
+      "default": [
+        "a88e027fdf98243f8d3396aa5febd794bd55008be6c0c4c3f6a2d96b75b995c5",
+        "938e5589a378b4a8b75d694a9cc1215948b3535525824209337b6872f535f6b6",
+        "938e5589a378b4a8b75d694a9cc1215948b3535525824209337b6872f535f6b6",
+        "bfee45324db8b6526a294d9cf849058b5d481855dc57531c8e8d9974362202f7",
+        "bfee45324db8b6526a294d9cf849058b5d481855dc57531c8e8d9974362202f7"
+      ],
+      "reverse": [
+        "a88e027fdf98243f8d3396aa5febd794bd55008be6c0c4c3f6a2d96b75b995c5",
+        "e90e8e8441ed65e8c7c9bf9fadf71313386d1d47597e0d03d37d1563d95cfccc",
+        "e90e8e8441ed65e8c7c9bf9fadf71313386d1d47597e0d03d37d1563d95cfccc",
+        "c18265b4894ce88a63c4abfced6702d65463445ec9ec50b9fa17a335a49dcf7a",
+        "c18265b4894ce88a63c4abfced6702d65463445ec9ec50b9fa17a335a49dcf7a"
+      ],
+      "bright": [
+        "a88e027fdf98243f8d3396aa5febd794bd55008be6c0c4c3f6a2d96b75b995c5",
+        "f2633bc2bb66768bb07efd066ff3bd98365786e6fb508041748b722c9eb2befb",
+        "f2633bc2bb66768bb07efd066ff3bd98365786e6fb508041748b722c9eb2befb",
+        "b5b790f3654c268718ec48842cda07c5f95e4886b5f080d6c1ace488fcf432b7",
+        "b5b790f3654c268718ec48842cda07c5f95e4886b5f080d6c1ace488fcf432b7"
+      ]
+    }
+  },
+  "windows_server": {
+    "run": 52103927584,
+    "observer_source": "d182b99251ebd73d62d8e183d547c225922ebd39",
+    "records": [
+      {
+        "job": 161111079356,
+        "dpi": 96,
+        "display": [[0,0,1024,768]],
+        "observer_sha256": "4f4634043b58cd20dc139caebe3e0a5132021e56400049bfdea37b595de6fb11",
+        "private_eight_jobs": 1,
+        "hosted_eight_jobs": 3,
+        "last_hosted_eight_commands": [16,39],
+        "clipboard_text_utf8": "41e4b8ad65cc817c5a",
+        "pinyin_received_utf8": ["e4bda0e5a5bd","6e692768616f"],
+        "two_tab_input_first": [
+          ["composing",[241,311],[238,314,863,385],232,0],
+          ["moved",[313,399],[238,314,863,385],222,10],
+          ["resized",[313,399],[238,314,863,385],222,10]
+        ],
+        "eight_tab_input_later": [
+          ["composing",[241,311],[238,314,902,358],232,0],
+          ["moved",[313,399],[238,314,902,358],232,0],
+          ["resized",[313,399],[238,314,902,358],232,0]
+        ],
+        "foreground_vs_printed_frames": 9,
+        "last_glyph_screen_matches": [
+          {
+            "phase": "glyph-default",
+            "matched": 12
+          },
+          {
+            "phase": "glyph-reverse",
+            "matched": 12
+          },
+          {
+            "phase": "glyph-bright",
+            "matched": 12
+          }
+        ],
+        "tiles": {
+          "default": [
+            "74412b1c6678dee0a4989e2b9d0f54b7c709e070925a1126f488c0b1fcc690ff",
+            "932d8f8e92f68119d145534a9b72c0443346d6835c5c931107a5888eb3851aab",
+            "932d8f8e92f68119d145534a9b72c0443346d6835c5c931107a5888eb3851aab",
+            "5b56f11502ac67180268748d7768055af9b9d2fbd16e93e8c7cc19b3f2b03734",
+            "5b56f11502ac67180268748d7768055af9b9d2fbd16e93e8c7cc19b3f2b03734"
+          ],
+          "reverse": [
+            "74412b1c6678dee0a4989e2b9d0f54b7c709e070925a1126f488c0b1fcc690ff",
+            "e075550ccb9337fe99bf8d237cec4dc9281e18f4a36675cc05c8e04cea377627",
+            "e075550ccb9337fe99bf8d237cec4dc9281e18f4a36675cc05c8e04cea377627",
+            "641a4589dcdd6a9231b1d267a5c711b4749057c99aaaf91975180aae6f12d2dc",
+            "641a4589dcdd6a9231b1d267a5c711b4749057c99aaaf91975180aae6f12d2dc"
+          ],
+          "bright": [
+            "74412b1c6678dee0a4989e2b9d0f54b7c709e070925a1126f488c0b1fcc690ff",
+            "a380263d9abd740a5408b182a0aa90746b8ac65ab8290829b7958270c51cb67f",
+            "a380263d9abd740a5408b182a0aa90746b8ac65ab8290829b7958270c51cb67f",
+            "91635a559f3c08d4e57c6301e6deb2cfca3431dcffaae767d15e6bc3ffbc83fb",
+            "91635a559f3c08d4e57c6301e6deb2cfca3431dcffaae767d15e6bc3ffbc83fb"
+          ]
+        }
+      },
+      {
+        "job": 161111078771,
+        "dpi": 144,
+        "display": [[0,0,1920,1080]],
+        "observer_sha256": "63062aaad9688397ef367f37c15c2f69aaa31abaa00b07fb63073c8ee3fd6c50",
+        "private_eight_jobs": 1,
+        "hosted_eight_jobs": 3,
+        "last_hosted_eight_commands": [16,40],
+        "clipboard_text_utf8": "41e4b8ad65cc817c5a",
+        "pinyin_received_utf8": ["e4bda0e5a5bd","6e692768616f"],
+        "two_tab_input_first": [
+          ["composing",[161,425],[156,430,1094,537],473,0],
+          ["moved",[269,557],[156,430,1094,537],407,66],
+          ["resized",[269,557],[156,430,1094,537],407,66]
+        ],
+        "eight_tab_input_later": [
+          ["composing",[161,425],[156,430,1173,496],473,0],
+          ["moved",[269,557],[156,430,1173,496],473,0],
+          ["resized",[269,557],[156,430,1173,496],473,0]
+        ],
+        "foreground_vs_printed_frames": 9,
+        "last_glyph_screen_matches": [
+          {
+            "phase": "glyph-default",
+            "matched": 12
+          },
+          {
+            "phase": "glyph-reverse",
+            "matched": 12
+          },
+          {
+            "phase": "glyph-bright",
+            "matched": 12
+          }
+        ],
+        "tiles": {
+          "default": [
+            "418e28f30dfd09e08b49adc1d67f6dbf61b5a33b7d1a052e6a0192146fbdc41f",
+            "af4d8160a4a435ce5fa2129787105b4a50a6f19f6d969ee7d6b2dabe87a047c4",
+            "af4d8160a4a435ce5fa2129787105b4a50a6f19f6d969ee7d6b2dabe87a047c4",
+            "74d59384b783d4bf7d57c9235caa03ab183736cb6c5c322060b8fcd9b7af6c46",
+            "74d59384b783d4bf7d57c9235caa03ab183736cb6c5c322060b8fcd9b7af6c46"
+          ],
+          "reverse": [
+            "418e28f30dfd09e08b49adc1d67f6dbf61b5a33b7d1a052e6a0192146fbdc41f",
+            "3a47ceda71144a5a597e3b36cc1f1d8205cf39de01fb56d395b2389532965825",
+            "3a47ceda71144a5a597e3b36cc1f1d8205cf39de01fb56d395b2389532965825",
+            "5ab0788252d4b6ab6e86c994fcafe8481a0f127be3580df0bf837b3317da80fa",
+            "5ab0788252d4b6ab6e86c994fcafe8481a0f127be3580df0bf837b3317da80fa"
+          ],
+          "bright": [
+            "418e28f30dfd09e08b49adc1d67f6dbf61b5a33b7d1a052e6a0192146fbdc41f",
+            "756c871d724aa8ed2c5869df83b029e3240332b2582a57cf515d50d3a04b6590",
+            "756c871d724aa8ed2c5869df83b029e3240332b2582a57cf515d50d3a04b6590",
+            "4496a30f572b84c5daed8f7d8746f72d3ff209b60694eb53f286a7efb1144ff8",
+            "4496a30f572b84c5daed8f7d8746f72d3ff209b60694eb53f286a7efb1144ff8"
+          ]
+        }
+      }
+    ]
+  },
+  "offset_control": {
+    "run": 52104163776,
+    "job": 161111868628,
+    "source": "95f22a6e5c23cb71df6bffcdc55773fda124fa74",
+    "probe_sha256": "9f1bdf484d4258b7175b9d65b76f619def4989b6fe16a48030b80c50c93ffa72",
+    "dpi": 144,
+    "x_dip": 2,
+    "top_dip": [24,25,26,25],
+    "rgb_sets": [
+      "ab3d6ced3e2e66642a1f1708001ab0b48969a54b2dccedd76ff62e2c35093183",
+      "a4502b2161c75f7d342092df263feb05d3909353f78b9fa6a2c505827a16bc96",
+      "418e28f30dfd09e08b49adc1d67f6dbf61b5a33b7d1a052e6a0192146fbdc41f",
+      "74d59384b783d4bf7d57c9235caa03ab183736cb6c5c322060b8fcd9b7af6c46",
+      "ab3d6ced3e2e66642a1f1708001ab0b48969a54b2dccedd76ff62e2c35093183",
+      "a4502b2161c75f7d342092df263feb05d3909353f78b9fa6a2c505827a16bc96",
+      "418e28f30dfd09e08b49adc1d67f6dbf61b5a33b7d1a052e6a0192146fbdc41f",
+      "74d59384b783d4bf7d57c9235caa03ab183736cb6c5c322060b8fcd9b7af6c46"
+    ],
+    "changed_rows": [
+      [6,[".interior_sha256",".rgb_sha256"]],
+      [7,[".interior_sha256",".rgb_sha256"]],
+      [8,[".interior_sha256",".rgb_sha256"]],
+      [9,[".client_ink.0",".rgb_sha256"]],
+      [12,[".client_ink.0",".rgb_sha256"]],
+      [13,[".client_ink.0",".rgb_sha256"]],
+      [14,[".client_ink.0",".rgb_sha256"]],
+      [15,[".client_ink.0",".rgb_sha256"]],
+      [16,[".client_ink.0",".rgb_sha256"]],
+      [17,[".client_ink.0",".rgb_sha256"]],
+      [18,[".client_ink.0",".rgb_sha256"]],
+      [19,[".client_ink.0",".rgb_sha256"]],
+      [20,[".client_ink.0",".rgb_sha256"]],
+      [21,[".client_ink.0",".rgb_sha256"]],
+      [22,[".client_ink.0",".rgb_sha256"]],
+      [23,[".client_ink.0",".rgb_sha256"]]
+    ],
+    "controls": 8,
+    "each_job_after": {
+      "active": 0,
+      "total": 4,
+      "terminated": 0
+    }
+  }
+}
