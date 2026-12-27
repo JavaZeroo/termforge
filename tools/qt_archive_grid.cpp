@@ -134,11 +134,9 @@ void observe(const char* tab) {
             if(overlap && step == 1) initial_frame();
             CONSOLE_SCREEN_BUFFER_INFO info{};
             check(GetConsoleScreenBufferInfo(output, &info) != FALSE);
-#ifdef OBSERVE_IN_FLIGHT_GRID
-            if (info.dwSize.X==78 && id=="1" && step==1) Sleep(180);
-#endif
             write(output, L"\x1b[500;500H");
             const auto reply = cpr();
+            if (overlap && step == 1 && info.dwSize.X==78) Sleep(180);
             const auto& r = info.srWindow;
             CONSOLE_SCREEN_BUFFER_INFO placed{};
             const auto after = GetConsoleScreenBufferInfo(output, &placed);
