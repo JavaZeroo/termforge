@@ -61,7 +61,9 @@ def exercise(display, shells, hosts, tab_processes, open_process, expect_exit, i
             raise RuntimeError("unexpected set of idle receivers")
         live = live - initial
         for tab, (shell, host, client, cmd_handle, client_handle) in enumerate(extra, 3):
-            # Closing the third tab shifts the next one into the same slot.
+            # SessionTabs uses the default Qt layout. The label and close control
+            # below are in DIP for the third live tab. Closing it shifts the next
+            # tab into the same slot. Both endpoints are checked by identity.
             display.click(round(148 * scale), round(12 * scale))
             display.enter(str(tab), newline=False)
             reply = display.request(tab, "i")
@@ -74,9 +76,9 @@ def exercise(display, shells, hosts, tab_processes, open_process, expect_exit, i
             expect_exit(client_handle, 91)
             active = (active[0] - {shell}, active[1] - {host})
             live = live - {client}
-            if display.until(lambda: tab_processes(10 - tab), f"tab {tab} survived close") != active:
+            if display.until(lambda: tab_processes(len(active[0])), f"tab {tab} survived close") != active:
                 raise RuntimeError(f"wrong session retired with tab {tab}")
-            display.until(lambda: clients(8 - tab) == live, f"wrong input receiver retired with tab {tab}")
+            display.until(lambda: clients(len(live)) == live, f"wrong input receiver retired with tab {tab}")
     display.click(*tab_point(display.dpi, 2))
     display.result["eight_sessions"] = {
         "simultaneous": 8, "idle_before": before, "idle_after": after, "first_key_hex": keys,
