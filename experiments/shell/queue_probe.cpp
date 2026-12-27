@@ -82,11 +82,11 @@ static void bounded_queues() {
     InputQueue input(unstarted);
     check(!input.snapshot().started && !input.snapshot().joined, "unstarted input is not joined");
     for (int i = 0; i < 16; ++i) check(input.send(std::string(1024, 'a')), "input accepts bounded chunks");
-    check(!input.send("b"), "full input rejects");
+    check(input.try_send("b") == InputQueue::SendStatus::rejected, "full input rejects while live");
     const auto queued = input.snapshot();
     check(queued.queued_bytes == InputQueue::capacity && !queued.in_flight_bytes && queued.rejected == 1 &&
           queued.high_water_bytes == InputQueue::capacity && !queued.started, "queued input snapshot");
-    input.stop(); check(!input.send("c"), "stopped input rejects");
+    input.stop(); check(input.try_send("c") == InputQueue::SendStatus::stopped, "stopped input rejects");
     const auto stopped = input.snapshot();
     check(!stopped.queued_bytes && !stopped.in_flight_bytes && stopped.rejected == 2 && stopped.stopping &&
           !stopped.started && !stopped.joined && !stopped.failed, "unstarted stopped input snapshot");

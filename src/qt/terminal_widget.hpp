@@ -523,9 +523,12 @@ class TerminalWidget final : public QWidget {
     void send_mouse_report(int button, QPoint cell, bool release, bool move,
                            Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
         const auto& mode = model_.mouse_reporting();
-        const auto bytes = mode.encode(button, cell.x(), cell.y(), release, move,
-                                       modifiers.testFlag(Qt::ShiftModifier), modifiers.testFlag(Qt::ControlModifier));
-        if (!bytes.empty()) model_.send(mode.sgr ? bytes : termforge::conpty::frame_legacy_mouse(bytes));
+        auto bytes = mode.encode(button, cell.x(), cell.y(), release, move,
+                                 modifiers.testFlag(Qt::ShiftModifier), modifiers.testFlag(Qt::ControlModifier));
+        if (bytes.empty()) return;
+        if (!mode.sgr) bytes = termforge::conpty::frame_legacy_mouse(bytes);
+        if (move && button == 3) model_.send_hover(bytes);
+        else model_.send(bytes);
     }
     // The active application owns live left-button gestures. History
     // browsing and a selection already in progress remain local.

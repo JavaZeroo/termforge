@@ -371,14 +371,21 @@ public:
         return enqueue_input(nullptr);
     }
     bool send(const std::string& bytes) { return enqueue_input(&bytes); }
+    bool send_hover(const std::string& bytes) { return enqueue_input(&bytes, true); }
 private:
-    bool enqueue_input(const std::string* bytes) {
+    bool enqueue_input(const std::string* bytes, bool passive_hover = false) {
         if (!running() || !input_) {
             remember_error(QStringLiteral("Terminal input is unavailable"));
             notify(); return false;
         }
         try {
-            if (bytes ? input_->send(*bytes) : input_->clear_screen()) return true;
+            if (bytes) {
+                const auto status = input_->try_send(*bytes);
+                if (status == InputQueue::SendStatus::accepted) return true;
+                // The child can exit before Qt drains its last output. A
+                // queued unheld pointer move then has no live recipient.
+                if (passive_hover && status == InputQueue::SendStatus::stopped) return false;
+            } else if (input_->clear_screen()) return true;
             remember_error(QStringLiteral("Terminal input queue is full or unavailable"));
         } catch (const std::exception& error) {
             remember_error(QString::fromUtf8(error.what()));
@@ -468,6 +475,7 @@ public:
     DWORD active_processes_after() const { return finished_ ? completion_.active_processes : MAXDWORD; }
     unsigned long long received_bytes() const { return finished_ ? completion_.output_bytes : 0; }
     bool output_eof() const { return finished_ && completion_.output_eof; }
+    InputQueue::Snapshot input_state() const { return input_ ? input_->snapshot() : InputQueue::Snapshot{}; }
     OutputQueue::Snapshot output_state() const { return output_.snapshot(); }
     const QString& error() const { return error_; }
     QString configuration_identity() const {

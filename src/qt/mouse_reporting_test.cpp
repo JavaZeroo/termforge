@@ -11,6 +11,15 @@ using namespace termforge::qt;
 using namespace termforge::qt::tui_test;
 
 enum class ReadPath { wide, bytes, records };
+enum class LateInput { none, hover, key };
+
+// Only the GUI thread submits input. Keep the rejected packet separate from
+// the trace of bytes actually written by the worker.
+std::string rejected_input;
+void observe_mouse(const void* owner, bool delivered, std::string_view bytes, bool accepted) {
+    if (!delivered && !accepted) rejected_input.append(bytes);
+    observe_input(owner, delivered, bytes, accepted);
+}
 
 int receive(bool native, ReadPath path = ReadPath::wide) {
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE), output = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -194,13 +203,14 @@ void wheel_events(TerminalWidget& terminal, const QJsonArray& deltas, QPoint fir
 
 QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool hover = false,
                    QSize grid = {91, 25}, QPoint end_cell = {10, 3}, QSize drag_resize = {}, bool pointer = true,
-                   ReadPath path = ReadPath::wide) {
+                   ReadPath path = ReadPath::wide, LateInput late = LateInput::none) {
     QTemporaryDir workspace;
     require(workspace.isValid(), "workspace unavailable");
     QByteArray sources;
     for (const auto phase : phases) sources += phase.toObject().value("sent_hex").toString().toLatin1() + '\n';
     write_file(workspace.filePath("sources.hex"), sources);
     const auto before = input_bytes().size();
+    rejected_input.clear();
     SessionModel model;
     model.enable_transport_capture();
     TerminalWidget::setHistoryScrollbarEnabledForTest(false);
@@ -217,7 +227,7 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
     const auto receiver = native ? L"--native-child" : path == ReadPath::bytes ? L"--byte-child" :
                           path == ReadPath::records ? L"--record-child" : L"--vt-child";
     require(model.start(QCoreApplication::applicationFilePath().toStdWString(),
-                        receiver, workspace.path().toStdWString(), observe_input),
+                        receiver, workspace.path().toStdWString(), observe_mouse),
             "could not start mouse receiver");
     require(model.uses_host_resize_maps(), "fixed source ConPTY required");
     const auto point = [&](int column, int row = 3) {
@@ -281,13 +291,41 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
             }
             if (path == ReadPath::bytes)
                 require(model.send(std::string("\xc3\xa9\xc3\xbf")), "ordinary UTF-8 after mouse input rejected");
-            QTest::keyClicks(&terminal, "|");
+            if (late == LateInput::none) QTest::keyClicks(&terminal, "|");
+            else require(model.send(std::string("|")), "exit delimiter rejected");
         }
         selections.append(terminal.has_selection());
     }
-    wait(model, [&] { return model.finished(); }, "mouse child did not finish");
+    QString expected_error;
+    if (late != LateInput::none) {
+        // Let the real receiver exit, holding the GUI drain until after a
+        // queued window event. No event processing is allowed in this wait.
+        QElapsedTimer timer;
+        timer.start();
+        while (!model.input_state().stopping && timer.elapsed() < 4000) Sleep(1);
+        require(model.input_state().stopping && model.running() && model.error().isEmpty() &&
+                terminal.hasMouseTracking() && model.mouse_reporting().any_motion,
+                "missing input-stop to GUI-drain interval");
+        if (late == LateInput::hover) {
+            QMouseEvent event(QEvent::MouseMove, point(13), terminal.mapToGlobal(point(13)),
+                              Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(&terminal, &event);
+            require(rejected_input == "\x1b[<35;13;3M", "late hover did not reach the stopped queue");
+        } else {
+            QKeyEvent key(QEvent::KeyPress, Qt::Key_K, Qt::NoModifier, QStringLiteral("k"));
+            QApplication::sendEvent(&terminal, &key);
+            expected_error = QStringLiteral("Terminal input queue is full or unavailable");
+            require(rejected_input == "k" && model.error() == expected_error, "lost explicit input failure");
+        }
+        require(model.input_state().rejected == 1, "unexpected rejection count");
+    }
+    if (model.error() != expected_error)
+        std::cerr << "rejected_hex=" << QByteArray::fromStdString(rejected_input).toHex().constData() << '\n';
+    if (late == LateInput::key)
+        require(QTest::qWaitFor([&] { return model.finished(); }, 4000), "negative control did not finish");
+    else wait(model, [&] { return model.finished(); }, "mouse child did not finish");
     require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() && model.cleanup_verified() &&
-            model.error().isEmpty() && model.active_processes_after() == 0, "incomplete mouse child lifecycle");
+            model.error() == expected_error && model.active_processes_after() == 0, "incomplete mouse child lifecycle");
     QFile capture(workspace.filePath("received.txt"));
     require(capture.open(QIODevice::ReadOnly), "missing mouse capture");
     const auto rows = capture.readAll().trimmed().split('\n');
@@ -303,6 +341,8 @@ QJsonObject sample(const QJsonArray& phases, bool native, bool physical, bool ho
     QJsonArray observations;
     for (const auto& row : rows) observations.append(QString::fromLatin1(row));
     return {{"child", observations}, {"selection_after", selections}, {"resize", applied_resize},
+            {"rejected_hex", QString::fromLatin1(QByteArray::fromStdString(rejected_input).toHex())},
+            {"input_error", !model.error().isEmpty()},
             {"child_grid", QString::fromLatin1(child_grids.back())},
             {"transport_hex", QString::fromLatin1(QByteArray::fromStdString(input_bytes().substr(before)).toHex())},
             {"output_hex", QString::fromLatin1(QByteArray::fromStdString(model.transport_capture()).toHex())}, {"clean_exit", true}};
@@ -488,6 +528,15 @@ int main(int argc, char** argv) {
             return 0;
         }
         const auto result = sample(phases, false, false);
+        const auto late_event = [&](LateInput late) {
+            const auto check = sample(QJsonArray{phases.at(0)}, true, false, false, {91,25}, {10,3}, {},
+                                      false, ReadPath::wide, late);
+            require(check["child"].toArray() == QJsonArray{QString{}} && check["transport_hex"] == "7c",
+                    "late input control changed child input");
+            return check;
+        };
+        const auto late_hover = late_event(LateInput::hover);
+        const auto late_key = late_event(LateInput::key);
         QJsonArray expected;
         QString all_writes;
         for (qsizetype i = 0; i < phases.size(); ++i) {
@@ -530,6 +579,7 @@ int main(int argc, char** argv) {
         const auto edge = sample(QJsonArray{sgr}, false, false, false, {500,200}, {500,200});
         expect_single(edge, press + "\x1b[<32;500;200M\x1b[<0;500;200m|", false);
         std::cout << QJsonDocument(QJsonObject{{"drag",result},{"hover",hover},{"legacy_narrow",narrow},
+            {"late_hover",late_hover},{"late_key",late_key},
             {"legacy_wide",wide},{"legacy_resize",grow},{"legacy_resize_control",no_pointer},{"sgr_edge",edge}})
             .toJson(QJsonDocument::Compact).constData() << '\n';
         return 0;

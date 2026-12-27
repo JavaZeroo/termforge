@@ -168,21 +168,28 @@ public:
         awaiting_clear_ = false;
         ready_.notify_one();
     }
-    bool send(const std::string& bytes) {
-        bool accepted = false;
+    enum class SendStatus { accepted, rejected, stopped };
+    // Observe the reason at admission. A later snapshot can already say
+    // stopping even when this particular submission hit the live byte limit.
+    SendStatus try_send(const std::string& bytes) {
+        auto status = SendStatus::rejected;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (error_) std::rethrow_exception(error_);
-            if (stopping_ || bytes.empty() || bytes.size() > 1024 || bytes_ + bytes.size() > capacity ||
-                (paste_ && !before_paste_ && !tf_shell::paste_terminal(paste_->progress().state))) ++rejected;
-            else {
+            if (stopping_) {
+                status = SendStatus::stopped;
+            } else if (!bytes.empty() && bytes.size() <= 1024 && bytes_ + bytes.size() <= capacity &&
+                       (!paste_ || before_paste_ || tf_shell::paste_terminal(paste_->progress().state))) {
                 chunks_.push_back(bytes); bytes_ += bytes.size(); high_water = (std::max)(high_water, bytes_);
-                ready_.notify_one(); accepted = true;
+                ready_.notify_one();
+                status = SendStatus::accepted;
             }
+            if (status != SendStatus::accepted) ++rejected;
         }
-        if (trace_hook_) trace_hook_(this, false, bytes, accepted);
-        return accepted;
+        if (trace_hook_) trace_hook_(this, false, bytes, status == SendStatus::accepted);
+        return status;
     }
+    bool send(const std::string& bytes) { return try_send(bytes) == SendStatus::accepted; }
     // The queue is already bound to one Session. The UI retains the transfer
     // handle and target identity; later tab switches never retarget this queue.
     // Preceding keys drain first. Following input is either rejected or queued behind the transfer.
