@@ -134,7 +134,7 @@ def _focus(user, window):
     return {"active_window": info.active == window, "native_focus_owned": info.focus == window}
 
 
-def _client(user, hwnd):
+def _client(user, hwnd, *, current=False):
     """Paint the archive HWND into a private top-down bitmap. Never read the desktop."""
     gdi = c.WinDLL("gdi32", use_last_error=True)
     width, height = _rect(user, hwnd, "GetClientRect")
@@ -150,7 +150,16 @@ def _client(user, hwnd):
         stack.callback(_win32(gdi, "DeleteObject", w.BOOL, w.HANDLE), bitmap)
         select = _win32(gdi, "SelectObject", w.HANDLE, w.HDC, w.HANDLE)
         stack.callback(select, dc, _checked(select(dc, bitmap)))
-        _checked(_win32(user, "PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)(hwnd, dc, 3))
+        if current:
+            from tools.qt_archive_hosted import require_hosted
+            require_hosted()
+            source = _checked(_win32(user, "GetDC", w.HDC, w.HWND)(hwnd))
+            stack.callback(_win32(user, "ReleaseDC", c.c_int, w.HWND, w.HDC), hwnd, source)
+            blit = _win32(gdi, "BitBlt", w.BOOL, w.HDC, c.c_int, c.c_int, c.c_int, c.c_int,
+                          w.HDC, c.c_int, c.c_int, w.DWORD)
+            _checked(blit(dc, 0, 0, width, height, source, 0, 0, 0x00cc0020))
+        else:
+            _checked(_win32(user, "PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)(hwnd, dc, 3))
         _checked(_win32(gdi, "GdiFlush", w.BOOL)())
         return width, height, c.string_at(bits, width * height * 4)
 

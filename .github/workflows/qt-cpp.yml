@@ -35,11 +35,13 @@ jobs:
           python -m tools.qt_candidate_transfer restore
           --source local/verification/local/windows-verification --archives local/qt-downloads
           --commit b60fef4ef17d58101b93be5dea7b32881178531b --manifest-sha256 $env:EXPECTED_MANIFEST --out local/restored
-      - name: Build the native glyph and receiver observer and stage the matching Vim
+      - name: Check publication while renaming and build the matching receiver observer
         run: |
           cmake -S . -B local/display-tools -A x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build local/display-tools --config Release --target qt_archive_grid
+          cmake --build local/display-tools --config Release --target qt_archive_grid qt_archive_request_test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./local/display-tools/bin/Release/qt_archive_request_test.exe local/publication-test
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $hash = (Get-FileHash -LiteralPath local/display-tools/bin/Release/qt_archive_grid.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "New calibration observer $hash"

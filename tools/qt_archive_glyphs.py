@@ -99,6 +99,14 @@ def exercise(display, native):
             regions = [(cell_box(sample, col, row, dpi=dpi), bytes.fromhex(ink)[::-1])
                        for col, row in ((19, 5), (33, 8), (47, 11), (61, 16))]
             native.verify_visible(display, "glyph-" + style, regions)
+            native.check_owner()
+            current = _client(display.user, display.window, current=True)
+            native.check_owner()
+            real = fingerprint(current, sample, dpi, bytes.fromhex(paper))
+            if real != result[style]:
+                print("client-device-context", dpi, style, real, flush=True)
+            else:
+                print("matching-client-dc", dpi, style, flush=True)
     if len({values["tiles"][0] for values in result.values()}) != 1:
         raise RuntimeError("unrelated CJK and emoji pixels changed between styles")
     return result
