@@ -19,7 +19,9 @@ void check_attribute_grid(SessionModel& model, const std::string& native, const 
         const int row = record.value("row").toInt() - 1;
         const auto line = attribute_bytes(record, "line_hex");
         const auto selection = attribute_bytes(record, "selection_hex");
-        require(row >= 0 && row < 24 && line.size() < 91 && selection == line + "\n",
+        const bool last_line = row == rows.size() + 1; // First record starts at zero-based row 2.
+        require(row >= 0 && row < 24 && line.size() < 91 &&
+                selection == (last_line ? line : line + "\n"),
                 "unexpected WindTerm attribute row");
         const auto offset = static_cast<size_t>(row);
         const auto actual = native.substr(offset * 91, 91);
@@ -37,12 +39,13 @@ void check_attribute_grid(SessionModel& model, const std::string& native, const 
         mouse_click(terminal, QEvent::MouseButtonPress, point, time);
         mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 5);
         mouse_click(terminal, QEvent::MouseButtonPress, point, time + 10);
-        // WindTerm's mouse triple-click omits LF. Its selectLine() API
-        // includes LF, so exercise that range by dragging to the next row.
+        // The mouse triple-click omits the boundary. The original
+        // selectLine() includes LF only if another document line exists.
         const auto clicked = terminal.copy_selection();
         require(clicked.status == termforge::SelectionCopyStatus::ok && clicked.text == line,
                 "attribute triple-click differs from the physical row");
-        const auto next = point + QPointF(0, height);
+        const auto next = point + (last_line ? QPointF(static_cast<int>(line.size()) * terminal.cell_width(), 0)
+                                             : QPointF(0, height));
         QMouseEvent press(QEvent::MouseButtonPress, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
         QMouseEvent move(QEvent::MouseMove, next, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
         QMouseEvent release(QEvent::MouseButtonRelease, next, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -52,7 +55,7 @@ void check_attribute_grid(SessionModel& model, const std::string& native, const 
         const auto dragged = terminal.copy_selection();
         // The original API returns LF. SelectionCopy emits Windows CRLF
         // for a hard boundary. Preserve every preceding byte, including ESC.
-        const auto windows_selection = selection.substr(0, selection.size() - 1) + "\r\n";
+        const auto windows_selection = last_line ? selection : selection.substr(0, selection.size() - 1) + "\r\n";
         if (dragged.status != termforge::SelectionCopyStatus::ok || dragged.text != windows_selection) {
             std::cerr << "attribute selection row=" << row + 1 << " expected=" << hex(windows_selection)
                       << " actual=" << hex(dragged.text) << '\n';
