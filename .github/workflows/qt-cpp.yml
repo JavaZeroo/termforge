@@ -17,6 +17,10 @@ on:
         description: Keep the project and fixed ConPTY binaries for one day for isolated Windows 11 verification
         type: boolean
         default: false
+      qt_source_replacement:
+        description: Rebuild qtbase from the verified source and test DLL replacement on a disposable copy
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,7 +28,8 @@ permissions:
 jobs:
   qt-cpp-windows:
     runs-on: windows-2025
-    timeout-minutes: 30
+    # The optional complete qtbase build is separate from the product tests.
+    timeout-minutes: ${{ inputs.qt_source_replacement && 120 || 30 }}
     env:
       PYTHONUTF8: '1'
     steps:
@@ -33,7 +38,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify preparation failure contracts
-        run: python -m unittest tools.test_prepare_qt_build tools.test_prepare_msvc_runtime tools.test_msvc_runtime tools.test_stage_qt_product tools.test_build_qt_component_inventory tools.test_qt_archive_display -v
+        run: python -m unittest tools.test_prepare_qt_build tools.test_prepare_msvc_runtime tools.test_msvc_runtime tools.test_stage_qt_product tools.test_build_qt_component_inventory tools.test_qt_archive_display tools.test_qt_source_replacement -v
       - uses: ./.github/actions/build-fixed-conpty
         with:
           verify-marked-rows: 'true'
@@ -80,6 +85,7 @@ jobs:
         run: cmake --build build/qt-cpp --config Release --target termforge_qt_shell qt_cpp_shell_smoke qt_cpp_resize_smoke qt_unicode_input_test qt_unicode_render_test qt_eight_session_test qt_terminal_modes_test qt_hidden_retention_test qt_history_navigation_test qt_selection_migration_test qt_find_test qt_scrollbar_size_test qt_autoscroll_test qt_clipboard_system_test qt_query_reply_test qt_paste_test qt_more_test qt_vim_test qt_mouse_reporting_test qt_native_ime_tabs_test --parallel 2
       # Record and verify the exact build before a runtime failure can prevent local reproduction.
       - name: Stage the frozen Qt product and verify every file identity
+        id: staged
         run: |
           python -m tools.stage_qt_product stage `
             --bin-dir build/qt-cpp/qt-bin/Release `
@@ -413,6 +419,31 @@ jobs:
         run: >-
           python src/qt/run_smoke.py build/qt-cpp/qt-vim-bin/Release/qt_vim_test.exe
           --hosted-resize-paste local/r28-vim/fixture
+      - name: Rebuild the deployed Qt modules and exercise the unmodified application
+        if: ${{ !cancelled() && inputs.qt_source_replacement && steps.staged.outcome == 'success' }}
+        timeout-minutes: 90
+        shell: pwsh
+        run: |
+          cmake --build build/qt-cpp --config Release --target qt_archive_grid
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'The selected Visual Studio x64 compiler is missing' }
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64 -winsdk=10.0.26100.0'
+          python -m tools.qt_source_replacement `
+            --staging local/qt-product-staging `
+            --archive local/qt-downloads/qtbase-everywhere-src-6.10.3.tar.xz `
+            --grid-observer build/qt-cpp/bin/Release/qt_archive_grid.exe `
+            --summary local/qt-source-replacement.json
+      - name: Preserve the source replacement identities and observations only
+        if: ${{ !cancelled() && inputs.qt_source_replacement && hashFiles('local/qt-source-replacement.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qt-source-replacement
+          retention-days: 14
+          if-no-files-found: error
+          path: local/qt-source-replacement.json
       # Keep this configuration independent from the default/system-backend and
       # Alacritty reference jobs. The opt-in Windows test subset is incomplete
       # by design. No SDK, complete runtime folder or release package is published.

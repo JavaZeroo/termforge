@@ -78,6 +78,23 @@ python -m tools.smoke_qt_archive local/verified-product
 
 还原只写新目录。缺件或多件、开发覆盖、提交或清单不符、文件身份不符均会中止。核对还原后的 `staging` 与原运行摘要相同，再单独记录测试机、OS、显示、启动以及交互结果。测试程序的 `runtime-manifest.json` 来自同一运行的 `qt-cpp-runtime-manifests`，不得放进产品目录。
 
+## 对应源码与动态库替换验证
+
+`third_party/qt/manifest.json` 把 `v6.10.3` 固定到 `7ddbc87d8e14ce51d2957ea72d0a6077593d5ff4`。`build_qt_component_inventory check` 核对源码归档长度、SHA-256、内部 `.tag` 和 `.cmake.conf`。与 13 份部署文件对应的 SDK SPDX 所属包必须逐个给出相同版本及提交。暂存时独立核对 SDK 清单指纹、逐包提交和随包清单，`THIRD-PARTY-NOTICES.txt` 包含源码 URL、提交和哈希。SBOM 记录的逐文件 SHA-1 差异仍保留。部署文件的实际字节身份以已固定的 SDK 归档、准备目录和成品清单为准。
+
+在 Qt 工作流中勾选 `qt_source_replacement`，或在准备及暂存完成后的 Windows x64 VS 开发环境中运行以下命令。需要 Ninja、CMake 及同一份已验证的源码归档。测试程序和观察器在包外。可在网络不可用时使用缓存的原始归档。
+
+```powershell
+cmake --build build/qt-cpp --config Release --target qt_archive_grid
+python -m tools.qt_source_replacement `
+  --archive local/qt-downloads/qtbase-everywhere-src-6.10.3.tar.xz `
+  --staging local/qt-product-staging `
+  --grid-observer build/qt-cpp/bin/Release/qt_archive_grid.exe `
+  --summary local/qt-source-replacement.json
+```
+
+脚本在独立目录从源码构建 Release 动态库。只替换临时副本清单中全部 Qt 运行文件，保持产品 EXE、ConPTY、CRT、字体和原始清单不变。检查替换文件均为不同的 x64 DLL，原清单的校验应拒绝该副本。实际运行仍从副本目录加载，分别核对窗口启动、两标签尺寸、文本及鼠标、自然退出和主动关闭。`qt_loaded_at_start` 仅列采样时确实从副本加载的 Qt 文件。其他插件功能、公开分发条件以及无开发环境机器须独立核对。工作流仅上传身份与观察记录，原始 SDK、重建库和产品副本均留在执行机。
+
 ## 许可与分发边界
 
 Qt 模块保留自己的许可，不由项目 MIT 许可覆盖。[Qt 6.10 许可说明](https://doc.qt.io/qt-6.10/licensing.html)与 SDK SBOM／头文件显示，当前 Core、Gui、Widgets、Test 的模块许可选项包含 LGPL-3.0-only，以及相应 GPL／商业许可选项；manifest 保留精确 SPDX 表达式及实际 SBOM 身份。当前应用计划采用**动态链接的 LGPLv3 路径**，这不是对完整产品分发条件已经满足的声明。仓库随附从固定 qtbase 6.10.3 源码归档 `LICENSES/LGPL-3.0-only.txt` 提取的许可原文（[LICENSES/LGPL-3.0-only.txt](LICENSES/LGPL-3.0-only.txt)），staging 会把该文本连同其归档成员身份与 SHA-256 一起带入产品目录。

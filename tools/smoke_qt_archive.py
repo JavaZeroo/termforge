@@ -306,7 +306,8 @@ def verify_failure_text(kernel, desktop, home, system, window, pid, expected, ob
             raise RuntimeError(f"startup accessibility observer exit {code.value} for {expected!r}")
 
 
-def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None):
+def launch(product, home, *, close_window=False, failure=None, observer_program=None, grid_observer=None,
+           qt_candidates=None):
     kernel = c.WinDLL("kernel32", use_last_error=True)
     user = c.WinDLL("user32", use_last_error=True)
     root = Path(os.environ["SystemRoot"])
@@ -387,6 +388,15 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
             console = sorted(str(p) for p in images | modules if p.name.casefold() in console_names)
             raise RuntimeError(f"archive startup failed: window={bool(entry_window(user, desktop, info.pid))}, "
                                f"missing images {missing_images}, modules {missing_modules}, observed {console}")
+        observed_qt = {}
+        if qt_candidates:
+            loaded = loaded_files(kernel, info.process)
+            candidates = {product / path for path in qt_candidates}
+            absent = missing_files(candidates, loaded)
+            if (required - {conpty}) & absent:
+                raise RuntimeError("required Qt module missing at replacement observation")
+            observed_qt = {"qt_loaded_at_start": sorted(p.relative_to(product).as_posix() for p in candidates - absent),
+                           "qt_unobserved_at_start": sorted(p.relative_to(product).as_posix() for p in absent)}
         def exercise():
             if grid_observer:
                 # GetGUIThreadInfo must run on the same desktop as the window.
@@ -410,7 +420,7 @@ def launch(product, home, *, close_window=False, failure=None, observer_program=
         if code.value != expected_code or end["active"] or (not close_window and end["terminated"]):
             raise RuntimeError(f"unexpected product exit {code.value} or job state {end}")
         return {"exit_code": code.value, "job_after": end, "modules": sorted(p.name for p in required),
-                "tabs": tabs, "desktop_cleanup": cleanup}
+                "tabs": tabs, "desktop_cleanup": cleanup, **observed_qt}
 
 
 def main():
