@@ -103,6 +103,9 @@ void observe(const char* tab) {
     // Calibration row for the optional packaged-application checks. It is
     // printed before either application starts and uses the product font.
     write(output, L"\x1b[10;1HTF_PAGE_0123456789-More(%) VIMEXITUCDNZwq");
+    // At 150% a nine-DIP cell alternates between 13 and 14 pixels.
+    // A second row calibrates the same characters one column later.
+    write(output, L"\x1b[11;2HTF_PAGE_0123456789-More(%) VIMEXITUCDNZwq");
     std::fputs("ready\n", file);
     std::fflush(file);
     for (int step = 1; step <= 48; ++step) {

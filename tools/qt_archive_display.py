@@ -41,6 +41,46 @@ def _monitors(user):
     return sorted(rectangles)
 
 
+def require_monitor(user, window, observed_dpi, monitors, expected):
+    if expected not in (96, 144) or len(monitors) != 1 or observed_dpi != expected:
+        raise RuntimeError(f"expected single-monitor {expected} DPI, got {monitors} at {observed_dpi}")
+    monitor = _checked(_win32(user, "MonitorFromWindow", w.HANDLE, w.HWND, w.DWORD)(window, 0))
+    x, y = w.UINT(), w.UINT()
+    measure = _win32(c.WinDLL("shcore"), "GetDpiForMonitor", c.c_long, w.HANDLE, c.c_int,
+                     c.POINTER(w.UINT), c.POINTER(w.UINT))
+    if measure(monitor, 0, c.byref(x), c.byref(y)) != 0 or (x.value, y.value) != (expected, expected):
+        raise RuntimeError(f"window {observed_dpi} DPI, monitor {x.value} x {y.value}")
+    return x.value, y.value
+
+
+def tab_point(dpi, tab):
+    # Fixed initial layout in device-independent units. Do not scale the
+    # terminal hit tests below. Their coordinates come from actual pixels.
+    if tab not in (1, 2):
+        raise ValueError("expected tab 1 or 2")
+    return round((18 if tab == 1 else 98) * dpi / 96), round(12 * dpi / 96)
+
+
+def cell_box(sample, column, row, *, dpi=96, span=1):
+    """Physical pixel bounds of cells in the calibrated zero-based grid."""
+    if dpi not in (96, 144) or min(column, row) < 0 or span < 1:
+        raise ValueError("invalid cell or unverified display scale")
+    scale = dpi / 96
+    x, y = sample["marker_px"]
+    cw, ch = sample["cell_px"]
+
+    def edge(origin, pitch, delta):
+        # The four-cell marker starts at (5, 3) on an integral logical
+        # edge. At 150%, e.g. x=83 represents 82.5 px. Round each edge
+        # independently after adding the offset to that unrounded origin.
+        logical = round(origin / scale)
+        return int(logical * scale + pitch * delta + 0.5)
+
+    left, top = edge(x, cw, column - 5), edge(y, ch, row - 3)
+    right, bottom = edge(x, cw, column + span - 5), edge(y, ch, row - 2)
+    return left, top, right - left, bottom - top
+
+
 def _focus(user, window):
     class ThreadInfo(c.Structure):
         _fields_ = [("size", w.DWORD), ("flags", w.DWORD), ("active", w.HWND), ("focus", w.HWND),
@@ -147,8 +187,6 @@ class ArchiveDisplay:
         self.steps = {1: 0, 2: 0}
         self.monitors = _monitors(user)
         self.dpi = _checked(_win32(user, "GetDpiForWindow", w.UINT, w.HWND)(window))
-        print("screen", self.dpi, self.monitors, flush=True)
-        if self.dpi != 144 or self.monitors != [[0, 0, 1920, 1080]]: raise RuntimeError("no actual 144 DPI")
         self.result = {"monitors": self.monitors, "dpi": self.dpi, "client_samples": [],
                        "physical_input": False, "presented_done": None, "ime": None,
                        "observer_sha256": sha256(helper.read_bytes()).hexdigest()}
@@ -165,6 +203,9 @@ class ArchiveDisplay:
 
     def start(self, tab):
         self.enter(f"TFGRID.EXE {tab}")
+        self.wait_ready(tab)
+
+    def wait_ready(self, tab):
         if self.until(lambda: self._line(tab, 0), f"tab {tab} did not start the console observer") != "ready":
             raise RuntimeError(f"console observer failed in tab {tab}")
 
@@ -185,7 +226,6 @@ class ArchiveDisplay:
                 [int(s) for s in (left, top, right, bottom)] != [0, 0, size[0] - 1, size[1] - 1] or
                 bytes.fromhex(reply) != f"\x1b[{rows};{columns}R".encode()):
             raise RuntimeError(f"buffer, viewport or bottom-right CPR differed in tab {tab}: {response}")
-        if self.steps[tab] < 12: print("actual",tab,size,flush=True)
         return size
 
     def sample(self, tab, phase, expected=None, *, samples=None, grid_ready=None):
@@ -203,7 +243,6 @@ class ArchiveDisplay:
                 return None
             return observed if expected is None or observed == expected else None
 
-        print("stage",phase,client,(x,y,cw,ch),expected,flush=True)
         size = self.until(synchronized, f"grid did not reach {expected} after {phase}")
 
         def text_and_cursor():
@@ -213,7 +252,6 @@ class ArchiveDisplay:
                 return painted_cells(width, height, pixels, origin, size, self.dpi)
             return None
 
-        print("expect ink", size, flush=True)
         paint = self.until(text_and_cursor, f"wrong cell ink or bottom-right cursor after {phase} in tab {tab}")
         before = _focus(self.user, self.window)
         self.click(round(x + 1.5 * cw), y + ch // 2)
@@ -244,14 +282,14 @@ class ArchiveDisplay:
         _checked(move(self.window, None, 0, 0, width - round(8 * cw), height - 3 * ch, 0x16))
         self.sample(2, "smaller", smaller)
         self.result["hidden_first"] = self.grid(1)
-        self.click(27, 18)
+        self.click(*tab_point(self.dpi, 1))
         self.sample(1, "first-reactivated", smaller)
         _checked(move(self.window, None, 0, 0, width, height, 0x16))
         self.sample(1, "restored", initial)
         self.result["hidden_second"] = self.grid(2)
         if any(self.result[key] not in (initial, smaller) for key in ("hidden_first", "hidden_second")):
             raise RuntimeError("hidden tab reported an unrelated grid")
-        self.click(147, 18)
+        self.click(*tab_point(self.dpi, 2))
         self.sample(2, "second-reactivated", initial)
         applications = None
         if vim_fixture:
@@ -269,9 +307,9 @@ class ArchiveDisplay:
             if self.request(tab, "x") != "done":
                 raise RuntimeError(f"tab {tab} did not restore the original console modes")
         if applications:
-            self.click(27, 18)
+            self.click(*tab_point(self.dpi, 1))
             self.result["applications"] = applications.run()
-            self.click(147, 18)
+            self.click(*tab_point(self.dpi, 2))
             if _monitors(self.user) != self.monitors or self.user.GetDpiForWindow(self.window) != self.dpi:
                 raise RuntimeError("monitor topology or window DPI changed during the application checks")
         return self.result

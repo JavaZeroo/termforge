@@ -3,7 +3,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import os
 
-from tools.qt_archive_display import _checked, _client, _focus, _win32, marker
+from tools.qt_archive_display import _checked, _client, _focus, _win32, cell_box, marker, tab_point
 from research.ime.inventory_hosted import require_hosted as check_runner
 
 
@@ -164,12 +164,7 @@ def exercise_find(display, native, sample):
     cw, ch = sample["cell_px"]
     # The marker in the primary buffer is one row below the calibration
     # marker. Two rows below that, A and the wide Han cell precede e + acute.
-    scale = display.dpi / 96
-    edge = lambda z: int(z + 0.5)
-    ax, ay = round(x / scale) * scale, round(y / scale) * scale
-    cell = edge(ax + 3 * cw), edge(ay + 3 * ch), edge(ax + 4 * cw) - edge(ax + 3 * cw), round(ch)
-    print('bounds predicted',cell,flush=True)
-    seen=set()
+    cell = cell_box(sample, 8, 6, dpi=display.dpi)
     columns, rows = sample["child_grid_and_cpr"]
 
     def grid(action="d"):
@@ -183,17 +178,6 @@ def exercise_find(display, native, sample):
 
     def highlighted(bgr):
         frame = _client(display.user, display.window)
-        fw,fh,p = frame
-        cols,rows = set(),set()
-        for j in range(cell[1]-5,cell[1]+ch+6):
-            for i in range(cell[0]-20,cell[0]+35):
-                idx=(j*fw+i)*4
-                if p[idx:idx+3]==bgr: cols.add(i);rows.add(j)
-        if cols:
-            rect=(min(cols),min(rows),max(cols)+1,max(rows)+1)
-            if (bgr,rect) not in seen:
-                print("highlight",bgr.hex(),rect,"marker",marker(*frame, 2),flush=True)
-                seen.add((bgr,rect))
         return marker(*frame, 2) == (x, y + ch, cw, ch) and find_highlight(frame, cell, bgr)
 
     opened = columns, rows - 2
@@ -289,7 +273,8 @@ def exercise_hosted(display, pid):
     copied = native.owned_clipboard()
     native.chord(control, shift, 0x23)  # End
     display.until(lambda: locate() is None, "tab 2 did not return to the live page")
-    native.drag((27, 18), (27, 18))
+    first_tab = tab_point(display.dpi, 1)
+    native.drag(first_tab, first_tab)
     display.until(lambda: locate(1), "tab 1 did not regain its painted grid")
     expect("b", "bracketed")
     native.owned_clipboard(copied)
@@ -297,7 +282,8 @@ def exercise_hosted(display, pid):
     expect("v", "pasted")
     native.chord(0xBE)  # First ordinary key following the paste, US period.
     expect("k", "resumed")
-    native.drag((147, 18), (147, 18))
+    second_tab = tab_point(display.dpi, 2)
+    native.drag(second_tab, second_tab)
     display.until(lambda: locate(1) is None, "tab 2 did not regain its live page")
     restored = cursor("c", 1, 1)
     display.hosted_clipboard_sequence = native.owned_clipboard(copied)
