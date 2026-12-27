@@ -428,17 +428,18 @@ static QJsonObject shell_chords(const QString& receiver, const QString& director
             require(terminal.find_search_status_for_test() == termforge::SearchStatus::closed,
                     "typing did not stop pending navigation");
         if (find && !i) {
-            // Prime the same match as the original. Its editor offsets include
-            // one LF per 33-byte row. The terminal stores source ids and cells.
+            // Follow the original key sequence. Its offsets include one LF
+            // per 33-byte row. The terminal stores source ids and cells.
             QTest::keyClick(&terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
             auto* query = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
             require(query && query->hasFocus(), "Find did not receive focus");
+            await([&] { return !model.resize_state().pending; }, "Find grid did not settle");
             QTest::keyClicks(query, QStringLiteral("needle"));
             await([&] { return terminal.find_search_status_for_test() == termforge::SearchStatus::complete; },
                   "Find did not complete");
             require(terminal.find_match_count_for_test() == 80, "history fixture lost a match");
-            for (int n = 0; n < 80 && terminal.find_current_index_for_test() != 78; ++n)
-                QTest::keyClick(query, Qt::Key_F3);
+            require(terminal.find_current_index_for_test() == 79, "Find did not begin at the last record");
+            QTest::keyClick(query, Qt::Key_Return);
             require(terminal.find_current_index_for_test() == 78 && terminal.find_current_range_for_test(),
                     "Find did not reach the reference position before Escape");
             if (scrollbar == ScrollbarTiming::panel_open) {

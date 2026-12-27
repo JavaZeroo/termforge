@@ -126,7 +126,10 @@ void resize_public(TerminalWidget& terminal, SessionModel& model, int columns, i
     const QFontMetricsF metrics(terminal.font());
     const int cw = qCeil(metrics.horizontalAdvance(QLatin1Char('M')));
     const int ch = qCeil(metrics.height()) + 2;
-    terminal.resize(16 + columns * cw, 24 + (rows + 1) * ch);
+    // Keep the same requested native sizes with and without the editor strip.
+    const auto* panel = terminal.findChild<QFrame*>(QStringLiteral("findPanel"));
+    const int reserved = panel && !panel->isHidden() ? panel->height() : 0;
+    terminal.resize(16 + columns * cw, 24 + (rows + 1) * ch + reserved);
     await([&] {
         const auto state = model.resize_state();
         return state.requested_columns == columns && state.requested_rows == rows && !state.pending &&
@@ -142,7 +145,10 @@ void check_unicode_readers(TerminalWidget& terminal, SessionModel& model, QElaps
     for (int attempt = 0; attempt < 40; ++attempt) {
         const int projected = find_row(terminal, marker);
         const auto offset = static_cast<int>(terminal.painted_row_offset());
-        if (projected >= offset && projected - offset < model.screen().height()) {
+        // Leave room for the preceding soft wrap to expand at 16 columns.
+        // The separate edge cases check a hit that scrolls out of the
+        // visible page when the reader keeps its anchor.
+        if (projected >= offset && projected - offset < model.screen().height() / 3) {
             visible = projected - offset;
             break;
         }
@@ -160,6 +166,8 @@ void check_unicode_readers(TerminalWidget& terminal, SessionModel& model, QElaps
     QTest::keyClick(&terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
     auto* query = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
     require(query && query->hasFocus(), "wide/combining Find query was not focused");
+    await([&] { return !model.resize_state().pending && model.screen().height() == 22; },
+          model, lifecycle, "Find height did not settle before the wide selection");
     QInputMethodEvent commit;
     commit.setCommitString(QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size())));
     QApplication::sendEvent(query, &commit);
@@ -184,6 +192,7 @@ void check_unicode_readers(TerminalWidget& terminal, SessionModel& model, QElaps
                     found->begin == original->begin && found->end == original->end,
                     "wide/combining selection or Find moved to a different source range");
         }
+        terminal.grab();
         const auto spans = terminal.find_spans_for_test();
         size_t cells = 0;
         for (const auto& span : spans) cells += span.column_end - span.column_begin;
@@ -193,6 +202,8 @@ void check_unicode_readers(TerminalWidget& terminal, SessionModel& model, QElaps
     };
     check(1);
     resize_public(terminal, model, 16, 20, lifecycle);
+    require(query->hasFocus() && query->isVisible() && query->width() >= 8 * terminal.cell_width(),
+            "narrow Find field lost editing space or keyboard focus");
     check(2);
     resize_public(terminal, model, 80, 24, lifecycle);
     check(1);

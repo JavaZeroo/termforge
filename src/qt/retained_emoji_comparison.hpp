@@ -41,28 +41,41 @@ QJsonArray retained_mark_phases(const QJsonObject& record) {
     return result;
 }
 
-QLineEdit* open_retained_find(termforge::qt::TerminalWidget& terminal, const QByteArray& query) {
+// Each original search panel transition changes the live application grid.
+// A completed search on the previous grid is not a resize acknowledgment.
+void await_find_height(const SessionModel& model, int rows) {
+    require(QTest::qWaitFor([&] {
+        const auto state = model.resize_state();
+        return !state.pending && state.transport_rows == rows && model.screen().height() == rows;
+    }, child_reply_timeout_ms), "retained Find height did not settle");
+}
+
+QLineEdit* open_retained_find(termforge::qt::TerminalWidget& terminal, const SessionModel& model, const QByteArray& query) {
     QTest::keyClick(&terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
     auto* field = terminal.findChild<QLineEdit*>(QStringLiteral("findQuery"));
     require(field && terminal.find_visible_for_test(), "retained Find field did not open");
+    await_find_height(model, 23);
     field->selectAll();
     QInputMethodEvent input;
     input.setCommitString(QString::fromUtf8(query));
     QApplication::sendEvent(field, &input);
+    // The reference sends the commit and Enter together, before the
+    // incremental scan can reveal its first result.
+    QTest::keyClick(field, Qt::Key_Return);
     require(field->text().toUtf8() == query && QTest::qWaitFor([&] {
                 return terminal.find_search_status_for_test() == termforge::SearchStatus::complete;
             }, child_reply_timeout_ms), "retained Find query did not complete");
-    QTest::keyClick(field, Qt::Key_Return);
     return field;
 }
 
-void find_retained_mark_suffix(termforge::qt::TerminalWidget& terminal, const termforge::TextDocument& document,
+void find_retained_mark_suffix(termforge::qt::TerminalWidget& terminal, const SessionModel& model,
+                               const termforge::TextDocument& document,
                                const QJsonObject& reference, bool wrapped) {
     const auto query = QByteArray::fromHex(reference.value("query_hex").toString().toLatin1());
     const auto bytes = reference.value("document_byte_range").toArray();
     require(query.size() == 6 && bytes.size() == 2 && bytes[1].toInt() - bytes[0].toInt() == query.size() &&
             QByteArray::fromStdString(document.line(5).projection.text).endsWith(query), "invalid Find reference");
-    auto* field = open_retained_find(terminal, query);
+    auto* field = open_retained_find(terminal, model, query);
     const auto match = terminal.find_current_range_for_test();
     require(terminal.find_match_count_for_test() == 1 && match &&
             document.index_of(match->begin.line_id) == 5 && match->end.line_id == match->begin.line_id &&
@@ -74,6 +87,7 @@ void find_retained_mark_suffix(termforge::qt::TerminalWidget& terminal, const te
     if (wrapped) require(spans.back().row == spans.front().row + 1 && spans.back().column_begin == 0 &&
                          spans.back().column_end == 3, "Find missed the continuation or suffix after wrap");
     QTest::keyClick(field, Qt::Key_Escape);
+    await_find_height(model, 25);
     require(!terminal.find_visible_for_test(), "retained Find did not close");
     const auto copy = terminal.copy_selection();
     require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == query.toStdString(),
@@ -155,7 +169,8 @@ int compare_emoji_breaks(const std::filesystem::path& directory, const QJsonObje
 
 // The original reports UTF-8 offsets including the leading blank lines. Its
 // client coordinates use an 8 px advance and an 18 px row, independent of Qt.
-void find_retained_emoji(termforge::qt::TerminalWidget& terminal, const termforge::TextDocument& document,
+void find_retained_emoji(termforge::qt::TerminalWidget& terminal, const SessionModel& model,
+                         const termforge::TextDocument& document,
                          const QJsonArray& matches, int phase, bool native_copy) {
     int offset = 2;
     for (int i = 0; i < 4; ++i) {
@@ -179,12 +194,17 @@ void find_retained_emoji(termforge::qt::TerminalWidget& terminal, const termforg
                 xy[2].toInt() == 147 + (end - (wrapped ? split : 0)) * 8 &&
                 xy[3].toInt() - xy[1].toInt() == (wrapped ? 18 : 0),
                 "unexpected original emoji Find endpoints");
-        auto* field = open_retained_find(terminal, query);
+        auto* field = open_retained_find(terminal, model, query);
         const auto match = terminal.find_current_range_for_test();
-        require(terminal.find_match_count_for_test() == 1 && match &&
-                document.index_of(match->begin.line_id) == static_cast<size_t>(i + 2) &&
-                match->end.line_id == match->begin.line_id && match->begin.column == 58 &&
-                match->end.column == static_cast<size_t>(end), "wrong retained emoji Find range");
+        if (terminal.find_match_count_for_test() != 1 || !match ||
+            document.index_of(match->begin.line_id) != static_cast<size_t>(i + 2) ||
+            match->end.line_id != match->begin.line_id || match->begin.column != 58 ||
+            match->end.column != static_cast<size_t>(end)) {
+            std::cerr << "emoji phase " << phase << " row " << i << " hits " << terminal.find_match_count_for_test();
+            if (match) std::cerr << " range " << match->begin.column << ".." << match->end.column;
+            std::cerr << '\n';
+            throw std::runtime_error("wrong retained emoji Find range");
+        }
         terminal.grab();
         const auto spans = terminal.find_spans_for_test();
         require(spans.size() == (wrapped ? 2u : 1u) && spans.front().column_begin == 58 &&
@@ -194,6 +214,7 @@ void find_retained_emoji(termforge::qt::TerminalWidget& terminal, const termforg
             require(spans.back().row == spans.front().row + 1 && spans.back().column_begin == 0 &&
                     spans.back().column_end == static_cast<size_t>(end - split), "wrong retained emoji suffix after wrap");
         QTest::keyClick(field, Qt::Key_Escape);
+        await_find_height(model, 25);
         const auto copy = terminal.copy_selection();
         require(!terminal.find_visible_for_test() && terminal.hasFocus() &&
                 copy.status == termforge::SelectionCopyStatus::ok && copy.text == query.toStdString(),
@@ -238,7 +259,8 @@ void check_literal_hit(termforge::qt::TerminalWidget& terminal, const termforge:
     require(!terminal.find_spans_for_test().empty(), "literal Find lost its highlighted cells");
 }
 
-int compare_literal_hits(termforge::qt::TerminalWidget& terminal, const termforge::TextDocument& document,
+int compare_literal_hits(termforge::qt::TerminalWidget& terminal, const SessionModel& model,
+                         const termforge::TextDocument& document,
                          const QJsonObject& record, int phase, bool native_copy, int& clipboard_checks) {
     const auto rows = record.value("rows").toArray();
     for (int i = 0; i < rows.size(); ++i)
@@ -261,13 +283,19 @@ int compare_literal_hits(termforge::qt::TerminalWidget& terminal, const termforg
         const auto steps = item.value(phase && item.contains("after_scroll") ? "after_scroll" : "after_return").toArray();
         require(steps.size() == 1 || steps.size() == 4, "invalid Find navigation steps");
         QTest::keyClick(&terminal, Qt::Key_Home, Qt::ControlModifier | Qt::ShiftModifier);
-        auto* field = open_retained_find(terminal, item.value("query").toString().toUtf8());
+        // Each original spelling starts with an empty selection at document
+        // start. Clear the previous probe's selection through the first cell.
+        QTest::mouseClick(&terminal, Qt::LeftButton, Qt::NoModifier,
+                          QPoint(terminal.content_margin() + 1, terminal.content_margin() + 1));
+        require(!terminal.has_selection(), "previous literal selection survived the reset");
+        auto* field = open_retained_find(terminal, model, item.value("query").toString().toUtf8());
         for (int i = 0; i < steps.size(); ++i) {
             if (i) QTest::keyClick(field, Qt::Key_Return);
             check_literal_hit(terminal, document, steps.at(i).toArray());
             ++verified;
         }
         QTest::keyClick(field, Qt::Key_Escape);
+        await_find_height(model, 25);
         const auto text = steps.last().toArray().at(2).toString();
         const auto copy = terminal.copy_selection();
         require(!terminal.find_visible_for_test() && terminal.hasFocus() &&
@@ -296,19 +324,26 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
     const auto phases = long_marks ? retained_mark_phases(record) : record.value("phases").toArray();
     require(phases.size() == 5 && record.value("rows").toArray().size() == 4, "incomplete retained Unicode fixture");
     QJsonArray emoji_matches;
+    QJsonArray find_replies;
+    if (long_marks)
+        find_replies = record.value("find").toObject().value("peer_reply_hex_by_phase").toArray();
+    if (literal)
+        for (const auto phase : phases) find_replies.append(phase.toObject().value("find_reply_hex"));
     int projection_checks = 0;
     if (scenario == RetainedCase::emoji) {
         projection_checks = compare_emoji_breaks(reference.parent_path(), record);
         const auto find_path = reference.parent_path() / "2026-12-27-retained-emoji-find.json";
         const auto find = QJsonDocument::fromJson(QByteArray::fromStdString(read_binary(find_path))).object();
         emoji_matches = find.value("matches").toArray();
+        find_replies = find.value("find_replies_hex").toArray();
         require(emoji_matches.size() == 4 && find.value("exe_sha256") == record.value("exe_sha256") &&
                 find.value("distribution_files_sha256") == record.value("distribution_files_sha256") &&
                 find.value("history_fixture_sha256").toString().toLatin1() ==
                     QCryptographicHash::hash(input, QCryptographicHash::Sha256).toHex(),
                 "retained emoji Find and mouse fixtures do not match");
     }
-    std::string sources, expected_replies;
+    require(find_replies.size() == phases.size(), "incomplete Find cursor reference");
+    std::string sources, mouse_expected, find_expected;
     for (const auto item : phases) {
         const auto phase = item.toObject();
         const auto literal = phase.value("sent_hex").toString().toLatin1();
@@ -316,142 +351,152 @@ int compare_retained_rows(const std::filesystem::path& exe, const std::filesyste
         require(bytes.endsWith("\x1b[6n") && bytes.toHex() == literal, "invalid retained Unicode write");
         bytes.chop(4);  // The gated child appends its CPR query.
         sources += bytes.toHex().toStdString() + "\n";
-        expected_replies += phase.value("reply_hex").toString().toStdString() + "\n";
+        mouse_expected += phase.value("reply_hex").toString().toStdString() + "\n";
     }
-    write_binary(directory / "sources.hex", sources);
-    using termforge::qt::TerminalWidget;
-    SessionModel model;
-    TerminalWidget::setHistoryScrollbarEnabledForTest(false);
-    TerminalWidget terminal(model);
-    const int margin = terminal.content_margin(), w = terminal.cell_width(), h = terminal.cell_height();
-    const auto resize_widget = [&](int columns) { terminal.resize(2 * margin + columns * w, 3 * margin + 26 * h); };
-    resize_widget(91);
-    terminal.show();
-    if (native_copy) {
-        terminal.activateWindow();
-        terminal.setFocus();
-        require(QTest::qWaitFor([&] { return terminal.hasFocus(); }, child_reply_timeout_ms),
-                "retained Unicode clipboard shortcut requires a focused session");
-    }
-    require(model.start(exe.wstring(), L"--retained-history-child", directory.wstring()),
-            "retained Unicode child launch failed");
-    const auto wait = [&](auto predicate, const char* failure) {
-        QElapsedTimer timer;
-        timer.start();
-        while (!predicate() && model.error().isEmpty() && timer.elapsed() < 4000) QTest::qWait(3);
-        require(predicate(), failure);
-    };
-    quint64 time = 1000;
+    for (const auto reply : find_replies)
+        find_expected += reply.toString().toStdString() + "\n";
+    require(mouse_expected != find_expected, "Find and no-panel cursor controls must be distinct");
     int mouse_checks = 0, clipboard_checks = 0, find_checks = 0;
-    std::string cursor_trace;
-    for (int index = 0; index < phases.size(); ++index) {
-        const auto phase = phases.at(index).toObject();
-        const auto grid = phase.value("grid").toArray();
-        const int width = index == 2 ? 61 : 91;
-        require(grid == QJsonArray{width,25}, "wrong retained Unicode phase grid");
-        resize_widget(width);
-        wait([&] {
-            const auto state = model.resize_state();
-            return !state.pending && state.transport_columns == width && state.transport_rows == 25 &&
-                   model.screen().width() == width && model.screen().height() == 25;
-        }, "retained Unicode resize did not settle");
-        const auto id = std::to_string(index);
-        write_binary(directory / ("release-" + id), "");
-        wait([&] {return std::filesystem::exists(directory / ("done-" + id));}, "retained Unicode child phase failed");
-        require(read_binary(directory / ("size-" + id)) == std::to_string(width) + "x25",
-                "real child grid differs from the reference");
-        const auto selected = phase.value("mouse_triple").toArray();
-        require(selected.size() == (literal ? 0 : 4), "incorrect count of original mouse selections");
-        const auto& screen = model.screen();
-        cursor_trace += " " + std::to_string(width) + "x25 core=" + std::to_string(screen.row + 1) + ";" +
-                        std::to_string(screen.column + 1) + " native=" + read_binary(directory / ("cursor-" + id));
-        require(index == 0 || screen.scrollback_lines() >= 6, "the marked rows did not enter scrollback");
-        if (long_marks) require(screen.grapheme_overflows() == 1, "resize lost or repeated the mark spill");
-        const termforge::TextDocument document(screen);
-        QTest::keyClick(&terminal, Qt::Key_Home, Qt::ControlModifier | Qt::ShiftModifier);
-        terminal.refresh_session();
-        terminal.grab();
-        const auto& page = terminal.painted_page();
-        require(page && page->mapping.columns() == static_cast<size_t>(width), "retained Unicode window grid missing");
-        for (const auto item : selected) {
-            const auto mouse = item.toObject();
-            const int row = mouse.value("row").toInt(-1);
-            const auto source = mouse.value("selected").toString().toUtf8().toStdString();
-            require(row >= 2 && row <= 5 && document.line(row).projection.text == source &&
-                    phase.value("nonempty").toObject().value(QString::number(row)).toString().toUtf8().toStdString() == source,
-                    "retained Unicode source bytes differ from original line text");
-            const auto label = source.substr(0, 4);
-            size_t visual = terminal.painted_row_offset();
-            for (; visual < page->lines.size(); ++visual)
-                if (termforge::project_line(page->lines[visual]).text.compare(0, label.size(), label) == 0) break;
-            require(visual < page->lines.size() && visual - terminal.painted_row_offset() < 25,
-                    "could not locate retained label on the displayed page");
-            if (long_marks && row == 5) {
-                const auto& base = page->lines.at(visual).at(60);
-                const auto& fragment = index == 2 ? page->lines.at(visual + 1).at(0) : page->lines.at(visual).at(61);
-                require(base.marks == 4096 && base.width == 1 && !base.grapheme_fragment &&
-                        fragment.grapheme_fragment && fragment.text == "\xcc\xa7",
-                        "base and continuation lost their source cells across the display boundary");
-            }
-            const auto y = static_cast<int>(visual - terminal.painted_row_offset());
-            const QPointF point(margin + w + 1, margin + y * h + h / 2);
-            mouse_click(terminal, QEvent::MouseButtonPress, point, time);
-            mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 4);
-            mouse_click(terminal, QEvent::MouseButtonPress, point, time + 8);
-            time += static_cast<quint64>(QGuiApplication::styleHints()->mouseDoubleClickInterval()) + 100;
-            const auto copy = terminal.copy_selection();
-            require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == source,
-                    "triple click on the history page changed retained Unicode bytes");
-            if (native_copy && (index == 2 || index == 3)) {
-                require(model.running(), "child exited before the history clipboard check");
-                check_native_shortcut_copy(terminal, QString::fromStdString(source));
-                ++clipboard_checks;
-            }
-            const auto spans = terminal.selection_spans();
-            require(!spans.empty() && spans.front().row == visual && spans.back().row == visual + (index == 2 ? 1u : 0u),
-                    "selected Unicode source did not highlight all its displayed rows");
-            ++mouse_checks;
+    const auto replay = [&](bool with_find) {
+        const auto work = directory / (with_find ? "find" : "plain");
+        require(std::filesystem::create_directory(work), "cannot create retained replay workspace");
+        write_binary(work / "sources.hex", sources);
+        using termforge::qt::TerminalWidget;
+        SessionModel model;
+        TerminalWidget::setHistoryScrollbarEnabledForTest(false);
+        TerminalWidget terminal(model);
+        const int margin = terminal.content_margin(), w = terminal.cell_width(), h = terminal.cell_height();
+        const auto resize_widget = [&](int columns) { terminal.resize(2 * margin + columns * w, 3 * margin + 26 * h); };
+        resize_widget(91);
+        terminal.show();
+        if (native_copy) {
+            terminal.activateWindow();
+            terminal.setFocus();
+            require(QTest::qWaitFor([&] { return terminal.hasFocus(); }, child_reply_timeout_ms),
+                    "retained Unicode clipboard shortcut requires a focused session");
         }
-        if (literal) {
-            find_checks += compare_literal_hits(terminal, document, record, index, native_copy, clipboard_checks);
-        } else if (long_marks) {
-            const auto suffix = record.value("find").toObject();
-            find_retained_mark_suffix(terminal, document, suffix, index == 2);
-            ++find_checks;
-            if (native_copy && (index == 2 || index == 3)) {
-                const auto query = QByteArray::fromHex(suffix.value("query_hex").toString().toLatin1());
-                check_native_shortcut_copy(terminal, QString::fromUtf8(query));
-                ++clipboard_checks;
+        require(model.start(exe.wstring(), L"--retained-history-child", work.wstring()),
+                "retained Unicode child launch failed");
+        const auto wait = [&](auto predicate, const char* failure) {
+            QElapsedTimer timer;
+            timer.start();
+            while (!predicate() && model.error().isEmpty() && timer.elapsed() < 4000) QTest::qWait(3);
+            require(predicate(), failure);
+        };
+        quint64 time = 1000;
+        std::string cursor_trace;
+        for (int index = 0; index < phases.size(); ++index) {
+            const auto phase = phases.at(index).toObject();
+            const auto grid = phase.value("grid").toArray();
+            const int width = index == 2 ? 61 : 91;
+            require(grid == QJsonArray{width,25}, "wrong retained Unicode phase grid");
+            resize_widget(width);
+            wait([&] {
+                const auto state = model.resize_state();
+                return !state.pending && state.transport_columns == width && state.transport_rows == 25 &&
+                       model.screen().width() == width && model.screen().height() == 25;
+            }, "retained Unicode resize did not settle");
+            const auto id = std::to_string(index);
+            write_binary(work / ("release-" + id), "");
+            wait([&] {return std::filesystem::exists(work / ("done-" + id));}, "retained Unicode child phase failed");
+            require(read_binary(work / ("size-" + id)) == std::to_string(width) + "x25",
+                    "real child grid differs from the reference");
+            const auto selected = phase.value("mouse_triple").toArray();
+            require(selected.size() == (literal ? 0 : 4), "incorrect count of original mouse selections");
+            const auto& screen = model.screen();
+            cursor_trace += " " + std::to_string(width) + "x25 core=" + std::to_string(screen.row + 1) + ";" +
+                            std::to_string(screen.column + 1) + " native=" + read_binary(work / ("cursor-" + id));
+            require(index == 0 || screen.scrollback_lines() >= 6, "the marked rows did not enter scrollback");
+            if (long_marks) require(screen.grapheme_overflows() == 1, "resize lost or repeated the mark spill");
+            const termforge::TextDocument document(screen);
+            QTest::keyClick(&terminal, Qt::Key_Home, Qt::ControlModifier | Qt::ShiftModifier);
+            terminal.refresh_session();
+            terminal.grab();
+            const auto& page = terminal.painted_page();
+            require(page && page->mapping.columns() == static_cast<size_t>(width), "retained Unicode window grid missing");
+            if (!with_find) for (const auto item : selected) {
+                const auto mouse = item.toObject();
+                const int row = mouse.value("row").toInt(-1);
+                const auto source = mouse.value("selected").toString().toUtf8().toStdString();
+                require(row >= 2 && row <= 5 && document.line(row).projection.text == source &&
+                        phase.value("nonempty").toObject().value(QString::number(row)).toString().toUtf8().toStdString() == source,
+                        "retained Unicode source bytes differ from original line text");
+                const auto label = source.substr(0, 4);
+                size_t visual = terminal.painted_row_offset();
+                for (; visual < page->lines.size(); ++visual)
+                    if (termforge::project_line(page->lines[visual]).text.compare(0, label.size(), label) == 0) break;
+                require(visual < page->lines.size() && visual - terminal.painted_row_offset() < 25,
+                        "could not locate retained label on the displayed page");
+                if (long_marks && row == 5) {
+                    const auto& base = page->lines.at(visual).at(60);
+                    const auto& fragment = index == 2 ? page->lines.at(visual + 1).at(0) : page->lines.at(visual).at(61);
+                    require(base.marks == 4096 && base.width == 1 && !base.grapheme_fragment &&
+                            fragment.grapheme_fragment && fragment.text == "\xcc\xa7",
+                            "base and continuation lost their source cells across the display boundary");
+                }
+                const auto y = static_cast<int>(visual - terminal.painted_row_offset());
+                const QPointF point(margin + w + 1, margin + y * h + h / 2);
+                mouse_click(terminal, QEvent::MouseButtonPress, point, time);
+                mouse_click(terminal, QEvent::MouseButtonDblClick, point, time + 4);
+                mouse_click(terminal, QEvent::MouseButtonPress, point, time + 8);
+                time += static_cast<quint64>(QGuiApplication::styleHints()->mouseDoubleClickInterval()) + 100;
+                const auto copy = terminal.copy_selection();
+                require(copy.status == termforge::SelectionCopyStatus::ok && copy.text == source,
+                        "triple click on the history page changed retained Unicode bytes");
+                if (native_copy && (index == 2 || index == 3)) {
+                    require(model.running(), "child exited before the history clipboard check");
+                    check_native_shortcut_copy(terminal, QString::fromStdString(source));
+                    ++clipboard_checks;
+                }
+                const auto spans = terminal.selection_spans();
+                require(!spans.empty() && spans.front().row == visual && spans.back().row == visual + (index == 2 ? 1u : 0u),
+                        "selected Unicode source did not highlight all its displayed rows");
+                ++mouse_checks;
             }
-        } else {
-            const bool copy_hits = native_copy && (index == 2 || index == 3);
-            find_retained_emoji(terminal, document, emoji_matches, index, copy_hits);
-            find_checks += 4;
-            if (copy_hits) clipboard_checks += 4;
+            if (with_find && literal) {
+                find_checks += compare_literal_hits(terminal, model, document, record, index, native_copy, clipboard_checks);
+            } else if (with_find && long_marks) {
+                const auto suffix = record.value("find").toObject();
+                find_retained_mark_suffix(terminal, model, document, suffix, index == 2);
+                ++find_checks;
+                if (native_copy && (index == 2 || index == 3)) {
+                    const auto query = QByteArray::fromHex(suffix.value("query_hex").toString().toLatin1());
+                    check_native_shortcut_copy(terminal, QString::fromUtf8(query));
+                    ++clipboard_checks;
+                }
+            } else if (with_find) {
+                const bool copy_hits = native_copy && (index == 2 || index == 3);
+                find_retained_emoji(terminal, model, document, emoji_matches, index, copy_hits);
+                find_checks += 4;
+                if (copy_hits) clipboard_checks += 4;
+            }
+            QTest::keyClick(&terminal, Qt::Key_End, Qt::ControlModifier | Qt::ShiftModifier);
+            const auto live = index == 0 ? "L>" : index == 4 ? "LIVE!" : "LIVE";
+            require(std::any_of(screen.visible_lines().begin(), screen.visible_lines().end(), [&](const auto& line) {
+                        return termforge::project_line(line).text == live;
+                    }), "live marker or its next write differs");
         }
-        QTest::keyClick(&terminal, Qt::Key_End, Qt::ControlModifier | Qt::ShiftModifier);
-        const auto live = index == 0 ? "L>" : index == 4 ? "LIVE!" : "LIVE";
-        require(std::any_of(screen.visible_lines().begin(), screen.visible_lines().end(), [&](const auto& line) {
-                    return termforge::project_line(line).text == live;
-                }), "live marker or its next write differs");
-    }
-    // Keyboard shortcuts require a live session, including the final checks
-    // after the peer has written the live-page suffix and received its CPR.
-    wait([&] {return std::filesystem::exists(directory / "copy-ready");}, "retained child did not reach the copy gate");
-    require(model.running(), "retained child exited during Find checks");
-    write_binary(directory / "copy-done", "");
-    wait([&] {return model.finished();}, "retained Unicode child did not finish");
-    require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
-            model.cleanup_verified() && !model.active_processes_after(), "retained Unicode cleanup failed");
-    const auto received = read_binary(directory / "replies.hex");
-    if (received != expected_replies) {
-        std::cerr << "retained cursor expected:\n" << expected_replies << "child:\n" << received
-                  << "phase endpoints:" << cursor_trace << '\n';
-        throw std::runtime_error("real child received a different CPR");
-    }
+        // Keyboard shortcuts require a live session, including the final checks
+        // after the peer has written the live-page suffix and received its CPR.
+        wait([&] {return std::filesystem::exists(work / "copy-ready");}, "retained child did not reach the copy gate");
+        require(model.running(), "retained child exited during Find checks");
+        write_binary(work / "copy-done", "");
+        wait([&] {return model.finished();}, "retained Unicode child did not finish");
+        require(model.natural_exit() && model.exit_code() == 0 && model.output_eof() &&
+                model.cleanup_verified() && !model.active_processes_after(), "retained Unicode cleanup failed");
+        const auto received = read_binary(work / "replies.hex");
+        const auto& expected_replies = with_find ? find_expected : mouse_expected;
+        if (received != expected_replies) {
+            std::cerr << "retained cursor expected:\n" << expected_replies << "child:\n" << received
+                      << "phase endpoints:" << cursor_trace << '\n';
+            throw std::runtime_error("real child received a different CPR");
+        }
+    };
+    replay(false);
+    replay(true);
     const char* name = literal ? "retained-find-bytes" : long_marks ? "retained-marks-history" : "retained-emoji-history";
     std::cout << "{\"scenario\":\"" << name
-              << "\",\"phases\":5,\"mouse_checks\":" << mouse_checks
+              << "\",\"phases\":5,\"replays\":2,\"mouse_checks\":" << mouse_checks
               << ",\"core_coordinate_checks\":" << projection_checks
               << ",\"native_clipboard_checks\":" << clipboard_checks << ",\"find_checks\":" << find_checks
               << ",\"cleanup_verified\":true}\n";

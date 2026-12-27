@@ -823,6 +823,8 @@ void check_native_shortcut_copy(termforge::qt::TerminalWidget& terminal, const Q
 #include "attribute_comparison.hpp"
 #include "clear_screen_comparison.hpp"
 #include "retained_emoji_comparison.hpp"
+#include "find_grid_comparison.hpp"
+#include "find_navigation_comparison.hpp"
 #include "isolated_mark_comparison.hpp"
 #include "wide_edit_comparison.hpp"
 
@@ -1418,6 +1420,8 @@ int main(int argc, char** argv) {
     const bool hosted_text = argc == 3 && std::string_view(argv[1]) == "--hosted-unicode-text";
     const bool native_glyphs = (argc == 3 || argc == 4) && std::string_view(argv[1]) == "--native-glyph-reference";
     const bool wide_edits = argc == 3 && std::string_view(argv[1]) == "--wide-edit-reference";
+    const bool find_navigation = argc == 3 && std::string_view(argv[1]) == "--find-navigation-reference";
+    const bool find_grid = argc == 3 && std::string_view(argv[1]) == "--find-grid-reference";
     const bool hosted_retained_find = argc == 3 && std::string_view(argv[1]) == "--hosted-retained-find";
     const bool retained_find = hosted_retained_find || (argc == 3 && std::string_view(argv[1]) == "--retained-find-reference");
     const bool hosted_retained_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-retained-marks";
@@ -1428,8 +1432,8 @@ int main(int argc, char** argv) {
     const bool hosted_marks = argc == 3 && std::string_view(argv[1]) == "--hosted-long-mark-copy";
     const bool words = argc == 3 && std::string_view(argv[1]) == "--word-click-reference";
     const bool colors = argc == 3 && std::string_view(argv[1]) == "--default-colors-reference";
-    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !local_clear && !attributes && !focus_query && !focus && !words && !unicode && !modifier_scalars && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !retained_emoji && !retained_find && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
-        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--modifier-scalar-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--retained-emoji-reference FILE|--hosted-retained-emoji FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--retained-find-reference FILE|--hosted-retained-find FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
+    if (argc != 1 && !wide_half && !isolated_readback && !isolated_marks && !dense_marks && !native_marks && !primary && !local_clear && !attributes && !focus_query && !focus && !words && !unicode && !modifier_scalars && !unicode_text && !hosted_text && !long_marks && !hosted_marks && !native_glyphs && !wide_edits && !find_grid && !find_navigation && !retained_emoji && !retained_find && !retained_marks && !colors && !secondary && !status && !ris && !margin && !saved && !content && !style_grid) {
+        std::cerr << "usage: qt_query_reply_test [--wide-half-readback|--isolated-mark-display|--hosted-isolated-mark-copy|--isolated-mark-readback|--native-mark-readback|--dense-mark-reflow|--long-mark-reference FILE|--hosted-long-mark-copy FILE|--word-click-reference FILE|--primary-device-reference FILE|--attribute-forms FILE|--clear-reference FILE|--focus-query-reference FILE|--hosted-focus FILE|--unicode-cell-reference FILE|--modifier-scalar-reference FILE|--unicode-text-reference FILE|--hosted-unicode-text FILE|--native-glyph-reference FILE|--wide-edit-reference FILE|--find-grid-reference FILE|--find-navigation-reference FILE|--retained-emoji-reference FILE|--hosted-retained-emoji FILE|--retained-marks-reference FILE|--hosted-retained-marks FILE|--retained-find-reference FILE|--hosted-retained-find FILE|--default-colors-reference FILE|--secondary-device-reference FILE|--device-status-reference FILE|--ris-reference FILE|--duplicate-margin-reference FILE|--saved-cursor-reference FILE|--ris-content-reference FILE|--grid-style-reference FILE]\n";
         return 2;
     }
     char gate[3]{};
@@ -1479,6 +1483,8 @@ int main(int argc, char** argv) {
         if (native_glyphs) return compare_device_queries(exe, directory, argv[2], "native-glyphs",
                                                          argc == 4 ? argv[3] : nullptr);
         if (wide_edits) return compare_wide_edits(exe, directory, argv[2]);
+        if (find_grid) return compare_find_grid(exe, directory, argv[2]);
+        if (find_navigation) return compare_find_navigation(exe, directory, argv[2]);
         if (retained_emoji || retained_marks || retained_find) {
             const auto scenario = retained_find ? RetainedCase::literal :
                                   retained_marks ? RetainedCase::marks : RetainedCase::emoji;

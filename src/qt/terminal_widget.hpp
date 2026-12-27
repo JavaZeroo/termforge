@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
+#include <QStyle>
 #include <QTimer>
 #include <QFontMetricsF>
 #include <QApplication>
@@ -85,6 +86,7 @@ class TerminalWidget final : public QWidget {
     // First painted display row inside the page and the page-relative display
     // caret. The protocol cursor itself is never moved by this widget.
     size_t painted_row_offset_ = 0;
+    uint64_t painted_anchor_ = 0;
     int display_cursor_row_ = -1;
     int display_cursor_column_ = 0;
     TextSelection selection_;
@@ -95,14 +97,26 @@ class TerminalWidget final : public QWidget {
     std::optional<quint64> double_click_time_;
     QPointF double_click_point_;
     QFrame* find_panel_ = nullptr;
+    bool find_over_alternate_ = false;
+    std::optional<QSize> find_grid_before_close_;
+    bool reopening_find_ = false;
+    SearchDirection initial_find_direction_ = SearchDirection::previous;
     QLineEdit* find_query_ = nullptr;
     QLabel* find_status_ = nullptr;
     QCheckBox* find_case_ = nullptr;
+    QPushButton* find_previous_ = nullptr;
+    QPushButton* find_next_ = nullptr;
+    QPushButton* find_close_ = nullptr;
     TextSearch find_search_;
     std::optional<SearchMatch> find_current_;
     size_t find_current_index_ = 0;
     bool find_last_wrapped_ = false;
     uint64_t find_generation_ = 0;
+    std::array<uint64_t, 3> find_revision_{};
+    std::array<uint64_t, 3> document_revision() const {
+        const auto& screen = model_.screen();
+        return {screen.buffer_epoch(), screen.order_revision(), screen.content_revision()};
+    }
     int find_interval_ms_ = 0;
     QTimer find_timer_;
     std::optional<int64_t> repeat_find_steps_;
@@ -138,16 +152,54 @@ class TerminalWidget final : public QWidget {
         cell_width_ = (std::max)(1, qCeil(metrics.horizontalAdvance(QLatin1Char('M'))));
         cell_height_ = (std::max)(1, qCeil(metrics.height()) + 2);
     }
+    void fit_find_controls() {
+        if (!find_panel_ || find_panel_->isHidden()) return;
+        const auto* layout = find_panel_->layout();
+        const auto margins = layout->contentsMargins();
+        const int gap = layout->spacing();
+        // Keep the edit usable on very narrow grids. Enter, F3 and Esc
+        // remain available even where the corresponding buttons cannot fit.
+        int remaining = width() - 2 * margin - margins.left() - margins.right() - 8 * cell_width_;
+        const auto reserve = [&](int pixels) {
+            if (pixels > remaining) return false;
+            remaining -= pixels;
+            return true;
+        };
+        const bool close = reserve(find_close_->sizeHint().width() + gap);
+        const bool match = reserve(find_case_->sizeHint().width() + gap);
+        const bool arrows = reserve(find_previous_->sizeHint().width() + find_next_->sizeHint().width() + 2 * gap);
+        find_close_->setVisible(close);
+        find_case_->setVisible(match);
+        find_previous_->setVisible(arrows);
+        find_next_->setVisible(arrows);
+        find_status_->setVisible(remaining >= 10 * cell_width_ + gap);
+    }
+    int find_height() const {
+        // Explicit visibility survives tab switches. In the reference layout
+        // the editor lost 28 pixels at an 18-pixel cell height. Round once in
+        // logical pixels, then let the remaining height determine whole rows.
+        if (!find_panel_ || find_panel_->isHidden()) return 0;
+        return (std::max)(find_panel_->minimumSizeHint().height(), qRound(cell_height_ * 28.0 / 18.0));
+    }
     void synchronize_grid() {
         double_click_time_.reset();
         stop_selection_autoscroll();
         selecting_ = false;
         painted_page_.reset();
         selection_anchor_.reset();
+        fit_find_controls();
+        const int reserved = find_height();
+        const int grid_height = height() - margin * 3 - cell_height_ - reserved;
+        if (reserved)
+            find_panel_->setGeometry(margin, margin + (std::max)(cell_height_, grid_height),
+                                     (std::max)(1, width() - margin * 2), reserved);
         const int available = width() - margin * 2 - (scrollbar_reserved_ ? scrollbar_extent_ : 0);
         const int columns = std::clamp(available / cell_width_, 1, 500);
-        const int rows = std::clamp((height() - margin * 3 - cell_height_) / cell_height_, 1, 200);
-        model_.resize(columns, rows);
+        // In a local alternate buffer Find only clips the editor. Resizing
+        // the child here would discard the bottom rows on every toggle.
+        find_over_alternate_ = reserved && model_.screen().active_buffer() == ScreenBuffer::alternate;
+        const int native_height = grid_height + (find_over_alternate_ ? reserved : 0);
+        model_.resize(columns, std::clamp(native_height / cell_height_, 1, 200));
     }
     void update_scrollbar() {
         if (!history_scrollbar_) return;
@@ -163,8 +215,9 @@ class TerminalWidget final : public QWidget {
         history_scrollbar_->setPageStep((std::max)(1, screen.height()));
         history_scrollbar_->setSingleStep(1);
         history_scrollbar_->setValue(static_cast<int>((std::min)(state.top, size_t{INT_MAX})));
+        const int bottom = find_height() ? find_panel_->y() : height() - margin;
         history_scrollbar_->setGeometry(width() - margin - scrollbar_extent_, margin,
-                                        scrollbar_extent_, (std::max)(1, height() - margin * 2));
+                                        scrollbar_extent_, (std::max)(1, bottom - margin));
         const bool should_reserve = state.maximum_top > 0;
         history_scrollbar_->setVisible(should_reserve);
         updating_scrollbar_ = false;
@@ -175,7 +228,6 @@ class TerminalWidget final : public QWidget {
     }
     void resizeEvent(QResizeEvent* event) override {
         QWidget::resizeEvent(event);
-        if (find_panel_) find_panel_->setGeometry(margin, margin, (std::max)(1, width() - margin * 2), 62);
         synchronize_grid();
         update_scrollbar();
     }
@@ -949,16 +1001,17 @@ class TerminalWidget final : public QWidget {
     void refresh_painted_page(const Screen& screen) {
         painted_page_.reset();
         painted_row_offset_ = 0;
+        const auto state = viewport_.reconcile(screen);
+        painted_anchor_ = state.anchor;
         display_cursor_row_ = -1;
         display_cursor_column_ = 0;
         const size_t rows = static_cast<size_t>(screen.height());
         const size_t total = screen.retained_size();
-        const size_t live_top = screen.history_lines().size();
+        const size_t live_top = state.maximum_top;
         if (!viewport_.following()) {
             // Reading-history pages are projected from the retained source
             // anchor at the current width; this keeps the same source rows when
             // the frame is narrowed/restored while the page is bounded.
-            const auto state = viewport_.reconcile(screen);
             const size_t source_end = (std::min)(total, state.top + 200);
             try {
                 auto page = viewport_.project(screen, static_cast<size_t>(screen.width()), rows,
@@ -1009,11 +1062,14 @@ class TerminalWidget final : public QWidget {
             }
         }
         painted_page_ = viewport_.snapshot(screen);
-        display_cursor_row_ = screen.row;
-        display_cursor_column_ = screen.column;
+        display_cursor_row_ = painted_page_->cursor_row;
+        display_cursor_column_ = painted_page_->cursor_column;
     }
     void set_find_status(const QString& text) {
-        if (find_status_) find_status_->setText(text);
+        if (find_status_) {
+            find_status_->setText(text);
+            find_status_->setToolTip(text);
+        }
     }
     // A completed rescan can keep the same hit at a different index or
     // with new row versions after a host resize. Never navigate from an
@@ -1054,8 +1110,37 @@ class TerminalWidget final : public QWidget {
         const auto& line = screen.retained_line(row);
         return {line.id, line.version, 0, screen.buffer_epoch()};
     }
-    void start_find() {
+    void reveal_find(const SearchMatch& hit) {
+        const auto& screen = model_.screen();
+        const auto rank = screen.locate(hit.range.begin.line_id);
+        if (!rank) return;
+        const size_t rows = static_cast<size_t>(screen.height());
+        const auto visible = [&] {
+            // A projected history row can occupy several display rows. Check
+            // the live mapping before deciding that the target is on screen.
+            if (!painted_page_ || painted_anchor_ != viewport_.anchor()) refresh_painted_page(screen);
+            const auto& sources = painted_page_->mapping.sources();
+            const auto position = hit.range.begin;
+            return std::any_of(sources.begin(), sources.end(), [&](const ViewSourceSpan& span) {
+                const auto begin = span.source.begin;
+                return begin.line_id == position.line_id && begin.epoch == position.epoch &&
+                       begin.version == position.version && begin.column <= position.column &&
+                       position.column < span.source.end.column && span.row >= painted_row_offset_ &&
+                       span.row - painted_row_offset_ < rows;
+            });
+        };
+        const size_t top = viewport_.reconcile(screen).top;
+        if (*rank >= top && *rank - top < rows && visible()) return;
+        viewport_.scroll_to(screen, *rank > rows / 2 ? *rank - rows / 2 : 0);
+        if (!visible()) viewport_.reveal(screen, hit.range.begin.line_id);
+        update_scrollbar();
+    }
+    void start_find(bool reopening = false) {
         if (!find_query_) return;
+        // Reopening the field scans the saved text without moving a parked
+        // viewport or changing its selection until an edit or navigation.
+        reopening_find_ = reopening;
+        initial_find_direction_ = SearchDirection::previous;
         find_timer_.stop();
         repeat_find_steps_.reset();
         const QByteArray query = find_query_->text().toUtf8();
@@ -1071,6 +1156,7 @@ class TerminalWidget final : public QWidget {
             set_find_status(QStringLiteral("Find: ") + QString::fromUtf8(error.what()));
             return;
         }
+        find_revision_ = document_revision();
         find_current_.reset(); find_current_index_ = 0;
         set_find_status(QStringLiteral("Searching..."));
         find_timer_.start(find_interval_ms_);
@@ -1104,8 +1190,7 @@ class TerminalWidget final : public QWidget {
         const auto index = (static_cast<int64_t>(first->index) + remaining + total) % total;
         const auto match = find_search_.match(document, static_cast<size_t>(index));
         if (match && selection_.select_match(document, *match)) {
-            viewport_.reveal(model_.screen(), match->range.begin.line_id);
-            update_scrollbar();
+            reveal_find(*match);
         }
     }
     void step_find() {
@@ -1129,44 +1214,61 @@ class TerminalWidget final : public QWidget {
             if (progress.status == SearchStatus::complete || progress.status == SearchStatus::capped)
                 finish_repeat_find(document);
             cancel_repeat_find();
-        } else if (!reconcile_find_hit(document) && !find_search_.matches().empty()) {
-            if (const auto nav = find_search_.navigate(document, SearchDirection::next, find_anchor(), true)) {
+        } else if (!reopening_find_ && !reconcile_find_hit(document) && !find_search_.matches().empty()) {
+            // The local Shell starts a new literal search backwards from
+            // the prior selection or the terminal caret, not the scroll top.
+            const auto& screen = model_.screen();
+            const auto caret = document.position(screen.history_lines().size() + screen.row, screen.column);
+            const auto origin = selection_.range() ? selection_.range()->begin : caret;
+            if (const auto nav = find_search_.navigate(document, initial_find_direction_, origin, true,
+                                                       selection_.leading_bytes())) {
                 find_current_ = nav->match; find_current_index_ = nav->index;
-                viewport_.reveal(model_.screen(), nav->match.range.begin.line_id);
-                update_scrollbar();
+                find_last_wrapped_ = nav->wrapped;
+                reveal_find(nav->match);
             }
         }
         update();
     }
     void navigate_find(SearchDirection direction) {
+        // A key arriving with the text commit chooses the first hit. Once
+        // results exist, navigation advances from the live current match.
+        if (find_search_.status() == SearchStatus::running && find_search_.matches().empty()) {
+            reopening_find_ = false;
+            initial_find_direction_ = direction;
+            return;
+        }
         const TextDocument document(model_.screen());
         const bool current = reconcile_find_hit(document);
-        const std::optional<TextPosition> anchor = current
-            ? std::optional<TextPosition>{find_current_->range.begin} : std::optional<TextPosition>{find_anchor()};
+        const bool resume = reopening_find_ && selection_.range().has_value();
+        const auto anchor = resume ? selection_.range()->begin : find_anchor();
         const bool allow_wrap = find_search_.status() == SearchStatus::complete ||
             find_search_.status() == SearchStatus::capped;
-        const auto nav = find_search_.navigate(document, direction, anchor, allow_wrap,
-                                               current ? find_current_->leading_bytes : 0);
+        const auto nav = current
+            ? find_search_.navigate_from_match(document, direction, find_current_index_, allow_wrap)
+            : find_search_.navigate(document, direction, anchor, allow_wrap, resume ? selection_.leading_bytes() : 0);
         if (!nav) {
             set_find_status(allow_wrap ? QStringLiteral("No matches")
                                        : QStringLiteral("No further scanned match"));
             find_last_wrapped_ = false; update(); return;
         }
         find_current_ = nav->match; find_current_index_ = nav->index;
+        reopening_find_ = false;
         find_last_wrapped_ = nav->wrapped;
-        viewport_.reveal(model_.screen(), nav->match.range.begin.line_id);
-        update_scrollbar();
+        reveal_find(nav->match);
         set_find_status(QStringLiteral("%1 / %2%3").arg(nav->index + 1)
             .arg(find_search_.matches().size()).arg(nav->wrapped ? QStringLiteral(" (wrapped)") : QString()));
         update();
     }
     void open_find() {
         if (!find_panel_) return;
+        find_grid_before_close_.reset();
         find_panel_->show();
+        synchronize_grid();
+        update_scrollbar();
         find_panel_->raise();
         find_query_->setFocus(Qt::ShortcutFocusReason);
         find_query_->selectAll();
-        if (!find_query_->text().isEmpty()) start_find();
+        if (!find_query_->text().isEmpty()) start_find(true);
     }
     void close_find() {
         find_timer_.stop();
@@ -1174,7 +1276,13 @@ class TerminalWidget final : public QWidget {
         if (reconcile_find_hit(document)) selection_.select_match(document, *find_current_);
         find_search_.close();
         find_current_.reset();
-        if (find_panel_) find_panel_->hide();
+        if (find_panel_ && !find_panel_->isHidden()) {
+            if (!find_over_alternate_)
+                find_grid_before_close_ = QSize(model_.screen().width(), model_.screen().height());
+            find_panel_->hide();
+        }
+        synchronize_grid();
+        update_scrollbar();
         setFocus(Qt::OtherFocusReason);
         update();
     }
@@ -1182,47 +1290,66 @@ class TerminalWidget final : public QWidget {
         find_panel_ = new QFrame(this);
         find_panel_->setObjectName(QStringLiteral("findPanel"));
         find_panel_->setStyleSheet(QStringLiteral("QFrame#findPanel { background: palette(window); border: 1px solid palette(mid); }"));
-        auto* outer = new QVBoxLayout(find_panel_);
-        outer->setContentsMargins(6, 4, 6, 4);
-        auto* controls = new QHBoxLayout();
+        auto* controls = new QHBoxLayout(find_panel_);
+        controls->setSizeConstraint(QLayout::SetNoConstraint);
+        controls->setContentsMargins(4, 2, 4, 2);
+        controls->setSpacing(4);
         find_query_ = new QLineEdit(find_panel_);
         find_query_->setObjectName(QStringLiteral("findQuery"));
         find_query_->setPlaceholderText(QStringLiteral("Find literal text"));
-        controls->addWidget(find_query_, 1);
-        auto* previous = new QPushButton(QStringLiteral("Previous"), find_panel_);
-        previous->setObjectName(QStringLiteral("findPrevious"));
-        auto* next = new QPushButton(QStringLiteral("Next"), find_panel_);
-        next->setObjectName(QStringLiteral("findNext"));
-        auto* close = new QPushButton(QStringLiteral("Close"), find_panel_);
-        close->setObjectName(QStringLiteral("findClose"));
-        find_case_ = new QCheckBox(QStringLiteral("Match case"), find_panel_);
-        find_case_->setObjectName(QStringLiteral("findCase"));
-        find_case_->setChecked(false);
-        controls->addWidget(previous); controls->addWidget(next); controls->addWidget(close); controls->addWidget(find_case_);
-        outer->addLayout(controls);
-        find_status_ = new QLabel(QStringLiteral("Ctrl+Shift+F: literal Find, max 4096 UTF-8 bytes"), find_panel_);
+        controls->addWidget(find_query_, 3);
+        find_status_ = new QLabel(find_panel_);
         find_status_->setObjectName(QStringLiteral("findStatus"));
-        outer->addWidget(find_status_);
+        find_status_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        set_find_status(QStringLiteral("No query"));
+        controls->addWidget(find_status_, 2);
+        find_case_ = new QCheckBox(QStringLiteral("Aa"), find_panel_);
+        find_case_->setObjectName(QStringLiteral("findCase"));
+        find_case_->setAccessibleName(QStringLiteral("Match case"));
+        find_case_->setFocusPolicy(Qt::TabFocus);
+        find_case_->installEventFilter(this);
+        find_case_->setToolTip(QStringLiteral("Match case"));
+        find_case_->setChecked(false);
+        controls->addWidget(find_case_);
+        const auto button = [&](const QString& name, QStyle::StandardPixmap icon, const QString& label) {
+            auto* control = new QPushButton(style()->standardIcon(icon), QString{}, find_panel_);
+            control->setObjectName(name);
+            control->setAccessibleName(label);
+            // Clicking arrows keeps the query ready for editing. Keyboard
+            // users can still move to each control with Tab.
+            control->setFocusPolicy(Qt::TabFocus);
+            control->installEventFilter(this);
+            control->setToolTip(label);
+            controls->addWidget(control);
+            return control;
+        };
+        find_previous_ = button(QStringLiteral("findPrevious"), QStyle::SP_ArrowUp, QStringLiteral("Previous (Enter or Shift+F3)"));
+        find_next_ = button(QStringLiteral("findNext"), QStyle::SP_ArrowDown, QStringLiteral("Next (Shift+Enter or F3)"));
+        find_close_ = button(QStringLiteral("findClose"), QStyle::SP_DialogCloseButton, QStringLiteral("Close (Esc)"));
         find_panel_->hide();
         connect(find_query_, &QLineEdit::textChanged, this, [this] { start_find(); });
         connect(find_case_, &QCheckBox::toggled, this, [this] { start_find(); });
-        connect(previous, &QPushButton::clicked, this, [this] { navigate_find(SearchDirection::previous); });
-        connect(next, &QPushButton::clicked, this, [this] { navigate_find(SearchDirection::next); });
-        connect(close, &QPushButton::clicked, this, [this] { close_find(); });
+        const auto move = [this](SearchDirection direction) {
+            navigate_find(direction);
+            find_query_->setFocus(Qt::OtherFocusReason);
+        };
+        connect(find_previous_, &QPushButton::clicked, this, [move] { move(SearchDirection::previous); });
+        connect(find_next_, &QPushButton::clicked, this, [move] { move(SearchDirection::next); });
+        connect(find_close_, &QPushButton::clicked, this, [this] { close_find(); });
         connect(&find_timer_, &QTimer::timeout, this, [this] { step_find(); });
         find_timer_.setSingleShot(false);
         find_query_->installEventFilter(this);
     }
     bool eventFilter(QObject* watched, QEvent* event) override {
-        if (watched == find_query_ && event->type() == QEvent::KeyPress) {
+        if (watched->parent() == find_panel_ && event->type() == QEvent::KeyPress) {
             auto* key = static_cast<QKeyEvent*>(event);
             if (key->key() == Qt::Key_Escape) { close_find(); return true; }
             if (key->key() == Qt::Key_F3) {
                 navigate_find(key->modifiers().testFlag(Qt::ShiftModifier) ? SearchDirection::previous : SearchDirection::next);
                 return true;
             }
-            if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) {
-                navigate_find(key->modifiers().testFlag(Qt::ShiftModifier) ? SearchDirection::previous : SearchDirection::next);
+            if (watched == find_query_ && (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)) {
+                navigate_find(key->modifiers().testFlag(Qt::ShiftModifier) ? SearchDirection::next : SearchDirection::previous);
                 return true;
             }
         }
@@ -1231,6 +1358,10 @@ class TerminalWidget final : public QWidget {
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
         painter.fillRect(rect(), colour(-1, false));
+        if (find_over_alternate_) {
+            const int rows = (find_panel_->y() - margin) / cell_height_;
+            painter.setClipRect(0, 0, width(), margin + rows * cell_height_);
+        }
         const auto& screen = model_.screen();
         const TextDocument document(screen);
         selection_.reconcile(document);
@@ -1309,6 +1440,7 @@ class TerminalWidget final : public QWidget {
             painter.setPen(colour(7, true));
             painter.drawText(area, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, preedit_);
         }
+        if (find_over_alternate_) painter.setClipping(false);
         painter.setFont(base_font);
         painter.setPen(model_.error().isEmpty() ? colour(8, true) : colour(9, true));
         QString status = !model_.error().isEmpty() ? model_.error() : model_.finished() ?
@@ -1392,6 +1524,15 @@ public:
         if (paste_read_thread_.joinable()) paste_read_thread_.join();
     }
     void refresh_session() {
+        if (find_grid_before_close_ && !model_.resize_state().pending) {
+            const auto before = *find_grid_before_close_;
+            find_grid_before_close_.reset();
+            const auto& screen = model_.screen();
+            if (screen.width() == before.width() && screen.height() > before.height())
+                viewport_.fill_growth_from_history(screen, static_cast<size_t>(screen.height() - before.height()));
+        }
+        if (find_height() && find_over_alternate_ != (model_.screen().active_buffer() == ScreenBuffer::alternate))
+            synchronize_grid();
         const auto& mouse = model_.mouse_reporting();
         const bool hover = mouse_reporting_active() && mouse.any_motion;
         if (hasMouseTracking() != hover) setMouseTracking(hover);
@@ -1411,8 +1552,14 @@ public:
         selection_.reconcile(document);
         if (selection_anchor_ && !document.valid(*selection_anchor_)) selection_anchor_.reset();
         if (repeat_find_steps_ || (find_panel_ && find_panel_->isVisible() && !find_query_->text().isEmpty())) {
-            if (find_search_.status() == SearchStatus::running || find_search_.status() == SearchStatus::complete ||
-                find_search_.status() == SearchStatus::capped) {
+            // Replies and focus notifications can arrive between two key
+            // presses. A no-op audit would temporarily disable wrapping even
+            // though the same complete set of results is still valid.
+            const auto revision = document_revision();
+            if (find_revision_ != revision &&
+                (find_search_.status() == SearchStatus::running || find_search_.status() == SearchStatus::complete ||
+                 find_search_.status() == SearchStatus::capped)) {
+                find_revision_ = revision;
                 find_generation_ = find_search_.notify_change(document);
                 find_timer_.start(0);
             }

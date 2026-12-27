@@ -737,6 +737,10 @@ if(TERMFORGE_BUILD_QT_SHELL)
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-pointer-words.json")
     termforge_qt_smoke(qt_wide_character_edits qt_query_reply_test 35 ARGS --wide-edit-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-wide-character-edits.json")
+    termforge_qt_smoke(qt_find_grid qt_query_reply_test 35 ARGS --find-grid-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-find-grid.json")
+    termforge_qt_smoke(qt_find_navigation qt_query_reply_test 35 ARGS --find-navigation-reference
+      "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-27-find-navigation.json")
     termforge_qt_smoke(qt_retained_marks qt_query_reply_test 35 ARGS --retained-marks-reference
       "${PROJECT_SOURCE_DIR}/research/ui/fixtures/2026-12-02-retained-marks-history.json")
     termforge_qt_smoke(qt_retained_find qt_query_reply_test 35 ARGS --retained-find-reference

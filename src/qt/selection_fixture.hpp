@@ -92,8 +92,8 @@ inline int selection_child(const std::wstring& record_path = {}) {
             continue;
         }
         if (key == 'm') {
-            // Bounded deterministic loads: 30 rows x 40 "AB" hits (1200 total)
-            // and 100 rows with one sparse "ZZ" near the end (>8000 scan bytes).
+            // 26 rows x 40 "AB" hits exceed the 1024 cap. The preceding
+            // 52 rows place one "ZZ" each across a 4096-byte scan boundary.
             std::string many;
             for (int row = 0; row < 52; ++row) many += std::string(78, 'X') + "ZZ\r\n";
             for (int row = 0; row < 26; ++row) {

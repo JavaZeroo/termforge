@@ -50,6 +50,14 @@ void await_find_done(TerminalWidget& terminal, SessionModel& model, QElapsedTime
     await([&] { return !terminal.find_status_for_test().startsWith(QStringLiteral("Searching")); },
           model, lifecycle, message);
 }
+void await_grid(SessionModel& model, QElapsedTimer& lifecycle, int columns, int rows) {
+    await([&] {
+        const auto state = model.resize_state();
+        return !state.pending && state.requested_columns == columns && state.requested_rows == rows &&
+               state.transport_columns == columns && state.transport_rows == rows &&
+               model.screen().width() == columns && model.screen().height() == rows;
+    }, model, lifecycle, "Find grid did not settle");
+}
 size_t line_rank(SessionModel& model, uint64_t id) {
     const TextDocument document(model.screen());
     return document.index_of(id).value_or(std::numeric_limits<size_t>::max());
@@ -118,10 +126,19 @@ int main(int argc, char** argv) {
         require(second.running(), "find second child exited before search");
 
         first_window.activateWindow(); terminal.setFocus(); QTest::qWait(30);
+        await_grid(first, lifecycle, 80, 24);
+        require(first.screen().history_lines().size() == 100, "Find fixture did not fill history");
+        const auto old_first = first.screen().retained_line(0).id;
+        const auto old_second = first.screen().retained_line(1).id;
+        const auto survivor = first.screen().retained_line(2).id;
         QTest::keyClick(&terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
         require(terminal.find_visible_for_test(), "Ctrl+Shift+F did not open Find");
         auto* first_query = first_window.findChild<QLineEdit*>(QStringLiteral("findQuery"));
         require(first_query && first_query->hasFocus(), "Find query did not take focus");
+        await_grid(first, lifecycle, 80, 22);
+        require(!first.screen().locate(old_first) && !first.screen().locate(old_second) &&
+                first.screen().retained_line(0).id == survivor && first.screen().history_lines().size() == 100,
+                "opening Find evicted the wrong history rows");
         QTest::keyClicks(first_query, QStringLiteral("SEL_N_"));
         await_find_done(terminal, first, lifecycle, "multi-match Find did not complete");
         const size_t total = terminal.find_match_count_for_test();
@@ -172,7 +189,13 @@ int main(int argc, char** argv) {
         require(terminal.find_current_index_for_test() == 0, "wrapped Next index is not the first hit");
 
         QTest::keyClick(first_query, Qt::Key_Return);
-        require(terminal.find_current_index_for_test() == 1, "Return did not move to Next");
+        require(terminal.find_current_index_for_test() == total - 1 && terminal.find_last_wrapped_for_test(),
+                "Return did not wrap toward the beginning of the document");
+        QTest::keyClick(first_query, Qt::Key_Return, Qt::ShiftModifier);
+        require(terminal.find_current_index_for_test() == 0 && terminal.find_last_wrapped_for_test(),
+                "Shift+Return did not wrap toward the end of the document");
+        QTest::keyClick(first_query, Qt::Key_Enter, Qt::ShiftModifier);
+        require(terminal.find_current_index_for_test() == 1, "Shift+Enter did not move to Next");
         QTest::keyClick(first_query, Qt::Key_F3);
         require(terminal.find_current_index_for_test() == 2, "F3 did not move to Next");
         QTest::keyClick(first_query, Qt::Key_F3, Qt::ShiftModifier);
@@ -180,11 +203,20 @@ int main(int argc, char** argv) {
 
         const auto before_resize = *terminal.find_current_range_for_test();
         const std::string before_text = text_at(first, before_resize.begin.line_id);
-        first_window.resize(760, 720); QTest::qWait(80);
+        // This fixture has no parent layout. Resize the actual terminal and
+        // require both dimensions and the bounded search audit to settle.
+        const auto resize_grid = [&](int columns) {
+            terminal.resize(2 * terminal.content_margin() + columns * terminal.cell_width(), terminal.height());
+            await_grid(first, lifecycle, columns, 22);
+            await([&] { return terminal.find_search_status_for_test() == termforge::SearchStatus::complete; },
+                  first, lifecycle, "Find audit did not finish after resizing");
+            terminal.grab();
+        };
+        resize_grid(61);
         const auto narrow = terminal.find_current_range_for_test();
         require(narrow && narrow->begin == before_resize.begin && narrow->end == before_resize.end,
                 "narrow resize changed the source hit");
-        first_window.resize(1200, 900); QTest::qWait(80);
+        resize_grid(80);
         const auto restored = terminal.find_current_range_for_test();
         require(restored && restored->begin == before_resize.begin && restored->end == before_resize.end,
                 "restored resize changed the source hit");
@@ -271,6 +303,7 @@ int main(int argc, char** argv) {
         QTest::keyClick(&second_terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
         auto* second_query = second_window.findChild<QLineEdit*>(QStringLiteral("findQuery"));
         require(second_query && second_query->hasFocus(), "second session Find did not focus its query");
+        await_grid(second, lifecycle, 80, 22);
         QTest::keyClicks(second_query, QStringLiteral("SEL_HEAD"));
         await_find_done(second_terminal, second, lifecycle, "second-session Find did not finish");
         require(second_terminal.find_match_count_for_test() > 0, "second session has no independent hit");
@@ -292,13 +325,17 @@ int main(int argc, char** argv) {
                     workspace.path().toStdWString(), "find third child did not start");
         QTest::qWait(500);
         require(third.send(std::string(1, 'm')), "many-hit command rejected");
-        await([&] { return third.screen().retained_size() >= 78; }, third, lifecycle,
+        await([&] {
+            const TextDocument document(third.screen());
+            return document.size() >= 80 && document.line(document.size() - 2).projection.text == "SEL_MANY";
+        }, third, lifecycle,
               "many-hit child output missing");
         third_window.activateWindow(); third_terminal.setFocus(); QTest::qWait(30);
         third_terminal.set_find_timer_interval_for_test(1000);
         QTest::keyClick(&third_terminal, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
         auto* third_query = third_window.findChild<QLineEdit*>(QStringLiteral("findQuery"));
         require(third_query && third_query->hasFocus(), "third Find query did not focus");
+        await_grid(third, lifecycle, 80, 22);
         type_ascii(third_query, QStringLiteral("ZZ"));
         require(third_terminal.find_search_status_for_test() == termforge::SearchStatus::running,
                 "long scan did not expose an initial Searching stage");
