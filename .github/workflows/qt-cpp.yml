@@ -24,12 +24,15 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $stage = "local/verification/local/windows-verification"
           if ((Get-FileHash "$stage/product-manifest.json").Hash -ne "731a04956f24c7ed183b48a7b7fc9ab7937764d56f9cb074d934d57aa044f4d8") {throw "Unexpected manifest"}
-          $pair = "$stage/conpty-backend"
+          $pair = "local/test-backend"
+          New-Item -ItemType Directory -Path $pair -ErrorAction Stop | Out-Null
+          Copy-Item -LiteralPath "$stage/conpty-backend/conpty.dll","$stage/conpty-backend/OpenConsole.exe","$stage/conpty-backend/NOTICE.md" -Destination $pair
+          Copy-Item -LiteralPath experiments/conpty/upstream/MICROSOFT-LICENSE.txt -Destination "$pair/LICENSE"
           gh run download 52094108956 --repo $env:GITHUB_REPOSITORY --name qt-cpp-native-source-identity --dir $pair
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item -LiteralPath experiments/conpty/upstream/r29-native-map.patch -Destination $pair
       - name: Prepare manifest-pinned Qt qtbase, Microsoft ConPTY and CRT
-        run: python -m tools.prepare_qt_build --conpty-pair local/verification/local/windows-verification/conpty-backend
+        run: python -m tools.prepare_qt_build --conpty-pair local/test-backend
       - name: Configure explicit Qt product and test entries
         run: |
           $dependencyRoot = Join-Path $env:GITHUB_WORKSPACE 'local/qt-build-deps'
